@@ -42,13 +42,13 @@ enum class Setup(val label: String) {
 }
 
 data class Title(
-    val id: String, // "movie:157336", "tv:94605", or "custom:<uuid>"
+    val id: String, // "wd:Q13417189" (Wikidata) or "custom:<uuid>"
     val kind: Kind,
     val name: String,
     val year: Int? = null,
-    val tmdbId: Long? = null,
-    val poster: String = "", // TMDB image path, "/abc.jpg"
-    val backdrop: String = "",
+    val qid: String = "", // Wikidata id, "Q13417189"
+    val wiki: String = "", // English Wikipedia article, "Interstellar (film)"
+    val poster: String = "", // image URL (Wikipedia lead image)
     val credit: String = "", // director(s) for films, creator(s) for shows
     val runtime: Int? = null, // minutes; for shows, per episode
     val seasons: Int? = null,
@@ -61,8 +61,8 @@ data class Title(
     val onWatchlist get() = watchlistAt != null
 
     fun toJson(): JSONObject = JSONObject()
-        .put("id", id).put("kind", kind.name).put("name", name).putOpt("year", year).putOpt("tmdbId", tmdbId)
-        .put("poster", poster).put("backdrop", backdrop).put("credit", credit).putOpt("runtime", runtime)
+        .put("id", id).put("kind", kind.name).put("name", name).putOpt("year", year).put("qid", qid).put("wiki", wiki)
+        .put("poster", poster).put("credit", credit).putOpt("runtime", runtime)
         .putOpt("seasons", seasons).put("genres", JSONArray(genres)).put("overview", overview)
         .putOpt("watchlistAt", watchlistAt).put("updatedAt", updatedAt).put("deleted", deleted)
 
@@ -72,9 +72,9 @@ data class Title(
             kind = runCatching { Kind.valueOf(o.getString("kind")) }.getOrDefault(Kind.MOVIE),
             name = o.optString("name"),
             year = o.optIntOrNull("year"),
-            tmdbId = if (o.has("tmdbId") && !o.isNull("tmdbId")) o.getLong("tmdbId") else null,
+            qid = o.optString("qid"),
+            wiki = o.optString("wiki"),
             poster = o.optString("poster"),
-            backdrop = o.optString("backdrop"),
             credit = o.optString("credit"),
             runtime = o.optIntOrNull("runtime"),
             seasons = o.optIntOrNull("seasons"),

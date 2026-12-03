@@ -5,6 +5,7 @@ package dev.savar.mise
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.util.LruCache
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
@@ -26,6 +27,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -41,7 +44,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Poster / backdrop cache: downloaded once to disk, decoded at the size shown, kept in memory. */
+/** Poster cache: downloaded once to disk, decoded at the size shown, kept in memory. */
 object Images {
     private val mem = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -104,12 +107,7 @@ fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp =
     val height = width * 1.5f
     val density = androidx.compose.ui.platform.LocalDensity.current
     val px = with(density) { width.roundToPx() }
-    val size = when {
-        px <= 160 -> "w185"
-        px <= 320 -> "w342"
-        else -> "w500"
-    }
-    val url = title?.poster?.let { Tmdb.image(it, size) } ?: ""
+    val url = title?.poster.orEmpty()
     key(url) {
         val img = rememberImage(url, px)
         Box(
@@ -144,16 +142,24 @@ fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp =
     }
 }
 
-/** Wide backdrop (16:9), cropped to fill. Nothing drawn while loading. */
+/**
+ * The poster, cropped wide and heavily blurred, as a backdrop (Wikipedia has posters, not stills). Blur needs
+ * Android 12+; older phones just get the plain surface.
+ */
 @Composable
-fun Backdrop(title: Title, modifier: Modifier = Modifier) {
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val url = Tmdb.image(title.backdrop, "w1280")
-    key(url) {
-        val img = rememberImage(url, with(density) { 600.dp.roundToPx() }.coerceAtMost(1280))
-        Crossfade(img, label = "backdrop", modifier = modifier) { b ->
-            if (b != null) Image(b, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else Box(Modifier.fillMaxSize())
+fun PosterGlow(title: Title, modifier: Modifier = Modifier) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || title.poster.isBlank()) return
+    key(title.poster) {
+        val img = rememberImage(title.poster, 200)
+        Crossfade(img, label = "glow", modifier = modifier) { b ->
+            if (b != null) {
+                Image(
+                    b, contentDescription = null, contentScale = ContentScale.Crop, alpha = 0.6f,
+                    modifier = Modifier.fillMaxSize().blur(40.dp, BlurredEdgeTreatment.Rectangle),
+                )
+            } else {
+                Box(Modifier.fillMaxSize())
+            }
         }
     }
 }

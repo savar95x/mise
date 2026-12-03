@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0] - 2026-12-04
+- Film and show search now uses Wikipedia and Wikidata instead of TMDB: no token or account, open data, and it
+  works on Indian networks that block TMDB. Results show Wikipedia's one-line description so same-named titles
+  are easy to tell apart.
+- Posters come from Wikipedia. They're lower resolution than TMDB's, so the story card shows the poster a little
+  smaller, over a blurred copy of itself.
+- The title page header is now a soft blur of the poster.
+- Removed the TMDB setting.
+
 ## [0.1.0] - 2026-11-24
 - First version: diary, watchlist, title pages, logging with voice memos and live transcription, state of mind,
   verdicts and optional scores, how you watched.

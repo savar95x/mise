@@ -14,7 +14,7 @@ A private journal for what you watch: films and shows, one place.
 - **Sync** (optional) through your own free Supabase project, text only. **Backup** to a zip with every voice memo.
 - Theme, pure black, any Google Font, six app icons.
 
-Search uses [TMDB](https://www.themoviedb.org): add a free API token in Settings. This product uses the TMDB API
-but is not endorsed or certified by TMDB.
+Search and details come from [Wikipedia](https://en.wikipedia.org) and [Wikidata](https://www.wikidata.org)
+(CC0): no key or account needed.
 
 Install the APK from [Releases](../../releases). Mise updates itself from there.

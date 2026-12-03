@@ -46,8 +46,66 @@ class ModelTest {
         assertEquals("Sinners", Store.title(Fixtures.sinners.id)!!.name)
     }
 
-    @Test fun tmdbYear() {
-        assertEquals(2014, Tmdb.yearOf("2014-11-05"))
-        assertEquals(null, Tmdb.yearOf(""))
+    @Test fun wikiKinds() {
+        assertEquals(Kind.MOVIE, Wiki.kindOf("2014 film by Christopher Nolan"))
+        assertEquals(Kind.MOVIE, Wiki.kindOf("2023 Indian Hindi-language action thriller film directed by Atlee"))
+        assertEquals(Kind.TV, Wiki.kindOf("2021 animated television series"))
+        assertEquals(Kind.TV, Wiki.kindOf("American science fiction television series"))
+        assertEquals(Kind.TV, Wiki.kindOf("2019 American miniseries"))
+        assertEquals(Kind.TV, Wiki.kindOf("Indian Hindi-language web series"))
+        assertEquals(null, Wiki.kindOf("British-American filmmaker (born 1970)"))
+        assertEquals(null, Wiki.kindOf("2014 film score by Hans Zimmer"))
+        assertEquals(null, Wiki.kindOf("American actor"))
+        assertEquals(null, Wiki.kindOf("Hypothetical tunnel in spacetime"))
+        assertEquals(null, Wiki.kindOf(""))
+    }
+
+    @Test fun wikiNamesAndYears() {
+        assertEquals("Interstellar", Wiki.cleanName("Interstellar (film)"))
+        assertEquals("Arcane", Wiki.cleanName("Arcane (TV series)"))
+        assertEquals("Up", Wiki.cleanName("Up (2009 film)"))
+        assertEquals(2014, Wiki.yearOf("2014 film by Christopher Nolan"))
+        assertEquals(null, Wiki.yearOf("American television series"))
+        assertEquals("Science fiction", Wiki.cleanGenre("science fiction film"))
+        assertEquals("Drama", Wiki.cleanGenre("drama television series"))
+    }
+
+    @Test fun wikiSearchParsing() {
+        val json = JSONObject(
+            """{"query":{"pages":[
+              {"pageid":2,"title":"Interstellar","index":1,"description":"Hypothetical travel between stars","pageprops":{"wikibase_item":"Q1"}},
+              {"pageid":1,"title":"Interstellar (film)","index":2,"description":"2014 film by Christopher Nolan",
+               "thumbnail":{"source":"https://upload.wikimedia.org/x.jpg","width":250,"height":370},"pageprops":{"wikibase_item":"Q13417189"}},
+              {"pageid":3,"title":"Interstellar (soundtrack)","index":3,"description":"2014 film score by Hans Zimmer","pageprops":{"wikibase_item":"Q3"}}
+            ]}}""",
+        )
+        val hits = Wiki.parseSearch(json)
+        assertEquals(1, hits.size)
+        val h = hits[0]
+        assertEquals("wd:Q13417189", h.id)
+        assertEquals("Interstellar", h.name)
+        assertEquals(2014, h.year)
+        assertEquals(Kind.MOVIE, h.kind)
+        assertEquals("https://upload.wikimedia.org/x.jpg", h.poster)
+    }
+
+    @Test fun wikidataFacts() {
+        fun item(id: String, rank: String = "normal") = """{"rank":"$rank","mainsnak":{"datavalue":{"value":{"id":"$id"}}}}"""
+        fun time(t: String) = """{"rank":"normal","mainsnak":{"datavalue":{"value":{"time":"$t"}}}}"""
+        val e = JSONObject(
+            """{"labels":{"en":{"value":"Interstellar"}},"claims":{
+              "P57":[${item("Q25191")}],
+              "P136":[${item("Q471839")},${item("Q130232")},${item("Q999", "deprecated")}],
+              "P577":[${time("+2014-11-07T00:00:00Z")},${time("+2014-10-26T00:00:00Z")}],
+              "P2047":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"amount":"+169","unit":"http://www.wikidata.org/entity/Q7727"}}}}]
+            }}""",
+        )
+        val f = Wiki.parseEntity(e)
+        assertEquals("Interstellar", f.label)
+        assertEquals(2014, f.year)
+        assertEquals(listOf("Q25191"), f.directors)
+        assertEquals(listOf("Q471839", "Q130232"), f.genres)
+        assertEquals(169, f.runtime)
+        assertEquals(null, f.seasons)
     }
 }

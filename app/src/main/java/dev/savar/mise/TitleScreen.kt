@@ -183,9 +183,9 @@ private fun Header(t: Title, onDelete: () -> Unit) {
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     val surface = MaterialTheme.colorScheme.surface
-    // A wide backdrop when there is one; otherwise just room for the top bar above the poster.
-    Box(if (t.backdrop.isNotBlank()) Modifier.fillMaxWidth().aspectRatio(16f / 10f) else Modifier.fillMaxWidth().statusBarsPadding().height(120.dp)) {
-        if (t.backdrop.isNotBlank()) Backdrop(t, Modifier.fillMaxSize())
+    // The poster, blurred into a soft wash behind the top bar.
+    Box(if (t.poster.isNotBlank()) Modifier.fillMaxWidth().aspectRatio(16f / 9f) else Modifier.fillMaxWidth().statusBarsPadding().height(120.dp)) {
+        PosterGlow(t, Modifier.fillMaxSize())
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(0f to surface.copy(alpha = 0.35f), 0.35f to Color.Transparent, 1f to surface),
@@ -203,15 +203,16 @@ private fun Header(t: Title, onDelete: () -> Unit) {
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = surface.copy(alpha = 0.7f), contentColor = MaterialTheme.colorScheme.onSurface),
                 ) { Icon(Icons.Rounded.MoreVert, "More") }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    if (t.tmdbId != null) {
+                    if (t.qid.isNotBlank()) {
                         DropdownMenuItem(
                             text = { Text("Refresh details") },
                             leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
                             onClick = {
                                 menu = false
                                 scope.launch {
-                                    val r = withContext(Dispatchers.IO) { runCatching { Tmdb.details(Store.settings.tmdbToken, t.kind, t.tmdbId) } }
-                                    r.onSuccess { Store.putTitle(it); nav.toast("Details updated") }.onFailure { nav.toast(describeTmdb(it)) }
+                                    val r = withContext(Dispatchers.IO) { runCatching { Wiki.refresh(t) } }
+                                    r.onSuccess { n -> if (n != null) { Store.putTitle(n); nav.toast("Details updated") } }
+                                        .onFailure { nav.toast(describeLookup(it)) }
                                 }
                             },
                         )

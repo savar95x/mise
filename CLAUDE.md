@@ -28,13 +28,13 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 ## Architecture (`app/src/main/java/dev/savar/mise`)
 | File | What it does |
 |---|---|
-| `Model.kt` | `Title` (id `movie:<tmdb>` / `tv:<tmdb>` / `custom:<uuid>`), `Watch` (one sitting; rewatches are new watches), `Memo`, `Tier`, `Axis`, `Setup`, JSON. |
-| `Store.kt` | All state as Compose state in `files/journal.json`; tombstones (`deleted`) so deletes sync. `merge()` = last write wins per item, memos unioned. Settings (TMDB token, speech language) in prefs. |
-| `Tmdb.kt` | Search (multi) and details; accepts the v4 read token (Bearer) or the v3 key. |
+| `Model.kt` | `Title` (id `wd:<QID>` / `custom:<uuid>`, poster = image URL), `Watch` (one sitting; rewatches are new watches), `Memo`, `Tier`, `Axis`, `Setup`, JSON. |
+| `Store.kt` | All state as Compose state in `files/journal.json`; tombstones (`deleted`) so deletes sync. `merge()` = last write wins per item, memos unioned. Settings (speech language) in prefs. |
+| `Wiki.kt` | Film/show data, no key: English Wikipedia search (`generator=search` + short description + `wikibase_item` + lead image with `pilicense=any`, since posters are non-free), description decides film vs show; details from Wikidata claims (P57 director, P170 creator, P577/P580 year, P2047 runtime, P136 genre, P2437 seasons) + article intro. Owner rejected TMDB (licence terms, blocked on Indian ISPs): don't bring it back. |
 | `Voice.kt` | `Recorder` (AudioRecord 16 kHz → AAC .m4a via MediaCodec/MediaMuxer, PCM tee), `Transcriber` (SpeechRecognizer with `EXTRA_AUDIO_SOURCE` pipe + segmented session, on-device first; Android 13+), `Pcm.decode` (transcribe a saved memo), `Player`. Untested on hardware beyond CI: the recognizer path is the least certain piece and fails soft (memo still saved). |
 | `Sync.kt` | Supabase: email/password auth (GoTrue REST), one RLS table `mise_items` (setup SQL in `SETUP_SQL`), pull by server `synced_at`, push since last push, trigger keeps newer `updated_at`. |
 | `Backup.kt` | Zip export/import of journal.json + memos (merge on import). |
 | `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Mise. |
 | `DiaryScreen.kt`, `WatchlistScreen.kt`, `TitleScreen.kt`, `LogScreen.kt`, `Search.kt`, `SettingsScreen.kt`, `SyncScreen.kt` | Screens. `MainActivity.kt` holds tabs + a small route stack (`Nav`, `LocalNav`). |
 | `AppIcons.kt` | Switchable launcher icons (activity-alias per icon, default Clapper). Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
-| `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache. |
+| `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterGlow`, the blurred-poster header). |

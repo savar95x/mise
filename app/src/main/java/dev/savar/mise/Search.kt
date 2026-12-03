@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -64,42 +63,41 @@ import kotlinx.coroutines.withContext
 enum class SearchFor { LOG, WATCHLIST }
 
 /**
- * Find a film or show (TMDB), or add one by hand. Picking fetches its details (director, runtime, backdrop) and
- * saves the title, then hands it back.
+ * Find a film or show (Wikipedia + Wikidata), or add one by hand. Picking fetches its details (director, runtime,
+ * genres, poster) and saves the title, then hands it back.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    val token = Store.settings.tmdbToken
     var query by remember { mutableStateOf("") }
-    var hits by remember { mutableStateOf<List<Tmdb.Hit>>(emptyList()) }
+    var hits by remember { mutableStateOf<List<Wiki.Hit>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var opening by remember { mutableStateOf<String?>(null) }
     var manual by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
 
-    LaunchedEffect(query, token) {
+    LaunchedEffect(query) {
         val q = query.trim()
-        if (q.length < 2 || token.isBlank()) { hits = emptyList(); error = null; return@LaunchedEffect }
+        if (q.length < 2) { hits = emptyList(); error = null; return@LaunchedEffect }
         delay(350)
         searching = true
-        val r = withContext(Dispatchers.IO) { runCatching { Tmdb.search(token, q) } }
+        val r = withContext(Dispatchers.IO) { runCatching { Wiki.search(q) } }
         searching = false
-        r.onSuccess { hits = it; error = null }.onFailure { error = describeTmdb(it) }
+        r.onSuccess { hits = it; error = null }.onFailure { error = describeLookup(it) }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    fun pick(h: Tmdb.Hit) {
+    fun pick(h: Wiki.Hit) {
         if (opening != null) return
         val known = Store.title(h.id)
         opening = h.id
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { Tmdb.details(token, h.kind, h.tmdbId) } }
-            // Offline or TMDB hiccup: keep what the search gave us; details can be filled in later.
-            val t = r.getOrNull() ?: known ?: Title(h.id, h.kind, h.name, h.year, h.tmdbId, h.poster, overview = h.overview)
+            val r = withContext(Dispatchers.IO) { runCatching { Wiki.details(h) } }
+            // Offline or a hiccup: keep what the search gave us; "Refresh details" can fill the rest in later.
+            val t = r.getOrNull() ?: known ?: Title(h.id, h.kind, h.name, h.year, qid = h.qid, wiki = h.wiki, poster = h.poster)
             Store.putTitle(t)
             opening = null
             onPicked(Store.title(t.id) ?: t)
@@ -132,20 +130,6 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
             }
             LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-                if (token.isBlank()) {
-                    item {
-                        Column(Modifier.fillMaxWidth().padding(24.dp)) {
-                            Icon(Icons.Rounded.Key, null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.height(12.dp))
-                            Text("Search needs a free TMDB token", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Add it in Settings → TMDB. Until then, add titles by hand below.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
                 error?.let { e ->
                     item { Text(e, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
                 }
@@ -157,7 +141,7 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
                             modifier = Modifier.clickable { manual = true },
                             leadingContent = { Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary) },
                             headlineContent = { Text("Add “${query.trim()}” by hand") },
-                            supportingContent = { Text("Not on TMDB, or no connection") },
+                            supportingContent = { Text("Not on Wikipedia, or no connection") },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
                     }
@@ -175,28 +159,32 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
     }
 }
 
-internal fun describeTmdb(e: Throwable): String = when {
-    e is HttpStatusException && e.code == 401 -> "TMDB refused the token: check it in Settings"
+internal fun describeLookup(e: Throwable): String = when {
     e is java.net.UnknownHostException -> "No connection"
-    e is IllegalStateException -> e.message ?: "Add a TMDB token"
+    e is java.net.SocketTimeoutException -> "Wikipedia didn't answer in time"
+    e is HttpStatusException && e.code == 429 -> "Too many searches: wait a moment"
+    e is HttpStatusException -> "Wikipedia answered ${e.code}"
     else -> "Search failed: ${e.message}"
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun HitRow(h: Tmdb.Hit, busy: Boolean, have: Boolean, onClick: () -> Unit) {
+private fun HitRow(h: Wiki.Hit, busy: Boolean, have: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable(enabled = !busy, onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Poster(Title(h.id, h.kind, h.name, h.year, h.tmdbId, h.poster), 48.dp, corner = 8.dp, showName = false)
+        Poster(Title(h.id, h.kind, h.name, h.year, poster = h.poster), 48.dp, corner = 8.dp, showName = false)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(h.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Wikipedia's own one-liner ("2014 film by Christopher Nolan") tells same-named titles apart.
             Text(
-                listOfNotNull(h.kind.label, h.year?.toString()).joinToString(" · "),
+                h.description.replaceFirstChar { it.uppercase() },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {

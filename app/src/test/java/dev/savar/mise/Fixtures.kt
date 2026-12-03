@@ -6,18 +6,18 @@ import java.time.LocalDate
 object Fixtures {
     private fun day(daysAgo: Long) = LocalDate.now().minusDays(daysAgo).toEpochDay()
 
-    val interstellar = Title("movie:157336", Kind.MOVIE, "Interstellar", 2014, 157336, credit = "Christopher Nolan", runtime = 169,
+    val interstellar = Title("wd:Q13417189", Kind.MOVIE, "Interstellar", 2014, qid = "Q13417189", credit = "Christopher Nolan", runtime = 169,
         genres = listOf("Adventure", "Drama", "Science Fiction"),
         overview = "The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel.")
-    val dunkirk = Title("movie:374720", Kind.MOVIE, "Dunkirk", 2017, 374720, credit = "Christopher Nolan", runtime = 107)
-    val sinners = Title("movie:1233413", Kind.MOVIE, "Sinners", 2025, 1233413, credit = "Ryan Coogler", runtime = 138)
-    val arcane = Title("tv:94605", Kind.TV, "Arcane", 2021, 94605, credit = "Christian Linke, Alex Yee", seasons = 2)
-    val shutter = Title("movie:11324", Kind.MOVIE, "Shutter Island", 2010, 11324, credit = "Martin Scorsese", runtime = 138)
-    val godfather = Title("movie:238", Kind.MOVIE, "The Godfather", 1972, 238, credit = "Francis Ford Coppola", watchlistAt = 5)
-    val odyssey = Title("movie:62", Kind.MOVIE, "2001: A Space Odyssey", 1968, 62, credit = "Stanley Kubrick", watchlistAt = 4)
-    val samurai = Title("movie:346", Kind.MOVIE, "Seven Samurai", 1954, 346, credit = "Akira Kurosawa", watchlistAt = 3)
-    val severance = Title("tv:95396", Kind.TV, "Severance", 2022, 95396, credit = "Dan Erickson", watchlistAt = 2)
-    val chinatown = Title("movie:829", Kind.MOVIE, "Chinatown", 1974, 829, credit = "Roman Polanski", watchlistAt = 1)
+    val dunkirk = Title("wd:Q24053263", Kind.MOVIE, "Dunkirk", 2017, qid = "Q24053263", credit = "Christopher Nolan", runtime = 107)
+    val sinners = Title("wd:Q116767453", Kind.MOVIE, "Sinners", 2025, qid = "Q116767453", credit = "Ryan Coogler", runtime = 138)
+    val arcane = Title("wd:Q65047353", Kind.TV, "Arcane", 2021, qid = "Q65047353", credit = "Christian Linke, Alex Yee", seasons = 2)
+    val shutter = Title("wd:Q210364", Kind.MOVIE, "Shutter Island", 2010, qid = "Q210364", credit = "Martin Scorsese", runtime = 138)
+    val godfather = Title("wd:Q47703", Kind.MOVIE, "The Godfather", 1972, qid = "Q47703", credit = "Francis Ford Coppola", watchlistAt = 5)
+    val odyssey = Title("wd:Q103474", Kind.MOVIE, "2001: A Space Odyssey", 1968, qid = "Q103474", credit = "Stanley Kubrick", watchlistAt = 4)
+    val samurai = Title("wd:Q189540", Kind.MOVIE, "Seven Samurai", 1954, qid = "Q189540", credit = "Akira Kurosawa", watchlistAt = 3)
+    val severance = Title("wd:Q105095427", Kind.TV, "Severance", 2022, qid = "Q105095427", credit = "Dan Erickson", watchlistAt = 2)
+    val chinatown = Title("wd:Q471716", Kind.MOVIE, "Chinatown", 1974, qid = "Q471716", credit = "Roman Polanski", watchlistAt = 1)
 
     val titles = listOf(interstellar, dunkirk, sinners, arcane, shutter, godfather, odyssey, samurai, severance, chinatown)
 
@@ -43,6 +43,6 @@ object Fixtures {
 
     fun seed() {
         Images.offline = true
-        Store.seed(titles, watches, Settings(tmdbToken = "x".repeat(40)))
+        Store.seed(titles, watches)
     }
 }

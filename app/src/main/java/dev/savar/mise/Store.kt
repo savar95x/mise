@@ -16,7 +16,6 @@ import java.io.File
 import java.time.LocalDate
 
 data class Settings(
-    val tmdbToken: String = "",
     /** BCP-47 tag for transcription, "" = the phone's language. */
     val speechLang: String = "",
 )
@@ -48,7 +47,7 @@ object Store {
         if (loaded) return
         loaded = true
         val p = prefs(ctx)
-        settings = Settings(tmdbToken = p.getString("tmdb", "") ?: "", speechLang = p.getString("speech_lang", "") ?: "")
+        settings = Settings(speechLang = p.getString("speech_lang", "") ?: "")
         val f = file(ctx)
         if (f.exists()) runCatching { read(f.readText()) }.onSuccess { (t, w) ->
             titles = t.associateBy { it.id }
@@ -167,7 +166,7 @@ object Store {
 
     fun updateSettings(ctx: Context, f: (Settings) -> Settings) {
         settings = f(settings)
-        prefs(ctx).edit().putString("tmdb", settings.tmdbToken).putString("speech_lang", settings.speechLang).apply()
+        prefs(ctx).edit().remove("tmdb").putString("speech_lang", settings.speechLang).apply()
     }
 
     /**

@@ -9,7 +9,8 @@ class HttpStatusException(val code: Int, val body: String = "") : IOException("H
 
 /** Plain HttpURLConnection: a few small JSON calls and poster downloads, no need for a client library. */
 object Http {
-    private const val UA = "Mise/1.0 (Android; personal watch journal)"
+    // Wikimedia asks every client for a descriptive User-Agent with a way to reach the author.
+    private const val UA = "Mise/0.2 (https://github.com/savar95x/mise; personal watch journal for Android)"
 
     private fun open(url: String, headers: Map<String, String>, method: String = "GET"): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {

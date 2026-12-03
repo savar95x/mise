@@ -112,7 +112,6 @@ fun SettingsScreen() {
     val scope = rememberCoroutineScope()
     val s = Store.settings
     var fontSheet by remember { mutableStateOf(false) }
-    var tokenDialog by remember { mutableStateOf(false) }
     var langDialog by remember { mutableStateOf(false) }
     var iconSheet by remember { mutableStateOf(false) }
     var appIcon by remember { mutableStateOf(AppIcon.current(ctx)) }
@@ -151,13 +150,6 @@ fun SettingsScreen() {
             }
 
             Group("Journal") {
-                item {
-                    NavRow(
-                        Icons.Rounded.Movie,
-                        "TMDB",
-                        if (s.tmdbToken.isBlank()) "Not set: search needs a free token" else "Token set (${s.tmdbToken.take(4)}…)",
-                    ) { tokenDialog = true }
-                }
                 item {
                     NavRow(
                         Icons.Rounded.Language,
@@ -228,7 +220,7 @@ fun SettingsScreen() {
                 item {
                     Pad {
                         Text(
-                            "Film and show details from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Your thoughts, scores and voice memos never leave your phone unless you turn on sync (text only).",
+                            "Film and show details from Wikidata (CC0) and Wikipedia (CC BY-SA); posters are the ones on Wikipedia. Your thoughts, scores and voice memos never leave your phone unless you turn on sync (text only).",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -269,42 +261,6 @@ fun SettingsScreen() {
                 }
             },
             confirmButton = { TextButton(onClick = { langDialog = false }) { Text("Done") } },
-        )
-    }
-    if (tokenDialog) {
-        var token by remember { mutableStateOf(s.tmdbToken) }
-        AlertDialog(
-            onDismissRequest = { tokenDialog = false },
-            title = { Text("TMDB token") },
-            text = {
-                Column {
-                    Text(
-                        "Free from themoviedb.org: Settings → API. Paste the API Read Access Token (the long one) or the API Key.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedTextField(
-                        value = token,
-                        onValueChange = { token = it.trim() },
-                        singleLine = true,
-                        label = { Text("Token or key") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextButton(onClick = { openUrl(ctx, "https://www.themoviedb.org/settings/api") }) {
-                        Text("Get a free token")
-                        Spacer(Modifier.width(6.dp))
-                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(16.dp))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    Store.updateSettings(ctx) { it.copy(tmdbToken = token) }
-                    tokenDialog = false
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { tokenDialog = false }) { Text("Cancel") } },
         )
     }
 }

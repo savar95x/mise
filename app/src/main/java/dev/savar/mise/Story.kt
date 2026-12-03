@@ -37,7 +37,7 @@ data class StoryOptions(
 )
 
 /**
- * The Instagram story card (1080×1920): the backdrop blurred behind, the poster, "WATCHED", the title, who made
+ * The Instagram story card (1080×1920): the poster blurred behind, the poster itself, "WATCHED", the title, who made
  * it, and a quiet footer ("Film #47 of 2026", the setup). Drawn with the platform canvas so it's identical on
  * every phone, in the family's colours (cream + coral on near-black) and the app font.
  */
@@ -49,8 +49,9 @@ object Story {
     private const val INK = 0xFF0F0F11.toInt()
 
     suspend fun render(ctx: Context, title: Title, watch: Watch, opt: StoryOptions): Bitmap = withContext(Dispatchers.IO) {
-        val poster = Images.load(ctx, Tmdb.image(title.poster, "w780"), 600)
-        val back = Images.load(ctx, Tmdb.image(title.backdrop, "w780"), 400) ?: poster
+        // Wikipedia posters are small (about 250 px wide): decode at full size and draw them a little smaller.
+        val poster = Images.load(ctx, title.poster, 2000)
+        val back = poster
         val regular = Fonts.typeface(ctx, 400) ?: Typeface.create(Typeface.DEFAULT, 400, false)
         val medium = Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false)
         val bold = Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false)
@@ -59,7 +60,7 @@ object Story {
         val c = Canvas(bmp)
         c.drawColor(INK)
 
-        // Background: the backdrop, blurred by shrinking and stretching it back, then darkened.
+        // Background: the poster, blurred by shrinking and stretching it back, then darkened.
         if (back != null) {
             val small = Bitmap.createScaledBitmap(back, (back.width / 14).coerceAtLeast(2), (back.height / 14).coerceAtLeast(2), true)
             val tiny = Bitmap.createScaledBitmap(small, (small.width / 2).coerceAtLeast(2), (small.height / 2).coerceAtLeast(2), true)
@@ -70,10 +71,10 @@ object Story {
         }
 
         // Poster, with a soft shadow.
-        val pw = 560f
-        val ph = 840f
+        val pw = 500f
+        val ph = 750f
         val px = (W - pw) / 2
-        val py = 232f
+        val py = 280f
         val rect = RectF(px, py, px + pw, py + ph)
         val radius = 34f
         c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
