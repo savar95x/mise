@@ -9,6 +9,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -140,63 +143,63 @@ fun MiseRoot(
     BackHandler(enabled = stack.isEmpty() && tab != Tab.DIARY) { tab = Tab.DIARY }
 
     CompositionLocalProvider(LocalNav provides nav) {
-        Box(Modifier.fillMaxSize()) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.surface,
-                snackbarHost = { if (stack.isEmpty()) SnackbarHost(snackbar) },
-                bottomBar = {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                        Tab.entries.forEach { t ->
-                            NavigationBarItem(
-                                selected = tab == t,
-                                onClick = { tab = t },
-                                icon = { Icon(if (tab == t) t.selectedIcon else t.icon, contentDescription = null) },
-                                label = { Text(t.label) },
-                            )
-                        }
-                    }
-                },
-            ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding)) {
-                    AnimatedContent(tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
-                        when (t) {
-                            Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG })
-                            Tab.WATCHLIST -> WatchlistScreen(onAdd = { search = SearchFor.WATCHLIST })
-                            Tab.SETTINGS -> SettingsScreen()
+        // Tabs and pages are one stack, so opening a page moves both screens together (Material's shared X axis,
+        // as in Hiatus's editor): the new one slides in from the side while the old one slides away and fades.
+        // The tabs keep their scroll position while a page is open.
+        val saved = rememberSaveableStateHolder()
+        val top = stack.lastOrNull()
+        AnimatedContent(
+            top,
+            transitionSpec = {
+                val dir = if (nav.forward) 1 else -1
+                (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> dir * w / 6 } + fadeIn(tween(220, delayMillis = 60)))
+                    .togetherWith(slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> -dir * w / 6 } + fadeOut(tween(120)))
+            },
+            label = "page",
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        ) { r ->
+            if (r == null) {
+                saved.SaveableStateProvider("tabs") {
+                    Scaffold(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        snackbarHost = { SnackbarHost(snackbar) },
+                        bottomBar = {
+                            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                                Tab.entries.forEach { t ->
+                                    NavigationBarItem(
+                                        selected = tab == t,
+                                        onClick = { tab = t },
+                                        icon = { Icon(if (tab == t) t.selectedIcon else t.icon, contentDescription = null) },
+                                        label = { Text(t.label) },
+                                    )
+                                }
+                            }
+                        },
+                    ) { padding ->
+                        Box(Modifier.fillMaxSize().padding(padding)) {
+                            AnimatedContent(tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
+                                when (t) {
+                                    Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG })
+                                    Tab.WATCHLIST -> WatchlistScreen(onAdd = { search = SearchFor.WATCHLIST })
+                                    Tab.SETTINGS -> SettingsScreen()
+                                }
+                            }
                         }
                     }
                 }
-            }
-
-            // Pages over the tabs, sliding in from the right like Android's own settings pages.
-            val top = stack.lastOrNull()
-            AnimatedContent(
-                top,
-                transitionSpec = {
-                    if (nav.forward) {
-                        (slideInHorizontally(tween(260)) { it / 4 } + fadeIn(tween(200))) togetherWith fadeOut(tween(120))
-                    } else {
-                        fadeIn(tween(160)) togetherWith (slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(180)))
-                    }
-                },
-                label = "page",
-            ) { r ->
-                if (r != null) {
-                    BackHandler { nav.back() }
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                        Scaffold(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            snackbarHost = { SnackbarHost(snackbar) },
-                            // The title page draws its backdrop under the status bar and pads itself.
-                            contentWindowInsets = if (r is Route.TitlePage) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
-                        ) { pad ->
-                            Box(Modifier.fillMaxSize().padding(pad)) {
-                                when (r) {
-                                    is Route.TitlePage -> TitleScreen(r.id)
-                                    is Route.Log -> LogScreen(r.titleId, r.watchId)
-                                    Route.SyncPage -> SyncScreen()
-                                }
-                            }
+            } else {
+                BackHandler { nav.back() }
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    snackbarHost = { SnackbarHost(snackbar) },
+                    // The title page draws its header under the status bar and pads itself.
+                    contentWindowInsets = if (r is Route.TitlePage) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+                ) { pad ->
+                    Box(Modifier.fillMaxSize().padding(pad)) {
+                        when (r) {
+                            is Route.TitlePage -> TitleScreen(r.id)
+                            is Route.Log -> LogScreen(r.titleId, r.watchId)
+                            Route.SyncPage -> SyncScreen()
                         }
                     }
                 }

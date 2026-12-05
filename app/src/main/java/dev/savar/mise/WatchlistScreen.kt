@@ -89,7 +89,7 @@ fun WatchlistScreen(onAdd: () -> Unit) {
 
 @Composable
 private fun PosterTile(t: Title, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) { Poster(t, maxWidth, corner = 12.dp, showName = false) }
         Spacer(Modifier.height(6.dp))
         Text(t.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -97,6 +97,7 @@ private fun PosterTile(t: Title, onClick: () -> Unit) {
             listOfNotNull(t.year?.toString(), t.kind.label.takeIf { t.kind == Kind.TV }).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp),
         )
     }
 }

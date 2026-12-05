@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.1] - 2026-12-05
+- Opening a title or page now slides the whole screen across, with the old one moving away (like Hiatus's
+  editor), instead of fading the new page in over the old one. The tabs keep their scroll position.
+- Watchlist: the year under each poster is no longer clipped at the corner.
+
 ## [0.2.0] - 2026-12-04
 - Film and show search now uses Wikipedia and Wikidata instead of TMDB: no token or account, open data, and it
   works on Indian networks that block TMDB. Results show Wikipedia's one-line description so same-named titles
