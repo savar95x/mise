@@ -36,5 +36,5 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | `Backup.kt` | Zip export/import of journal.json + memos (merge on import). |
 | `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Mise. |
 | `DiaryScreen.kt`, `WatchlistScreen.kt`, `TitleScreen.kt`, `LogScreen.kt`, `Search.kt`, `SettingsScreen.kt`, `SyncScreen.kt` | Screens. `MainActivity.kt` holds tabs + a small route stack (`Nav`, `LocalNav`). |
-| `AppIcons.kt` | Switchable launcher icons (activity-alias per icon, default Clapper). Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
+| `AppIcons.kt` | Switchable launcher icons (activity-alias per icon, default Ticket; never reuse an old alias name). Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterGlow`, the blurred-poster header). |

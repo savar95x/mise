@@ -16,19 +16,22 @@ from lib import *
 def sq(d, col=C, w=W):  # sharp (mitred) corners, round ends
     return f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="miter"/>'
 def dot(x, y, r, col=A): return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{col}"/>'
-def quote(x, y, col): return dot(x, y, 7.2, col) + stroke(f"M{x-6.4},{y+0.5} Q{x-7},{y-16} {x+5},{y-20}", col=col)
+def tri(x, y, col=A):  # small filled play, rounded corners; left edge at x, centred on y
+    return f'<path d="M{x},{y - 7} L{x},{y + 7} L{x + 12},{y} Z" fill="{col}" stroke="{col}" stroke-width="4" stroke-linejoin="round"/>'
+def rot(svg, a, cx=54, cy=54): return f'<g transform="rotate({a} {cx} {cy})">{svg}</g>'
 
-# key -> (label, svg)   Order = order in the picker. "clapper" is the default.
+# Ticket with soft corners and side notches, open at the top-left corner (marks stay open, like Hiatus's ring).
+TICKET = ("M42,36 L74,36 Q80,36 80,42 L80,47 A7,7 0 0 0 80,61 L80,66 Q80,72 74,72 "
+          "L34,72 Q28,72 28,66 L28,61 A7,7 0 0 0 28,47 L28,44")
+
+# key -> (label, svg)   Order = order in the picker. "ticket" is the default.
 ICONS = {
-    "clapper": ("Clapper", sq("M34,53 L34,76 L74,76 L74,53") + stroke("M35,43 L73,32", col=A)),
-    "quote": ("Quote", quote(42, 62, C) + quote(66, 62, A)),
-    "play": ("Play", stroke("M40,36 L40,72", col=A) + stroke("M47,33 L72,48") + stroke("M47,75 L72,60")),
-    "eye": ("Eye", stroke("M27,57 Q54,25 81,57") + stroke("M37,66 Q54,78 71,66") + dot(54, 56, 7.5)),
-    "viewfinder": ("Viewfinder", sq("M32,50 L32,32 L50,32") + sq("M76,58 L76,76 L58,76") + dot(54, 54, 7.5)),
-    "frame": ("Frame", sq("M32,43 L32,32 L43,32") + sq("M76,65 L76,76 L65,76") + sq("M65,32 L76,32 L76,43") + sq("M32,65 L32,76 L43,76") + dot(62, 47, 6)),
+    # A kept ticket stub, tilted like one tucked into a journal, with a play in it.
+    "ticket": ("Ticket", rot(stroke(TICKET) + tri(49, 54), -12)),
+    # One rounded stroke, open at the bottom, with the play's dot inside.
+    "play": ("Play", stroke("M44,74 Q36,79 36,70 L36,38 Q36,29 44,34 L72,50 Q79,54 72,58 L56,67") + dot(48, 54, 5)),
 }
-# Wide, short marks may run a little wider, like Minutia's "m:" (85 px): same ink as the others.
-FIT_TARGET = {"eye": 84}
+FIT_TARGET = {}
 
 def placed(key):
     inner = ICONS[key][1]
@@ -54,7 +57,16 @@ def to_android(svg_inner, mono=False, indent="        "):
     def walk(el, tx=0.0, ty=0.0):
         tag = el.tag.split('}')[-1]
         if tag == "g":
-            m = re.search(r"translate\(([-\d.]+)[ ,]+([-\d.]+)\)", el.get("transform", ""))
+            tr = el.get("transform", "")
+            r = re.search(r"rotate\(([-\d.]+)[ ,]+([-\d.]+)[ ,]+([-\d.]+)\)", tr)
+            if r:  # VectorDrawable groups rotate about the pivot, then translate: same order as SVG translate(rotate(...))
+                ind = indent
+                out.append(f'{ind}<group android:rotation="{float(r.group(1)):g}" android:pivotX="{float(r.group(2)):g}" '
+                           f'android:pivotY="{float(r.group(3)):g}" android:translateX="{tx:.3f}" android:translateY="{ty:.3f}">')
+                for c in el: walk(c, 0.0, 0.0)
+                out.append(f"{ind}</group>")
+                return
+            m = re.search(r"translate\(([-\d.]+)[ ,]+([-\d.]+)\)", tr)
             dx, dy = (float(m.group(1)), float(m.group(2))) if m else (0, 0)
             for c in el: walk(c, tx + dx, ty + dy)
             return

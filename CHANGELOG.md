@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1] - 2026-12-05
+- New app icon: a kept ticket stub, tilted like one tucked into a journal, with a play in it. A rounder Play is the
+  other choice in Settings → App icon. The old six icons are gone.
+- After updating, the launcher may drop Mise's home-screen shortcut once; add it back from the app drawer.
+
 ## [0.3.0] - 2026-12-05
 - Add past watches: the clock button on the Diary opens search, and every title you tap is marked watched
   straight away (tap again to undo). Dates and thoughts can come later.
