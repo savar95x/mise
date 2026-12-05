@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.mise.Screenshots" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-05T12:35:51.008Z" hostname="runnervm5g69j" time="11.819">
+  <properties/>
+  <testcase name="titlePage" classname="dev.savar.mise.Screenshots" time="5.11"/>
+  <testcase name="titleShow" classname="dev.savar.mise.Screenshots" time="0.303"/>
+  <testcase name="titlePageLight" classname="dev.savar.mise.Screenshots" time="0.281"/>
+  <testcase name="logShowWatching" classname="dev.savar.mise.Screenshots" time="0.644"/>
+  <testcase name="pastSheet" classname="dev.savar.mise.Screenshots" time="0.548"/>
+  <testcase name="logRecording" classname="dev.savar.mise.Screenshots" time="0.314"/>
+  <testcase name="update" classname="dev.savar.mise.Screenshots" time="0.273"/>
+  <testcase name="watchlist" classname="dev.savar.mise.Screenshots" time="0.285"/>
+  <testcase name="logNewShow" classname="dev.savar.mise.Screenshots" time="0.313"/>
+  <testcase name="diaryEmpty" classname="dev.savar.mise.Screenshots" time="0.232"/>
+  <testcase name="diaryLight" classname="dev.savar.mise.Screenshots" time="0.291"/>
+  <testcase name="appIcons" classname="dev.savar.mise.Screenshots" time="0.104"/>
+  <testcase name="settings" classname="dev.savar.mise.Screenshots" time="0.276"/>
+  <testcase name="diaryDark" classname="dev.savar.mise.Screenshots" time="0.252"/>
+  <testcase name="storyCard" classname="dev.savar.mise.Screenshots" time="0.237"/>
+  <testcase name="syncPage" classname="dev.savar.mise.Screenshots" time="0.233"/>
+  <system-out><![CDATA[FocusRelatedWarning: 
+   FocusRequester is not initialized. Here are some possible fixes:
+
+   1. Remember the FocusRequester: val focusRequester = remember { FocusRequester() }
+   2. Did you forget to add a Modifier.focusRequester() ?
+   3. Are you attempting to request focus during composition? Focus requests should be made in
+   response to some event. Eg Modifier.clickable { focusRequester.requestFocus() }
+
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
