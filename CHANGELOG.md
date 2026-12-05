@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0] - 2026-12-05
+- Add past watches: the clock button on the Diary opens search, and every title you tap is marked watched
+  straight away (tap again to undo). Dates and thoughts can come later.
+- A watch's date can be an exact day, just a year ("Sometime in 2019") or unknown. Year-only watches sit after
+  that year's months in the Diary, unknown ones under "Earlier". They don't take a "Film #N" number.
+- Shows: pick the season(s) a watch covers (or Whole show), add an episode note, and mark it Still watching.
+  In-progress shows sit under Watching at the top of the Diary until you tap "Finished it".
+- A show's page groups your watches by season. Logging season 2 after season 1 no longer counts as a rewatch.
+
 ## [0.2.1] - 2026-12-05
 - Opening a title or page now slides the whole screen across, with the old one moving away (like Hiatus's
   editor), instead of fading the new page in over the old one. The tabs keep their scroll position.

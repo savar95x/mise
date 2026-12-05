@@ -80,6 +80,21 @@ class Screenshots {
         shot("title_light", ThemeMode.LIGHT) { MiseRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
     }
 
+    @Test fun titleShow() {
+        Fixtures.seed()
+        shot("title_show_dark", ThemeMode.DARK) { MiseRoot(preview = true, startRoute = Route.TitlePage(Fixtures.andor.id)) }
+    }
+
+    @Test fun pastSheet() {
+        Fixtures.seed()
+        shot("past_sheet_dark", ThemeMode.DARK) { MiseRoot(preview = true, startSearch = SearchFor.PAST) }
+    }
+
+    @Test fun logShowWatching() {
+        Fixtures.seed()
+        shot("log_show_watching_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.andor.id, "w6") } }
+    }
+
     @Test fun logRecording() {
         Fixtures.seed()
         shot("log_recording_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.interstellar.id, "w1", previewRecording = true) } }

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
@@ -144,14 +145,34 @@ fun TitleScreen(id: String) {
                 }
             }
         }
-        items(watches, key = { it.id }) { w ->
-            WatchCard(
-                t, w,
-                onEdit = { nav.open(Route.Log(t.id, w.id)) },
-                onStory = { story = w },
-                onDelete = { deleteWatch = w },
-                modifier = Modifier.offset(y = (-24).dp).padding(horizontal = 16.dp, vertical = 6.dp),
-            )
+        // Shows: grouped by what they cover ("Season 2", "Whole show"), anything still in progress first.
+        val groups: List<Pair<String?, List<Watch>>> = if (t.kind == Kind.TV) {
+            (watches.filter { it.watching } + watches.filter { !it.watching })
+                .groupBy { Fmt.scope(it, withEpisodes = false).ifBlank { "Other" } }.toList()
+        } else {
+            listOf(null to watches)
+        }
+        groups.forEach { (label, list) ->
+            if (label != null && groups.size > 1) {
+                item(key = "h:$label") {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.offset(y = (-24).dp).padding(start = 24.dp, top = 12.dp, bottom = 2.dp),
+                    )
+                }
+            }
+            items(list, key = { it.id }) { w ->
+                WatchCard(
+                    t, w,
+                    onEdit = { nav.open(Route.Log(t.id, w.id)) },
+                    onFinish = { nav.open(Route.Log(t.id, w.id, finish = true)) },
+                    onStory = { story = w },
+                    onDelete = { deleteWatch = w },
+                    modifier = Modifier.offset(y = (-24).dp).padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
         }
         item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
     }
@@ -161,7 +182,7 @@ fun TitleScreen(id: String) {
         AlertDialog(
             onDismissRequest = { deleteWatch = null },
             title = { Text("Delete this watch?") },
-            text = { Text("Your thoughts from ${Fmt.longDay(w.date)}" + if (w.memos.isNotEmpty()) " and its voice memos will be gone." else " will be gone.") },
+            text = { Text("Your thoughts from " + (if (w.dated) Fmt.longDay(w.date) else "this watch") + if (w.memos.isNotEmpty()) " and its voice memos will be gone." else " will be gone.") },
             confirmButton = { TextButton(onClick = { Store.deleteWatch(w.id); deleteWatch = null }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { deleteWatch = null }) { Text("Cancel") } },
         )
@@ -230,16 +251,27 @@ private fun Header(t: Title, onDelete: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WatchCard(t: Title, w: Watch, onEdit: () -> Unit, onStory: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+fun WatchCard(
+    t: Title,
+    w: Watch,
+    onEdit: () -> Unit,
+    onFinish: () -> Unit,
+    onStory: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var expanded by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 16.dp).animateContentSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(Fmt.longDay(w.date), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (w.watching) "Watching since " + (if (w.dated) Fmt.day(w.date) else Fmt.watched(w, long = false)) else Fmt.watched(w),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     val sub = listOfNotNull(
-                        w.season.takeIf { t.kind == Kind.TV && it.isNotBlank() },
+                        Fmt.scope(w).takeIf { t.kind == Kind.TV && it.isNotBlank() },
                         "Rewatch".takeIf { Store.isRewatch(w) },
                     ).joinToString(" · ")
                     if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
@@ -255,6 +287,13 @@ fun WatchCard(t: Title, w: Watch, onEdit: () -> Unit, onStory: () -> Unit, onDel
                 }
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (w.watching) {
+                    FilledTonalButton(onClick = onFinish, modifier = Modifier.padding(top = 4.dp)) {
+                        Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Finished it")
+                    }
+                }
                 if (w.tier != null || w.scores.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         w.tier?.let { Pill(it.label, strong = true) }
@@ -284,7 +323,7 @@ fun WatchCard(t: Title, w: Watch, onEdit: () -> Unit, onStory: () -> Unit, onDel
                     )
                 }
                 if (w.line.isNotBlank()) Labeled("On the story", "“${w.line}”")
-                if (w.tier == null && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() && w.memos.isEmpty()) {
+                if (!w.watching && w.tier == null && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() && w.memos.isEmpty()) {
                     TextButton(onClick = onEdit, contentPadding = PaddingValues(0.dp)) { Text("Add your thoughts") }
                 }
             }

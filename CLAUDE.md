@@ -28,7 +28,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 ## Architecture (`app/src/main/java/dev/savar/mise`)
 | File | What it does |
 |---|---|
-| `Model.kt` | `Title` (id `wd:<QID>` / `custom:<uuid>`, poster = image URL), `Watch` (one sitting; rewatches are new watches), `Memo`, `Tier`, `Axis`, `Setup`, JSON. |
+| `Model.kt` | `Title` (id `wd:<QID>` / `custom:<uuid>`, poster = image URL), `Watch` (one sitting; rewatches are new watches; `precision` DAY/YEAR/UNKNOWN, shows: `seasons`/`whole`/`episodes`/`watching`), `Memo`, `Tier`, `Axis`, `Setup`, JSON. |
 | `Store.kt` | All state as Compose state in `files/journal.json`; tombstones (`deleted`) so deletes sync. `merge()` = last write wins per item, memos unioned. Settings (speech language) in prefs. |
 | `Wiki.kt` | Film/show data, no key: English Wikipedia search (`generator=search` + short description + `wikibase_item` + lead image with `pilicense=any`, since posters are non-free), description decides film vs show; details from Wikidata claims (P57 director, P170 creator, P577/P580 year, P2047 runtime, P136 genre, P2437 seasons) + article intro. Owner rejected TMDB (licence terms, blocked on Indian ISPs): don't bring it back. |
 | `Voice.kt` | `Recorder` (AudioRecord 16 kHz → AAC .m4a via MediaCodec/MediaMuxer, PCM tee), `Transcriber` (SpeechRecognizer with `EXTRA_AUDIO_SOURCE` pipe + segmented session, on-device first; Android 13+), `Pcm.decode` (transcribe a saved memo), `Player`. Untested on hardware beyond CI: the recognizer path is the least certain piece and fails soft (memo still saved). |

@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -43,6 +44,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,7 +62,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class SearchFor { LOG, WATCHLIST }
+enum class SearchFor { LOG, WATCHLIST, PAST }
+
+/** Marks a title as watched at an unknown date (a show: the whole thing). Returns the new watch's id. */
+private fun addPast(t: Title): String {
+    val w = Watch(titleId = t.id, day = 0, precision = Precision.UNKNOWN, whole = t.kind == Kind.TV)
+    Store.saveWatch(w)
+    return w.id
+}
 
 /**
  * Find a film or show (Wikipedia + Wikidata), or add one by hand. Picking fetches its details (director, runtime,
@@ -78,6 +87,14 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
     var opening by remember { mutableStateOf<String?>(null) }
     var manual by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    val nav = LocalNav.current
+    // "Add past watches": title id → the watch added in this sheet (tap again to take it back).
+    val added = remember { mutableStateMapOf<String, String>() }
+    val past = purpose == SearchFor.PAST
+    fun close() {
+        if (past && added.isNotEmpty()) nav.toast("Added ${added.size} past ${if (added.size == 1) "watch" else "watches"}")
+        onDismiss()
+    }
 
     LaunchedEffect(query) {
         val q = query.trim()
@@ -92,6 +109,10 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
 
     fun pick(h: Wiki.Hit) {
         if (opening != null) return
+        if (past) {
+            added[h.id]?.let { Store.deleteWatch(it); added.remove(h.id); return }
+            if (Store.watchesOf(h.id).isNotEmpty()) return // already in the diary
+        }
         val known = Store.title(h.id)
         opening = h.id
         scope.launch {
@@ -100,17 +121,37 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
             val t = r.getOrNull() ?: known ?: Title(h.id, h.kind, h.name, h.year, qid = h.qid, wiki = h.wiki, poster = h.poster)
             Store.putTitle(t)
             opening = null
-            onPicked(Store.title(t.id) ?: t)
+            val saved = Store.title(t.id) ?: t
+            if (past) added[saved.id] = addPast(saved) else onPicked(saved)
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+    ModalBottomSheet(onDismissRequest = { close() }, sheetState = state) {
         Column(Modifier.fillMaxHeight(0.94f).imePadding()) {
-            Text(
-                if (purpose == SearchFor.LOG) "What did you watch?" else "Add to watchlist",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
-            )
+            Row(Modifier.padding(start = 24.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when (purpose) {
+                            SearchFor.LOG -> "What did you watch?"
+                            SearchFor.WATCHLIST -> "Add to watchlist"
+                            SearchFor.PAST -> "Add past watches"
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    if (past) {
+                        Text(
+                            "Tap everything you've seen. Dates and thoughts can come later.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (past) {
+                    androidx.compose.material3.Button(onClick = { close() }) {
+                        Text(if (added.isEmpty()) "Done" else "Done · ${added.size}")
+                    }
+                }
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -133,7 +174,15 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
                 error?.let { e ->
                     item { Text(e, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
                 }
-                items(hits, key = { it.id }) { h -> HitRow(h, busy = opening == h.id, have = Store.title(h.id) != null) { pick(h) } }
+                items(hits, key = { it.id }) { h ->
+                    val mark = when {
+                        h.id in added -> Mark.ADDED
+                        past && Store.watchesOf(h.id).isNotEmpty() -> Mark.WATCHED
+                        !past && Store.title(h.id) != null -> Mark.WATCHED
+                        else -> Mark.NONE
+                    }
+                    HitRow(h, busy = opening == h.id, mark = mark) { pick(h) }
+                }
                 if (query.isNotBlank()) {
                     item {
                         HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -154,7 +203,7 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
         ManualTitleDialog(query.trim(), onDismiss = { manual = false }) { t ->
             manual = false
             Store.putTitle(t)
-            onPicked(t)
+            if (past) added[t.id] = addPast(t) else onPicked(t)
         }
     }
 }
@@ -167,9 +216,11 @@ internal fun describeLookup(e: Throwable): String = when {
     else -> "Search failed: ${e.message}"
 }
 
+private enum class Mark { NONE, WATCHED, ADDED }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun HitRow(h: Wiki.Hit, busy: Boolean, have: Boolean, onClick: () -> Unit) {
+private fun HitRow(h: Wiki.Hit, busy: Boolean, mark: Mark, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable(enabled = !busy, onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -190,7 +241,8 @@ private fun HitRow(h: Wiki.Hit, busy: Boolean, have: Boolean, onClick: () -> Uni
         Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
             when {
                 busy -> LoadingIndicator(Modifier.size(32.dp))
-                have -> Icon(Icons.Rounded.Check, "In your journal", tint = MaterialTheme.colorScheme.primary)
+                mark == Mark.ADDED -> Icon(Icons.Rounded.CheckCircle, "Added: tap to undo", tint = MaterialTheme.colorScheme.primary)
+                mark == Mark.WATCHED -> Icon(Icons.Rounded.Check, "Already in Mise", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

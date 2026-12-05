@@ -101,21 +101,45 @@ object Store {
 
     fun watch(id: String): Watch? = watches.firstOrNull { it.id == id && !it.deleted }
 
-    /** 3 for "Film #3 of 2026": this watch's place among the year's watches of the same kind. */
+    /** Shows in progress, most recently started first. */
+    fun watching(): List<Watch> = diary().filter { it.watching }
+
+    /**
+     * 3 for "Film #3 of 2026": this watch's place among the year's finished, exactly dated watches of the same
+     * kind. 0 when it has no place (undated, or still watching).
+     */
     fun yearNumber(w: Watch): Int {
+        if (!w.dated || w.watching) return 0
         val kind = titles[w.titleId]?.kind ?: return 0
         val year = w.date.year
-        return diary().filter { titles[it.titleId]?.kind == kind && it.date.year == year }
+        return diary().filter { titles[it.titleId]?.kind == kind && it.dated && !it.watching && it.date.year == year }
             .sortedWith(compareBy<Watch> { it.day }.thenBy { it.createdAt })
             .indexOfFirst { it.id == w.id } + 1
     }
 
-    /** Is this an earlier-watched title being watched again? */
-    fun isRewatch(w: Watch): Boolean =
-        diary().any { it.titleId == w.titleId && it.id != w.id && (it.day < w.day || (it.day == w.day && it.createdAt < w.createdAt)) }
+    /**
+     * Has this been watched before? For films, any earlier watch counts. For shows, only an earlier watch of the
+     * same season(s), so logging season 2 after season 1 isn't a "rewatch".
+     */
+    fun isRewatch(w: Watch): Boolean {
+        val tv = titles[w.titleId]?.kind == Kind.TV
+        return diary().any {
+            it.titleId == w.titleId && it.id != w.id && !it.watching &&
+                (it.day < w.day || (it.day == w.day && it.createdAt < w.createdAt)) &&
+                (!tv || coversSame(it, w))
+        }
+    }
 
+    private fun coversSame(a: Watch, b: Watch): Boolean = when {
+        a.whole && b.whole -> true
+        a.whole -> b.seasons.isNotEmpty()
+        b.whole -> a.seasons.isNotEmpty()
+        else -> a.seasons.any { it in b.seasons }
+    }
+
+    /** Finished watches this year, exact date or just the year. */
     fun countThisYear(kind: Kind, year: Int = LocalDate.now().year): Int =
-        diary().count { titles[it.titleId]?.kind == kind && it.date.year == year }
+        diary().count { titles[it.titleId]?.kind == kind && !it.watching && it.year == year }
 
     // ---------- writes ----------
 

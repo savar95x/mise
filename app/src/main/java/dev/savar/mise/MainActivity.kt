@@ -73,7 +73,8 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 /** Full-screen pages that open over the tabs. */
 sealed interface Route {
     data class TitlePage(val id: String) : Route
-    data class Log(val titleId: String, val watchId: String? = null) : Route
+    /** [finish]: a show marked "still watching" is being finished, so it opens with today's date and watching off. */
+    data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
     data object SyncPage : Route
 }
 
@@ -179,7 +180,7 @@ fun MiseRoot(
                         Box(Modifier.fillMaxSize().padding(padding)) {
                             AnimatedContent(tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
                                 when (t) {
-                                    Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG })
+                                    Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })
                                     Tab.WATCHLIST -> WatchlistScreen(onAdd = { search = SearchFor.WATCHLIST })
                                     Tab.SETTINGS -> SettingsScreen()
                                 }
@@ -198,7 +199,7 @@ fun MiseRoot(
                     Box(Modifier.fillMaxSize().padding(pad)) {
                         when (r) {
                             is Route.TitlePage -> TitleScreen(r.id)
-                            is Route.Log -> LogScreen(r.titleId, r.watchId)
+                            is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
                             Route.SyncPage -> SyncScreen()
                         }
                     }
@@ -215,6 +216,7 @@ fun MiseRoot(
                         Store.setWatchlist(title.id, true)
                         nav.toast("Added ${title.name} to your watchlist")
                     }
+                    SearchFor.PAST -> Unit // the sheet adds them itself and stays open
                 }
             }
         }

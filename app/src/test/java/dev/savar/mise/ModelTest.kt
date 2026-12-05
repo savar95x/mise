@@ -108,4 +108,45 @@ class ModelTest {
         assertEquals(169, f.runtime)
         assertEquals(null, f.seasons)
     }
+
+    @Test fun oldSeasonKeyStillReads() {
+        val o = Fixtures.watchInterstellar.toJson().put("season", "Ep 3").apply { remove("episodes") }
+        assertEquals("Ep 3", Watch.fromJson(o).episodes)
+    }
+
+    @Test fun scopeText() {
+        val w = Watch(titleId = "x")
+        assertEquals("Season 2", Fmt.scope(w.copy(seasons = listOf(2))))
+        assertEquals("Seasons 1–3", Fmt.scope(w.copy(seasons = listOf(1, 2, 3))))
+        assertEquals("Seasons 1, 3", Fmt.scope(w.copy(seasons = listOf(1, 3))))
+        assertEquals("Whole show · finale", Fmt.scope(w.copy(whole = true, episodes = "finale")))
+        assertEquals("", Fmt.scope(w))
+    }
+
+    @Test fun showSeasonsAreNotRewatches() {
+        Fixtures.seed()
+        assertEquals(false, Store.isRewatch(Store.watch("w3")!!)) // season 2 after season 1
+        val again = Watch(id = "w9", titleId = Fixtures.arcane.id, seasons = listOf(2), createdAt = 99)
+        Store.merge(emptyList(), listOf(again))
+        assertTrue(Store.isRewatch(Store.watch("w9")!!))
+    }
+
+    @Test fun undatedAndWatchingHaveNoYearNumber() {
+        Fixtures.seed()
+        assertEquals(0, Store.yearNumber(Store.watch("w7")!!))
+        assertEquals(0, Store.yearNumber(Store.watch("w8")!!))
+        assertEquals(0, Store.yearNumber(Store.watch("w6")!!))
+        assertEquals(1, Store.watching().size)
+    }
+
+    @Test fun diaryGroups() {
+        Fixtures.seed()
+        val today = java.time.LocalDate.now()
+        val labels = groupDiary(Store.diary().filter { !it.watching }, today).map { it.first }
+        assertEquals("Earlier", labels.last())
+        assertTrue("Sometime in 2019" in labels)
+        val i2019 = labels.indexOf("Sometime in 2019")
+        assertTrue(labels.take(i2019).none { it == "Earlier" })
+        assertEquals(labels.size, labels.distinct().size)
+    }
 }

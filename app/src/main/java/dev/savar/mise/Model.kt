@@ -89,6 +89,9 @@ data class Title(
     }
 }
 
+/** How well the date of a watch is known. Past watches are often "sometime in 2019" or not at all. */
+enum class Precision { DAY, YEAR, UNKNOWN }
+
 /** A voice memo. The audio stays on the phone (files/memos/[file]); only this metadata syncs. */
 data class Memo(val file: String, val durationMs: Long, val createdAt: Long) {
     fun toJson(): JSONObject = JSONObject().put("file", file).put("durationMs", durationMs).put("createdAt", createdAt)
@@ -98,12 +101,19 @@ data class Memo(val file: String, val durationMs: Long, val createdAt: Long) {
     }
 }
 
-/** One sitting (or one stretch of a show). Watching again is a new Watch, so earlier thoughts are never lost. */
+/**
+ * One sitting (or, for a show, one season or stretch of it). Watching again is a new Watch, so earlier thoughts are
+ * never lost. A show still in progress is `watching`; finishing it updates the same Watch.
+ */
 data class Watch(
     val id: String = UUID.randomUUID().toString(),
     val titleId: String,
-    val day: Long = LocalDate.now().toEpochDay(), // LocalDate.toEpochDay()
-    val season: String = "", // shows: "Season 2", "S1–S2"…
+    val day: Long = LocalDate.now().toEpochDay(), // LocalDate.toEpochDay(); Jan 1 for YEAR, 0 for UNKNOWN
+    val precision: Precision = Precision.DAY,
+    val seasons: List<Int> = emptyList(), // shows: which seasons this covers, ascending
+    val whole: Boolean = false, // shows: the whole thing
+    val episodes: String = "", // shows: optional note, "Ep 1–4", "finale"
+    val watching: Boolean = false, // shows: still in progress
     val tier: Tier? = null,
     val scores: Map<Axis, Float> = emptyMap(),
     val setup: Set<Setup> = emptySet(),
@@ -116,9 +126,14 @@ data class Watch(
     val deleted: Boolean = false,
 ) {
     val date: LocalDate get() = LocalDate.ofEpochDay(day)
+    val dated get() = precision == Precision.DAY
+    /** The year it was watched, if known. */
+    val year: Int? get() = if (precision == Precision.UNKNOWN) null else date.year
 
     fun toJson(): JSONObject = JSONObject()
-        .put("id", id).put("titleId", titleId).put("day", day).put("season", season).putOpt("tier", tier?.name)
+        .put("id", id).put("titleId", titleId).put("day", day).put("precision", precision.name)
+        .put("seasons", JSONArray(seasons)).put("whole", whole).put("episodes", episodes).put("watching", watching)
+        .putOpt("tier", tier?.name)
         .put("scores", JSONObject().apply { scores.forEach { (k, v) -> put(k.name, v.toDouble()) } })
         .put("setup", JSONArray(setup.map { it.name })).put("mood", mood).put("thoughts", thoughts).put("line", line)
         .put("memos", JSONArray(memos.map { it.toJson() })).put("createdAt", createdAt).put("updatedAt", updatedAt)
@@ -129,7 +144,11 @@ data class Watch(
             id = o.getString("id"),
             titleId = o.getString("titleId"),
             day = o.optLong("day", LocalDate.now().toEpochDay()),
-            season = o.optString("season"),
+            precision = Precision.entries.firstOrNull { it.name == o.optString("precision") } ?: Precision.DAY,
+            seasons = o.optJSONArray("seasons")?.let { a -> (0 until a.length()).map { a.getInt(it) } }?.sorted() ?: emptyList(),
+            whole = o.optBoolean("whole"),
+            episodes = o.optString("episodes").ifBlank { o.optString("season") }, // 0.1–0.2 called it "season"
+            watching = o.optBoolean("watching"),
             tier = o.optString("tier").takeIf { it.isNotBlank() }?.let { n -> Tier.entries.firstOrNull { it.name == n } },
             scores = o.optJSONObject("scores")?.let { s ->
                 s.keys().asSequence().mapNotNull { k ->

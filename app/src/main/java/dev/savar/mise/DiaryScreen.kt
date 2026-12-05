@@ -23,12 +23,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,15 +51,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.rounded.Edit
 import java.time.LocalDate
-import java.time.YearMonth
 
 @Composable
-fun DiaryScreen(onLog: () -> Unit) {
+fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val nav = LocalNav.current
     val diary = Store.diary()
-    val byMonth = remember(diary) { diary.groupBy { YearMonth.from(it.date) }.toList() }
+    val watching = diary.filter { it.watching }
+    val groups = remember(diary) { groupDiary(diary.filter { !it.watching }) }
     Box(Modifier.fillMaxSize()) {
-        Page("Diary") { pad ->
+        Page(
+            "Diary",
+            actions = {
+                IconButton(onClick = onPast) { Icon(Icons.Rounded.History, "Add past watches") }
+            },
+        ) { pad ->
             LazyColumn(
                 Modifier.fillMaxSize().padding(pad),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
@@ -72,12 +79,24 @@ fun DiaryScreen(onLog: () -> Unit) {
                             "Log what you watch, talk through what you thought, and keep it for later.",
                             "Log a watch",
                             onLog,
+                            secondary = "Add films you've already seen",
+                            onSecondary = onPast,
                         )
                     }
                 } else {
                     item { YearCard() }
-                    items(byMonth, key = { it.first.toString() }) { (ym, list) ->
-                        Group(Fmt.month(ym.atDay(1))) {
+                    if (watching.isNotEmpty()) {
+                        item(key = "watching") {
+                            Group("Watching") {
+                                watching.forEach { w ->
+                                    val t = Store.title(w.titleId) ?: return@forEach
+                                    item { DiaryRow(t, w) { nav.open(Route.TitlePage(t.id)) } }
+                                }
+                            }
+                        }
+                    }
+                    items(groups, key = { it.first }) { (label, list) ->
+                        Group(label) {
                             list.forEach { w ->
                                 val t = Store.title(w.titleId) ?: return@forEach
                                 item { DiaryRow(t, w) { nav.open(Route.TitlePage(t.id)) } }
@@ -138,8 +157,12 @@ fun DiaryRow(t: Title, w: Watch, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(Fmt.day(w.date), w.season.takeIf { t.kind == Kind.TV && it.isNotBlank() }, "Rewatch".takeIf { rewatch })
-                    .joinToString(" · "),
+                listOfNotNull(
+                    // In "Earlier" and "Sometime in 2019" the group already says when.
+                    (if (w.watching) "Since " + Fmt.day(w.date) else Fmt.day(w.date)).takeIf { w.dated },
+                    Fmt.scope(w).takeIf { t.kind == Kind.TV && it.isNotBlank() },
+                    "Rewatch".takeIf { rewatch },
+                ).joinToString(" · ").ifBlank { t.year?.toString() ?: t.kind.label },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -156,7 +179,15 @@ fun DiaryRow(t: Title, w: Watch, onClick: () -> Unit) {
 
 /** Empty state: icon in a tonal circle, a line, a sentence, one button. */
 @Composable
-fun Empty(icon: ImageVector, title: String, body: String, action: String?, onAction: () -> Unit) {
+fun Empty(
+    icon: ImageVector,
+    title: String,
+    body: String,
+    action: String?,
+    onAction: () -> Unit,
+    secondary: String? = null,
+    onSecondary: () -> Unit = {},
+) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -172,7 +203,34 @@ fun Empty(icon: ImageVector, title: String, body: String, action: String?, onAct
             Spacer(Modifier.height(24.dp))
             Button(onClick = onAction) { Text(action) }
         }
+        if (secondary != null) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onSecondary) { Text(secondary) }
+        }
     }
+}
+
+/**
+ * Diary sections, newest first: one per month for dated watches; "Sometime in 2019" for year-only ones, right
+ * after that year's months; "Earlier" for undated ones, last.
+ */
+internal fun groupDiary(list: List<Watch>, today: LocalDate = LocalDate.now()): List<Pair<String, List<Watch>>> {
+    data class Key(val year: Int, val month: Int) // month 0 = year only; year MIN = unknown
+    return list.groupBy { w ->
+        when (w.precision) {
+            Precision.DAY -> Key(w.date.year, w.date.monthValue)
+            Precision.YEAR -> Key(w.date.year, 0)
+            Precision.UNKNOWN -> Key(Int.MIN_VALUE, 0)
+        }
+    }.toList()
+        .sortedWith(compareByDescending<Pair<Key, List<Watch>>> { it.first.year }.thenByDescending { it.first.month })
+        .map { (k, ws) ->
+            when {
+                k.year == Int.MIN_VALUE -> "Earlier"
+                k.month == 0 -> "Sometime in ${k.year}"
+                else -> Fmt.month(LocalDate.of(k.year, k.month, 1), today)
+            } to ws
+        }
 }
 
 /** In-app update, as a card on the home screen (no pop-up). Same as the sibling apps. */

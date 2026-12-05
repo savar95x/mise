@@ -94,11 +94,17 @@ object Story {
             text(c, title.name, bold, 64f, CREAM, rect.left + 48, rect.centerY() - 80, (pw - 96).toInt(), 4, Layout.Alignment.ALIGN_CENTER)
         }
 
-        // Label: WATCHED / REWATCHED, and the season for shows.
-        val rewatch = Store.isRewatch(watch)
+        // Label: WATCHING / REWATCHED / WATCHED, and the season(s) for shows.
         val label = buildString {
-            append(if (rewatch) "REWATCHED" else "WATCHED")
-            if (title.kind == Kind.TV && watch.season.isNotBlank()) append(" · ").append(watch.season.uppercase(Locale.getDefault()))
+            append(
+                when {
+                    watch.watching -> "WATCHING"
+                    Store.isRewatch(watch) -> "REWATCHED"
+                    else -> "WATCHED"
+                },
+            )
+            val scope = Fmt.scope(watch, withEpisodes = false)
+            if (title.kind == Kind.TV && scope.isNotBlank()) append(" · ").append(scope.uppercase(Locale.getDefault()))
         }
         var y = rect.bottom + 92f
         val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -133,11 +139,15 @@ object Story {
             val n = Store.yearNumber(watch)
             if (n > 0) footer += "${title.kind.label} #$n of ${watch.date.year}"
         }
-        footer += DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()).format(watch.date)
+        when (watch.precision) {
+            Precision.DAY -> footer += DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()).format(watch.date)
+            Precision.YEAR -> footer += watch.date.year.toString()
+            Precision.UNKNOWN -> Unit
+        }
         val setup = if (opt.setup) watch.setup.sortedBy { it.ordinal }.joinToString("  ·  ") { it.label } else ""
         var fy = H - 236f
         val fp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = medium; textSize = 36f; color = CREAM; textAlign = Paint.Align.CENTER }
-        c.drawText(footer.joinToString("   ·   "), W / 2f, fy, fp)
+        if (footer.isNotEmpty()) c.drawText(footer.joinToString("   ·   "), W / 2f, fy, fp) else fy += 40f
         if (setup.isNotBlank()) {
             fy -= 60f
             val sp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = regular; textSize = 32f; color = withAlpha(CREAM, 0.6f); textAlign = Paint.Align.CENTER }

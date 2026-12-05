@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -64,6 +63,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,7 +96,7 @@ import java.util.UUID
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LogScreen(titleId: String, watchId: String?, previewRecording: Boolean = false) {
+fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previewRecording: Boolean = false) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
@@ -97,7 +106,12 @@ fun LogScreen(titleId: String, watchId: String?, previewRecording: Boolean = fal
         return
     }
     val existing = remember { watchId?.let { Store.watch(it) } }
-    var draft by remember { mutableStateOf(existing ?: Watch(titleId = titleId)) }
+    var draft by remember {
+        mutableStateOf(
+            existing?.let { if (finish) it.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY) else it }
+                ?: Watch(titleId = titleId),
+        )
+    }
     val recordedHere = remember { mutableStateListOf<Memo>() }
     val removed = remember { mutableStateListOf<Memo>() }
     var datePicker by remember { mutableStateOf(false) }
@@ -204,7 +218,13 @@ fun LogScreen(titleId: String, watchId: String?, previewRecording: Boolean = fal
             removed.forEach { Store.memoFile(ctx, it).delete() }
             Store.saveWatch(draft)
             nav.afterSave(titleId)
-            nav.toast(if (existing == null) "Logged. Share it with the share button." else "Saved")
+            nav.toast(
+                when {
+                    draft.watching -> "Saved under Watching"
+                    existing == null -> "Logged. Share it with the share button."
+                    else -> "Saved"
+                },
+            )
         } else {
             recordedHere.forEach { Store.memoFile(ctx, it).delete() }
             nav.back()
@@ -234,17 +254,43 @@ fun LogScreen(titleId: String, watchId: String?, previewRecording: Boolean = fal
                         }
                     }
                 }
-                item { NavRow(Icons.Rounded.CalendarMonth, "Watched", Fmt.longDay(draft.date)) { datePicker = true } }
+                item { NavRow(Icons.Rounded.CalendarMonth, if (draft.watching) "Started" else "Watched", Fmt.watched(draft)) { datePicker = true } }
                 if (t.kind == Kind.TV) {
                     item {
                         Pad {
+                            Text("Seasons", style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.height(8.dp))
+                            // Wikidata's season count when known; otherwise one more than the highest picked, so
+                            // there's always a next one to tap.
+                            val count = maxOf(t.seasons ?: ((draft.seasons.maxOrNull() ?: 0) + 1), draft.seasons.maxOrNull() ?: 0, 1)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Chip(draft.whole, { draft = draft.copy(whole = !draft.whole, seasons = emptyList()) }) { Text("Whole show") }
+                                (1..count).forEach { n ->
+                                    Chip(n in draft.seasons, {
+                                        val next = if (n in draft.seasons) draft.seasons - n else (draft.seasons + n).sorted()
+                                        draft = draft.copy(seasons = next, whole = false)
+                                    }) { Text("$n") }
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
                             OutlinedTextField(
-                                draft.season, { draft = draft.copy(season = it) },
-                                label = { Text("Season or episodes") },
-                                placeholder = { Text("Season 2") },
+                                draft.episodes, { draft = draft.copy(episodes = it) },
+                                label = { Text("Episodes · optional") },
+                                placeholder = { Text("Ep 1–4, the finale…") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                        }
+                    }
+                    item {
+                        SwitchRow(
+                            "Still watching",
+                            draft.watching,
+                            icon = Icons.Rounded.PlayCircle,
+                            summary = if (draft.watching) "Shows under Watching in your diary until you finish it" else "Halfway through? Log it now, finish it later",
+                        ) { on ->
+                            // Turning it off means you just finished: that's today.
+                            draft = if (on) draft.copy(watching = true) else draft.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY)
                         }
                     }
                 }
@@ -374,23 +420,10 @@ fun LogScreen(titleId: String, watchId: String?, previewRecording: Boolean = fal
     }
 
     if (datePicker) {
-        val today = LocalDate.now().toEpochDay()
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = draft.day * 86_400_000L,
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / 86_400_000L <= today
-            },
-        )
-        DatePickerDialog(
-            onDismissRequest = { datePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { draft = draft.copy(day = it / 86_400_000L) }
-                    datePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { datePicker = false }) { Text("Cancel") } },
-        ) { DatePicker(state) }
+        WhenSheet(draft, onDismiss = { datePicker = false }) { day, precision ->
+            draft = draft.copy(day = day, precision = precision)
+            datePicker = false
+        }
     }
     if (discard) {
         AlertDialog(
@@ -438,5 +471,73 @@ private fun ScoreRow(axis: Axis, value: Float?, onChange: (Float?) -> Unit) {
             ) else SliderDefaults.colors(),
             modifier = Modifier.padding(end = 12.dp),
         )
+    }
+}
+
+/** When it was watched: an exact day, just the year, or not known. */
+@Composable
+private fun WhenSheet(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, precision: Precision) -> Unit) {
+    val today = LocalDate.now()
+    var mode by remember { mutableStateOf(w.precision) }
+    var year by remember { mutableIntStateOf(w.year ?: today.year) }
+    val dateState = rememberDatePickerState(
+        initialSelectedDateMillis = (if (w.dated) w.day else today.toEpochDay()) * 86_400_000L,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / 86_400_000L <= today.toEpochDay()
+            override fun isSelectableYear(year: Int) = year <= today.year
+        },
+    )
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Text("When did you watch it?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
+            Segmented(
+                Precision.entries, mode,
+                {
+                    when (it) {
+                        Precision.DAY -> "Date"
+                        Precision.YEAR -> "Year"
+                        Precision.UNKNOWN -> "Don't know"
+                    }
+                },
+            ) { mode = it }
+            Spacer(Modifier.height(8.dp))
+            when (mode) {
+                Precision.DAY -> DatePicker(dateState, title = null, headline = null, showModeToggle = false)
+                Precision.YEAR -> {
+                    val years = (today.year downTo 1930).toList()
+                    val list = rememberLazyListState(initialFirstVisibleItemIndex = (years.indexOf(year) - 2).coerceAtLeast(0))
+                    LazyColumn(Modifier.fillMaxWidth().height(320.dp), state = list) {
+                        items(years) { y ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).selectable(selected = y == year, role = Role.RadioButton) { year = y }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = y == year, onClick = null)
+                                Spacer(Modifier.width(16.dp))
+                                Text(y.toString(), style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+                Precision.UNKNOWN -> Text(
+                    "It goes under Earlier in your diary and isn't counted in any year. You can add the date later.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = {
+                    when (mode) {
+                        Precision.DAY -> onPick((dateState.selectedDateMillis ?: (today.toEpochDay() * 86_400_000L)) / 86_400_000L, Precision.DAY)
+                        Precision.YEAR -> onPick(LocalDate.of(year, 1, 1).toEpochDay(), Precision.YEAR)
+                        Precision.UNKNOWN -> onPick(0, Precision.UNKNOWN)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) { Text("Done") }
+        }
     }
 }

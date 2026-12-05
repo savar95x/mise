@@ -121,7 +121,7 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
                 FilledTonalButton(
                     onClick = {
                         val b = bmp
-                        if (b != null) scope.launch { nav.toast(if (Story.save(ctx, b, "${t.name} ${w.date}")) "Saved to Pictures/Mise" else "Couldn't save") }
+                        if (b != null) scope.launch { nav.toast(if (Story.save(ctx, b, "${t.name} ${if (w.dated) w.date.toString() else ""}")) "Saved to Pictures/Mise" else "Couldn't save") }
                     },
                     enabled = bmp != null,
                     modifier = Modifier.weight(1f),
