@@ -89,6 +89,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.material.icons.rounded.LiveTv
@@ -126,7 +128,19 @@ fun TitleScreen(id: String) {
         withContext(Dispatchers.IO) { runCatching { Wiki.refresh(t) }.getOrNull() }?.let { Store.putTitle(it) }
     }
 
-    LazyColumn(Modifier.fillMaxSize()) {
+    // Scroll only when there's something to scroll to. The page often ends just past the screen (bottom padding),
+    // and a few pixels of travel plus Android's stretch effect makes it feel loose for nothing.
+    val list = rememberLazyListState()
+    val slack = with(LocalDensity.current) { 72.dp.roundToPx() }
+    val scrollable by remember {
+        derivedStateOf {
+            val info = list.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull() ?: return@derivedStateOf true
+            list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 ||
+                last.index < info.totalItemsCount - 1 || last.offset + last.size - info.viewportEndOffset > slack
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = list, userScrollEnabled = scrollable) {
         item { Hero(t, onDelete = { deleteTitle = true }) }
 
         // Log, then the smaller actions as icons with labels (like Contacts' Call / Text / Video).

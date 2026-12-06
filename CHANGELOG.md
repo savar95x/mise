@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.1] - 2026-12-06
+- A title page that fits on the screen no longer scrolls or stretches when you drag it. It scrolls once your
+  watches make it longer.
+
 ## [0.5.0] - 2026-12-06
 - A bigger title page, like a cinema one-sheet: a large centred poster over a blur of itself, the title under it.
 - The premise is gone. Instead, the poster's own tagline ("In space, no one can hear you scream."), from
