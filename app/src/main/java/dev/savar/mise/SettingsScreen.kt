@@ -41,6 +41,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudSync
@@ -156,6 +158,29 @@ fun SettingsScreen() {
                         "Transcription language",
                         SPEECH_LANGS.firstOrNull { it.first == s.speechLang }?.second ?: s.speechLang,
                     ) { langDialog = true }
+                }
+            }
+
+            Group("IMDb ratings") {
+                item {
+                    NavRow(
+                        Icons.Rounded.Star,
+                        if (Imdb.busy) "Downloading…" else "Update now",
+                        when {
+                            Imdb.busy -> "IMDb's ratings file, several MB"
+                            Imdb.error != null -> "Last try failed: ${Imdb.error}"
+                            Imdb.updatedAt == 0L -> "Not downloaded yet"
+                            else -> "Updated ${Fmt.ago(Imdb.updatedAt)} · refreshes weekly"
+                        },
+                    ) { if (!Imdb.busy) Imdb.refreshIfDue(ctx, now = true) }
+                }
+                item {
+                    SwitchRow(
+                        "Use mobile data",
+                        Imdb.mobileData,
+                        icon = Icons.Rounded.SignalCellularAlt,
+                        summary = if (Imdb.mobileData) "Weekly updates on any network" else "Weekly updates only on Wi-Fi",
+                    ) { Imdb.setMobileData(ctx, it) }
                 }
             }
 

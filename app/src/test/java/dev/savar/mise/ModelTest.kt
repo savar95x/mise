@@ -189,5 +189,9 @@ class ModelTest {
             Wiki.premise("Lord of War is a 2005 crime drama film written, produced and directed by Andrew Niccol. It stars Nicolas Cage, Jared Leto, Bridget Moynahan, Ethan Hawke and Ian Holm. Cage plays an illegal arms dealer with similarities to post-Soviet arms dealer Viktor Bout. The film was released on September 16, 2005."),
         )
         assertEquals("", Wiki.premise("X is a 2010 film. It stars A and B. It grossed \$5 million."))
+        assertEquals(
+            "In the film, detectives Park Doo-man (Song) and Seo Tae-yoon (Kim) lead an investigation into a string of rapes and murders taking place in Hwaseong in the late 1980s.",
+            Wiki.premise("Memories of Murder is a 2003 South Korean crime thriller film directed by Bong Joon-ho. It stars Song Kang-ho and Kim Sang-kyung. In the film, detectives Park Doo-man (Song) and Seo Tae-yoon (Kim) lead an investigation into a string of rapes and murders taking place in Hwaseong in the late 1980s. It became a cult film."),
+        )
     }
 }

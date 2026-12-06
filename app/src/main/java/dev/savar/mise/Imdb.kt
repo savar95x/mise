@@ -33,6 +33,25 @@ object Imdb {
     val ratings = mutableStateMapOf<String, String>()
     private var loaded = false
 
+    /** Status for Settings. */
+    var busy by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    var error by androidx.compose.runtime.mutableStateOf<String?>(null)
+        private set
+    var updatedAt by androidx.compose.runtime.mutableLongStateOf(0L)
+        private set
+    /** Settings → "Use mobile data": also download on metered networks. */
+    var mobileData by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("imdb", Context.MODE_PRIVATE)
+
+    fun setMobileData(ctx: Context, on: Boolean) {
+        mobileData = on
+        prefs(ctx).edit().putBoolean("mobile", on).apply()
+        if (on) refreshIfDue(ctx)
+    }
+
     private fun dataFile(ctx: Context) = File(ctx.filesDir, "imdb-ratings.tsv.gz")
     private fun mapFile(ctx: Context) = File(ctx.filesDir, "imdb-ratings.json")
 
@@ -41,21 +60,32 @@ object Imdb {
     fun load(ctx: Context) {
         if (loaded) return
         loaded = true
+        mobileData = prefs(ctx).getBoolean("mobile", false)
+        dataFile(ctx).takeIf { it.exists() }?.let { updatedAt = it.lastModified() }
         runCatching {
             val o = JSONObject(mapFile(ctx).readText())
             o.keys().forEach { ratings[it] = o.getString(it) }
         }
     }
 
-    /** On app open: refresh the dataset if it's a week old and the network is unmetered, then fill the map. */
-    fun refreshIfDue(ctx: Context) {
+    /**
+     * On app open: refresh the dataset if it's a week old (or missing) and the network allows it, then fill the map.
+     * [now]: Settings → Update now, which downloads on any network.
+     */
+    fun refreshIfDue(ctx: Context, now: Boolean = false) {
         val app = ctx.applicationContext
         scope.launch {
             lock.withLock {
                 val f = dataFile(app)
-                val due = !f.exists() || System.currentTimeMillis() - f.lastModified() > WEEK
-                if (due && unmetered(app)) runCatching { Http.download(URL, f) }
+                val due = now || !f.exists() || System.currentTimeMillis() - f.lastModified() > WEEK
+                if (due && (now || mobileData || unmetered(app))) {
+                    busy = true
+                    runCatching { Http.download(URL, f) }
+                        .onSuccess { error = null; updatedAt = f.lastModified() }
+                        .onFailure { error = if (it is java.net.UnknownHostException) "No connection" else (it.message ?: "Download failed") }
+                }
                 if (f.exists()) fill(app, wanted())
+                busy = false
             }
         }
     }

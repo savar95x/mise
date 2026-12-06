@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.3] - 2026-12-06
+- Settings → IMDb ratings: "Update now", when it was last updated, and "Use mobile data" to allow the weekly
+  download off Wi-Fi.
+- More films get a premise: set-up lines like "In the film, detectives… lead an investigation…" and casting lines
+  ("…star as two detectives…") are recognised now.
+
 ## [0.4.2] - 2026-12-06
 - IMDb ratings, from IMDb's own free ratings file (Wikidata doesn't carry them). Mise downloads it at most once a
   week, only on Wi-Fi or another unmetered network, and looks up ratings for the titles in your journal.

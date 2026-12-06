@@ -81,8 +81,13 @@ object Wiki {
     internal fun cleanName(title: String): String = title.replace(Regex("""\s*\([^)]*\)\s*$"""), "").trim()
 
     private val SENTENCE = Regex("""(?<=[.!?])\s+(?=["“'A-Z])""")
+    // Strong signals of a set-up sentence first; casting lines ("X stars as Detective Park…") only if none.
     private val PREMISE = Regex(
-        """\b(follows|tells the story|story of|centers on|centres on|revolves around|focuses on|is about|depicts|chronicles|portrays|presents|explores|imagines|set in|set during|plays an?)\b""",
+        """^(in the (film|series|show|story)|the (film|series|show|story|plot) (follows|centers|centres|revolves|focuses|tells))|\b(follows|tells the story|story of|centers on|centres on|revolves around|focuses on|is about|chronicles|set in|set during|set against)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val PREMISE_WEAK = Regex(
+        """\b(depicts|portrays|presents|explores|imagines|plays an?|stars? as|starring .{1,80}? as|as an? [a-z]+ (who|whose))\b""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -92,7 +97,8 @@ object Wiki {
      */
     internal fun premise(intro: String): String {
         val sentences = intro.replace(Regex("""\s*\n+\s*"""), " ").split(SENTENCE).map { it.trim() }
-        val s = sentences.drop(1).firstOrNull { PREMISE.containsMatchIn(it) && it.length in 40..400 } ?: return ""
+        val candidates = sentences.drop(1).filter { it.length in 40..400 }
+        val s = candidates.firstOrNull { PREMISE.containsMatchIn(it) } ?: candidates.firstOrNull { PREMISE_WEAK.containsMatchIn(it) } ?: return ""
         return if (s.length <= 260) s else s.take(257).substringBeforeLast(' ').trimEnd(',', ';') + "…"
     }
 
