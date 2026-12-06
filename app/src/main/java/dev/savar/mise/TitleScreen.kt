@@ -147,7 +147,7 @@ fun TitleScreen(id: String) {
                             Store.setWatchlist(t.id, !t.onWatchlist)
                             nav.toast(if (t.onWatchlist) "Removed from watchlist" else "Added to watchlist")
                         },
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
                     ) {
                         Icon(if (t.onWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
