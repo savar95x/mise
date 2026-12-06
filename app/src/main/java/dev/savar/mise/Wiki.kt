@@ -80,6 +80,22 @@ object Wiki {
     /** "Interstellar (film)" → "Interstellar", "Arcane (TV series)" → "Arcane". */
     internal fun cleanName(title: String): String = title.replace(Regex("""\s*\([^)]*\)\s*$"""), "").trim()
 
+    private val SENTENCE = Regex("""(?<=[.!?])\s+(?=["“'A-Z])""")
+    private val PREMISE = Regex(
+        """\b(follows|tells the story|story of|centers on|centres on|revolves around|focuses on|is about|depicts|chronicles|portrays|presents|explores|imagines|set in|set during|plays an?)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * One sentence of set-up from a Wikipedia lead, or "" if none reads like one: "Set in a dystopian future…, the
+     * film follows a group of astronauts who travel through a wormhole…". Never the plot summary, never cast lists.
+     */
+    internal fun premise(intro: String): String {
+        val sentences = intro.replace(Regex("""\s*\n+\s*"""), " ").split(SENTENCE).map { it.trim() }
+        val s = sentences.drop(1).firstOrNull { PREMISE.containsMatchIn(it) && it.length in 40..400 } ?: return ""
+        return if (s.length <= 260) s else s.take(257).substringBeforeLast(' ').trimEnd(',', ';') + "…"
+    }
+
     // ---------- details ----------
 
     /** Full details for a search hit. Missing pieces stay empty; the hit's own data fills the gaps. */
@@ -177,12 +193,15 @@ object Wiki {
         label.replace(Regex("""\s+(film|movie|television series|tv series|series|television program|anime)$""", RegexOption.IGNORE_CASE), "")
             .trim().replaceFirstChar { it.uppercase() }
 
-    /** The article's first three sentences and its lead image (the poster). */
+    /**
+     * The article's lead section (kept, never shown whole: it can give the plot away) and its lead image. The page
+     * shows only [premise], one sentence of set-up.
+     */
     private fun page(title: String): Pair<String, String> {
         val o = JSONObject(
             Http.get(
                 "$WP?action=query&format=json&formatversion=2&redirects=1&titles=${enc(title)}" +
-                    "&prop=extracts%7Cpageimages&exintro=1&explaintext=1&exsentences=3" +
+                    "&prop=extracts%7Cpageimages&exintro=1&explaintext=1" +
                     "&piprop=thumbnail&pithumbsize=600&pilicense=any",
             ),
         )

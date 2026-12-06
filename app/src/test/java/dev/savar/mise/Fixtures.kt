@@ -8,7 +8,7 @@ object Fixtures {
 
     val interstellar = Title("wd:Q13417189", Kind.MOVIE, "Interstellar", 2014, qid = "Q13417189", credit = "Christopher Nolan", runtime = 169,
         genres = listOf("Adventure", "Drama", "Science Fiction"),
-        overview = "The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel.")
+        overview = "Interstellar is a 2014 epic science fiction film directed by Christopher Nolan. It stars Matthew McConaughey, Anne Hathaway and Jessica Chastain. Set in a dystopian future where Earth is suffering from catastrophic blight and famine, the film follows a group of astronauts who travel through a wormhole near Saturn in search of a new home for mankind. Cooper eventually sacrifices himself in the black hole.")
     val dunkirk = Title("wd:Q24053263", Kind.MOVIE, "Dunkirk", 2017, qid = "Q24053263", credit = "Christopher Nolan", runtime = 107)
     val sinners = Title("wd:Q116767453", Kind.MOVIE, "Sinners", 2025, qid = "Q116767453", credit = "Ryan Coogler", runtime = 138)
     val arcane = Title("wd:Q65047353", Kind.TV, "Arcane", 2021, qid = "Q65047353", credit = "Christian Linke, Alex Yee", seasons = 2)
@@ -51,36 +51,8 @@ object Fixtures {
 
     val interstellarExtras = TitleExtras(
         trailer = "zSWdZVtXT7E",
-        cast = listOf(
-            Person("Q190794", "Matthew McConaughey", role = "Cooper"),
-            Person("Q37876", "Anne Hathaway", role = "Brand"),
-            Person("Q30875", "Jessica Chastain", role = "Murph"),
-            Person("Q129591", "Michael Caine", role = "Professor Brand"),
-            Person("Q211082", "Casey Affleck"),
-        ),
-        crew = listOf(
-            Credit("Directed by", listOf("Christopher Nolan")),
-            Credit("Written by", listOf("Jonathan Nolan", "Christopher Nolan")),
-            Credit("Music", listOf("Hans Zimmer")),
-            Credit("Cinematography", listOf("Hoyte van Hoytema")),
-            Credit("Editing", listOf("Lee Smith")),
-        ),
-        countries = listOf("United States", "United Kingdom"),
-        languages = listOf("English"),
-        awards = listOf(AwardLine("Academy Awards", 1, 5), AwardLine("BAFTA", 1, 4)),
-        wins = listOf("Academy Award for Best Visual Effects", "BAFTA Award for Best Special Visual Effects"),
-        scores = listOf(Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74"), Score("IMDb", "8.7")),
-        budget = "$165M",
-        boxOffice = "$758M",
+        scores = listOf(Score("IMDb", "8.7"), Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")),
         imdb = "tt0816692",
-        letterboxd = "interstellar",
-        moreBy = "Christopher Nolan",
-        more = listOf(
-            Related("Q116767451", "Oppenheimer", Kind.MOVIE, 2023),
-            Related("Q63985561", "Tenet", Kind.MOVIE, 2020),
-            Related("Q24053263", "Dunkirk", Kind.MOVIE, 2017),
-            Related("Q163872", "The Dark Knight", Kind.MOVIE, 2008),
-        ),
     )
 
     fun seed() {

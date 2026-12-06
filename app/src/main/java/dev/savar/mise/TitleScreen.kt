@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.Movie
@@ -42,6 +43,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -113,20 +115,19 @@ fun TitleScreen(id: String) {
     var story by remember { mutableStateOf<Watch?>(null) }
     var deleteWatch by remember { mutableStateOf<Watch?>(null) }
     var deleteTitle by remember { mutableStateOf(false) }
-    var overview by remember { mutableStateOf(false) }
     var noteDialog by remember { mutableStateOf(false) }
 
-    // Cast, crew, awards…: from the phone's cache straight away, refreshed from Wikidata when missing or a month old.
+    // Scores and trailer: from the phone's cache straight away, refreshed from Wikidata when missing or a month old.
     var extras by remember(t.qid) { mutableStateOf(if (t.qid.isBlank()) null else Extras.cached(ctx, t.qid)) }
-    var extrasState by remember(t.qid) { mutableStateOf(if (t.qid.isBlank()) Loading.DONE else Loading.IDLE) }
-    var reload by remember { mutableStateOf(0) }
-    LaunchedEffect(t.qid, reload) {
-        if (t.qid.isBlank()) return@LaunchedEffect
-        if (!Extras.stale(extras) && reload == 0) { extrasState = Loading.DONE; return@LaunchedEffect }
-        extrasState = Loading.LOADING
-        runCatching { Extras.fetch(ctx, t) }
-            .onSuccess { extras = it; extrasState = Loading.DONE }
-            .onFailure { extrasState = if (extras != null) Loading.DONE else Loading.FAILED }
+    LaunchedEffect(t.qid) {
+        if (t.qid.isBlank() || !Extras.stale(extras)) return@LaunchedEffect
+        runCatching { Extras.fetch(ctx, t) }.onSuccess { extras = it }
+    }
+    // Titles saved before 0.4.1 kept only three sentences of the lead, often without a set-up line: fetch the
+    // whole lead once so a premise can be found.
+    LaunchedEffect(t.id) {
+        if (t.qid.isBlank() || Wiki.premise(t.overview).isNotBlank() || !refreshedThisRun.add(t.id)) return@LaunchedEffect
+        withContext(Dispatchers.IO) { runCatching { Wiki.refresh(t) }.getOrNull() }?.let { Store.putTitle(it) }
     }
     val ex = extras
 
@@ -136,39 +137,41 @@ fun TitleScreen(id: String) {
         // Actions, overview, note.
         item {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { nav.open(Route.Log(t.id)) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                // Stacked so the labels never wrap, even with large text.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { nav.open(Route.Log(t.id)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                         Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (watches.isEmpty()) "Log a watch" else "Log again")
+                        Text(if (watches.isEmpty()) "Log a watch" else "Log again", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    FilledTonalButton(
-                        onClick = {
-                            Store.setWatchlist(t.id, !t.onWatchlist)
-                            nav.toast(if (t.onWatchlist) "Removed from watchlist" else "Added to watchlist")
-                        },
-                        modifier = Modifier.weight(1f).height(48.dp),
-                    ) {
-                        Icon(if (t.onWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (t.onWatchlist) "Saved" else "Watchlist")
-                    }
-                    if (ex != null && ex.trailer.isNotBlank()) {
-                        FilledTonalIconButton(
-                            onClick = { openUrl(ctx, "https://www.youtube.com/watch?v=${ex.trailer}") },
-                            modifier = Modifier.size(48.dp),
-                        ) { Icon(Icons.Rounded.PlayArrow, "Trailer") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = {
+                                Store.setWatchlist(t.id, !t.onWatchlist)
+                                nav.toast(if (t.onWatchlist) "Removed from watchlist" else "Added to watchlist")
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) {
+                            Icon(if (t.onWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (t.onWatchlist) "On watchlist" else "Watchlist", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (ex != null && ex.trailer.isNotBlank()) {
+                            FilledTonalButton(
+                                onClick = { openUrl(ctx, "https://www.youtube.com/watch?v=${ex.trailer}") },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Trailer", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
-                if (t.overview.isNotBlank()) {
-                    Text(
-                        t.overview,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (overview) Int.MAX_VALUE else 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable { overview = !overview }.animateContentSize(),
-                    )
+                // One sentence of set-up, never the plot: watch it the way the director meant.
+                val premise = remember(t.overview) { Wiki.premise(t.overview) }
+                if (premise.isNotBlank()) {
+                    Text(premise, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (t.onWatchlist || t.note.isNotBlank()) {
                     Surface(
@@ -223,24 +226,6 @@ fun TitleScreen(id: String) {
             }
         }
 
-        // About the film.
-        when {
-            ex != null -> extrasSections(t, ex, ctx)
-            extrasState == Loading.LOADING || extrasState == Loading.IDLE -> item {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
-            }
-            extrasState == Loading.FAILED -> item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Couldn't load cast and details",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = { reload++ }) { Text("Retry") }
-                }
-            }
-        }
         item { Spacer(Modifier.height(32.dp)) }
         item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
     }
@@ -284,7 +269,7 @@ fun TitleScreen(id: String) {
     }
 }
 
-private enum class Loading { IDLE, LOADING, DONE, FAILED }
+private val refreshedThisRun = mutableSetOf<String>()
 
 @Composable
 private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
@@ -301,6 +286,7 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun Hero(t: Title, ex: TitleExtras?, onDelete: () -> Unit) {
     val nav = LocalNav.current
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     val surface = MaterialTheme.colorScheme.surface
@@ -334,6 +320,13 @@ private fun Hero(t: Title, ex: TitleExtras?, onDelete: () -> Unit) {
                                 },
                             )
                         }
+                        if (t.wiki.isNotBlank()) {
+                            DropdownMenuItem(
+                                text = { Text("Open on Wikipedia") },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
+                                onClick = { menu = false; openUrl(ctx, "https://en.wikipedia.org/wiki/" + Uri.encode(t.wiki.replace(' ', '_'))) },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Remove from Mise") },
                             leadingIcon = { Icon(Icons.Rounded.Delete, null) },
@@ -365,198 +358,13 @@ private fun Hero(t: Title, ex: TitleExtras?, onDelete: () -> Unit) {
 
 @Composable
 private fun ScorePill(s: Score) {
-    val short = when (s.source) {
-        "Rotten Tomatoes" -> "RT"
-        "Metacritic" -> "MC"
-        else -> s.source
-    }
     Row(
-        Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(short, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(s.source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Spacer(Modifier.width(6.dp))
-        Text(s.value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-    }
-}
-
-/** Cast, Made by, Awards, Details, More from…, Links. */
-private fun LazyListScope.extrasSections(t: Title, ex: TitleExtras, ctx: Context) {
-    if (ex.cast.isNotEmpty()) {
-        item(key = "cast") {
-            Column {
-                SectionTitle("Cast")
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(ex.cast, key = { it.qid }) { CastCard(it) }
-                }
-            }
-        }
-    }
-    if (ex.crew.isNotEmpty()) {
-        item(key = "crew") {
-            Group("Made by", Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp)) {
-                ex.crew.forEach { c -> item { FactRow(c.job, c.names.joinToString(", ")) } }
-            }
-        }
-    }
-    if (ex.awards.isNotEmpty() || ex.wins.isNotEmpty()) {
-        item(key = "awards") {
-            var all by remember { mutableStateOf(false) }
-            Group("Awards", Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp)) {
-                ex.awards.forEach { a ->
-                    item {
-                        FactRow(
-                            a.org,
-                            listOfNotNull(
-                                a.wins.takeIf { it > 0 }?.let { "$it ${if (it == 1) "win" else "wins"}" },
-                                a.nominations.takeIf { it > 0 }?.let { "$it ${if (it == 1) "nomination" else "nominations"}" },
-                            ).joinToString(" · "),
-                        )
-                    }
-                }
-                if (ex.wins.isNotEmpty()) {
-                    item {
-                        Column(Modifier.fillMaxWidth().clickable { all = !all }.padding(horizontal = 16.dp, vertical = 14.dp).animateContentSize()) {
-                            Text(
-                                if (all) "All ${ex.wins.size} wins" else "Show all ${ex.wins.size} wins",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            if (all) {
-                                Spacer(Modifier.height(8.dp))
-                                ex.wins.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    val hasFacts = ex.countries.isNotEmpty() || ex.languages.isNotEmpty() || ex.basedOn.isNotEmpty() || ex.series.isNotBlank() ||
-        ex.follows != null || ex.followedBy != null || ex.budget.isNotBlank() || ex.boxOffice.isNotBlank()
-    if (hasFacts) {
-        item(key = "facts") {
-            Group("Details", Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp)) {
-                if (ex.countries.isNotEmpty()) item { FactRow(if (ex.countries.size == 1) "Country" else "Countries", ex.countries.joinToString(", ")) }
-                if (ex.languages.isNotEmpty()) item { FactRow(if (ex.languages.size == 1) "Language" else "Languages", ex.languages.joinToString(", ")) }
-                if (ex.basedOn.isNotEmpty()) item { FactRow("Based on", ex.basedOn.joinToString("; ")) }
-                if (ex.series.isNotBlank()) item { FactRow("Part of", ex.series) }
-                ex.follows?.let { r -> item { RelatedRow("Before it", r) } }
-                ex.followedBy?.let { r -> item { RelatedRow("After it", r) } }
-                if (ex.budget.isNotBlank()) item { FactRow("Budget", ex.budget) }
-                if (ex.boxOffice.isNotBlank()) item { FactRow("Box office", ex.boxOffice) }
-            }
-        }
-    }
-    if (ex.more.isNotEmpty()) {
-        item(key = "more") {
-            Column {
-                SectionTitle("More from ${ex.moreBy}")
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(ex.more, key = { it.qid }) { RelatedTile(it) }
-                }
-            }
-        }
-    }
-    item(key = "links") {
-        Group("Links", Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp)) {
-            if (t.wiki.isNotBlank()) item {
-                NavRow(Icons.AutoMirrored.Rounded.MenuBook, "Wikipedia", t.wiki) { openUrl(ctx, "https://en.wikipedia.org/wiki/" + Uri.encode(t.wiki.replace(' ', '_'))) }
-            }
-            if (ex.imdb.isNotBlank()) item { NavRow(Icons.Rounded.Movie, "IMDb", ex.imdb) { openUrl(ctx, "https://www.imdb.com/title/${ex.imdb}/") } }
-            if (ex.letterboxd.isNotBlank()) item { NavRow(Icons.Rounded.Theaters, "Letterboxd", ex.letterboxd) { openUrl(ctx, "https://letterboxd.com/film/${ex.letterboxd}/") } }
-            if (ex.trailer.isNotBlank()) item { NavRow(Icons.Rounded.PlayCircle, "Trailer", "YouTube") { openUrl(ctx, "https://www.youtube.com/watch?v=${ex.trailer}") } }
-            if (t.qid.isNotBlank()) item { NavRow(Icons.Rounded.DataObject, "Wikidata", t.qid) { openUrl(ctx, "https://www.wikidata.org/wiki/${t.qid}") } }
-        }
-    }
-}
-
-@Composable
-private fun FactRow(label: String, value: String) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-/** Opens a film or show that isn't saved yet: fetches it, saves it (not on the watchlist), opens its page. */
-@Composable
-private fun rememberOpenRelated(): (Related) -> Unit {
-    val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
-    return remember(nav, scope) {
-        { r: Related ->
-            if (Store.title(r.id) != null) {
-                nav.open(Route.TitlePage(r.id))
-            } else {
-                scope.launch {
-                    val hit = Wiki.Hit(r.kind, r.qid, r.wiki, r.name, r.year, r.poster, "")
-                    val t = withContext(Dispatchers.IO) { runCatching { Wiki.details(hit) } }.getOrNull()
-                        ?: Title(r.id, r.kind, r.name, r.year, qid = r.qid, wiki = r.wiki, poster = r.poster)
-                    Store.putTitle(t)
-                    nav.open(Route.TitlePage(t.id))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RelatedRow(label: String, r: Related) {
-    val open = rememberOpenRelated()
-    ListItem(
-        modifier = Modifier.clickable { open(r) },
-        overlineContent = { Text(label) },
-        headlineContent = { Text(r.name) },
-        supportingContent = if (r.year != null) ({ Text(r.year.toString()) }) else null,
-        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
-}
-
-@Composable
-private fun RelatedTile(r: Related) {
-    val open = rememberOpenRelated()
-    Column(Modifier.width(104.dp).clip(RoundedCornerShape(12.dp)).clickable { open(r) }) {
-        Poster(Title(r.id, r.kind, r.name, r.year, poster = r.poster), 104.dp, corner = 12.dp)
-        Spacer(Modifier.height(6.dp))
-        Text(r.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(
-            listOfNotNull(r.year?.toString(), r.kind.label.takeIf { r.kind == Kind.TV }).joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 4.dp),
-        )
-    }
-}
-
-/** Round photo (Wikimedia Commons) or initials, name, character. */
-@Composable
-private fun CastCard(p: Person) {
-    val ctx = LocalContext.current
-    val density = LocalDensity.current
-    val px = with(density) { 80.dp.roundToPx() }
-    val img by produceState(p.photo.takeIf { it.isNotBlank() }?.let { Images.cached(it, px) }?.asImageBitmap(), p.photo) {
-        if (value == null && p.photo.isNotBlank()) value = Images.load(ctx, p.photo, px)?.asImageBitmap()
-    }
-    Column(Modifier.width(88.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(80.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-            val b = img
-            if (b != null) {
-                Image(b, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                Text(
-                    p.name.split(' ').filter { it.isNotBlank() }.let { w -> (w.firstOrNull()?.take(1).orEmpty() + (if (w.size > 1) w.last().take(1) else "")) },
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(p.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        if (p.role.isNotBlank()) {
-            Text(p.role, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        }
+        Text(s.value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
 

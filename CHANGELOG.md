@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1] - 2026-12-06
+- The title page is a logger's page again, not an encyclopedia: cast, crew, awards, details, "More from" and the
+  links are gone. "Open on Wikipedia" in the ⋮ menu is there for when you do want to read up.
+- No plot: one sentence of set-up (the premise) from Wikipedia instead, so nothing is given away.
+- Critics' scores use their full names (Rotten Tomatoes, Metacritic) and show IMDb when Wikidata has it.
+- Buttons: Log a watch on its own row, Watchlist and Trailer below it, so labels never wrap with large text.
+
 ## [0.4.0] - 2026-12-06
 - A much fuller title page, all from Wikidata: cast with photos and characters; who made it (direction,
   writing, music, cinematography, editing, producers); awards (Oscars, BAFTA, Cannes, National Film Awards…
