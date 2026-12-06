@@ -194,4 +194,10 @@ class ModelTest {
             Wiki.premise("Memories of Murder is a 2003 South Korean crime thriller film directed by Bong Joon-ho. It stars Song Kang-ho and Kim Sang-kyung. In the film, detectives Park Doo-man (Song) and Seo Tae-yoon (Kim) lead an investigation into a string of rapes and murders taking place in Hwaseong in the late 1980s. It became a cult film."),
         )
     }
+    @Test fun taglines() {
+        val wt = "* '''Mankind was born on Earth. It was never meant to die here.'''<ref>poster</ref>\n** a sub-bullet\n* The end of Earth will not be the end of us."
+        assertEquals("Mankind was born on Earth. It was never meant to die here.", Wiki.firstTagline(wt))
+        assertEquals("In space, no one can hear you scream.", Wiki.firstTagline("* ''In [[outer space|space]], no one can hear you scream.''"))
+        assertEquals("", Wiki.firstTagline("Nothing here"))
+    }
 }

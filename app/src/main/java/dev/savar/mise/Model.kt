@@ -62,6 +62,8 @@ data class Title(
     val trailer: String = "", // YouTube video id
     val imdb: String = "", // IMDb id, for the rating from [Imdb]
     val detailsAt: Long = 0, // when details were last fetched; 0 = before 0.4.2, refresh once
+    val detailsV: Int = 0, // which Wiki.DETAILS_V fetched them; older ones refresh once
+    val tagline: String = "", // the poster's tagline (Wikiquote), shown instead of any plot
     val updatedAt: Long = System.currentTimeMillis(),
     val deleted: Boolean = false,
 ) {
@@ -73,7 +75,7 @@ data class Title(
         .putOpt("seasons", seasons).put("genres", JSONArray(genres)).put("overview", overview)
         .putOpt("watchlistAt", watchlistAt).put("note", note)
         .put("scores", JSONArray(scores.map { JSONObject().put("source", it.source).put("value", it.value) }))
-        .put("trailer", trailer).put("imdb", imdb).put("detailsAt", detailsAt)
+        .put("trailer", trailer).put("imdb", imdb).put("detailsAt", detailsAt).put("detailsV", detailsV).put("tagline", tagline)
         .put("updatedAt", updatedAt).put("deleted", deleted)
 
     companion object {
@@ -96,6 +98,8 @@ data class Title(
             trailer = o.optString("trailer"),
             imdb = o.optString("imdb"),
             detailsAt = o.optLong("detailsAt"),
+            detailsV = o.optInt("detailsV"),
+            tagline = o.optString("tagline"),
             updatedAt = o.optLong("updatedAt"),
             deleted = o.optBoolean("deleted"),
         )

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0] - 2026-12-06
+- A bigger title page, like a cinema one-sheet: a large centred poster over a blur of itself, the title under it.
+- The premise is gone. Instead, the poster's own tagline ("In space, no one can hear you scream."), from
+  Wikiquote, when the film has one; otherwise nothing. Nothing beyond what the makers put on the poster.
+- Critics' scores sit side by side in one strip (IMDb, Rotten Tomatoes, Metacritic) instead of stacked chips.
+- Where to watch: opens JustWatch India for the title. Watchlist, Trailer and Where to watch are now three round
+  buttons under Log a watch.
+- Saved titles fetch their tagline once, the first time you open them.
+
 ## [0.4.3] - 2026-12-06
 - Settings → IMDb ratings: "Update now", when it was last updated, and "Use mobile data" to allow the weekly
   download off Wi-Fi.
