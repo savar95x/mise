@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0] - 2026-12-06
+- A much fuller title page, all from Wikidata: cast with photos and characters; who made it (direction,
+  writing, music, cinematography, editing, producers); awards (Oscars, BAFTA, Cannes, National Film Awards…
+  with every win under "Show all"); critics' scores (Rotten Tomatoes, Metacritic, IMDb); country, language,
+  "Based on", the series it's part of and the films before and after it; budget and box office; more from the
+  director or creator; links to Wikipedia, IMDb, Letterboxd and Wikidata.
+- Trailer button: opens the trailer in YouTube.
+- Watchlist note: why it's on your list, or who said to watch it. Private, synced with the rest.
+- The header is tighter: the poster and title sit on the blurred poster instead of below an empty band.
+- Details are cached on the phone for a month, so pages open instantly the second time.
+
 ## [0.3.1] - 2026-12-05
 - New app icon: a kept ticket stub, tilted like one tucked into a journal, with a play in it. A rounder Play is the
   other choice in Settings → App icon. The old six icons are gone.

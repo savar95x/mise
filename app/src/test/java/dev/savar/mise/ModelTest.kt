@@ -149,4 +149,43 @@ class ModelTest {
         assertTrue(labels.take(i2019).none { it == "Earlier" })
         assertEquals(labels.size, labels.distinct().size)
     }
+
+    @Test fun extrasRoundTrip() {
+        val e = Fixtures.interstellarExtras.copy(follows = Related("Q1", "Before", Kind.MOVIE, 2001), basedOn = listOf("X (1958 novel)"))
+        assertEquals(e, TitleExtras.fromJson(JSONObject(e.toJson().toString())))
+    }
+
+    @Test fun extrasParsing() {
+        fun item(id: String, quals: String = "") = """{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"$id"}}}$quals}"""
+        val role = ""","qualifiers":{"P453":[{"datavalue":{"value":{"id":"Q500"}}}]}"""
+        fun score(v: String, by: String, date: String) =
+            """{"rank":"normal","mainsnak":{"datavalue":{"value":"$v"}},"qualifiers":{"P447":[{"datavalue":{"value":{"id":"$by"}}}],"P585":[{"datavalue":{"value":{"time":"$date"}}}]}}"""
+        val e = JSONObject(
+            """{"claims":{
+              "P161":[${item("Q1", role)},${item("Q2")},${item("Q1")}],
+              "P57":[${item("Q10")}], "P86":[${item("Q11")}],
+              "P444":[${score("70%", "Q105584", "+2015-01-01T00:00:00Z")},${score("73%", "Q105584", "+2020-01-01T00:00:00Z")},${score("85% (audience)", "Q105584", "+2021-01-01T00:00:00Z")},${score("74/100", "Q150248", "+2020-01-01T00:00:00Z")}],
+              "P1651":[{"rank":"normal","mainsnak":{"datavalue":{"value":"abc123"}}}],
+              "P2130":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"amount":"+165000000","unit":"http://www.wikidata.org/entity/Q4917"}}}}]
+            }}""",
+        )
+        val r = Extras.parse(e, Kind.MOVIE)
+        assertEquals(listOf("Q1" to "Q500", "Q2" to null), r.cast)
+        assertEquals(listOf("Directed by" to listOf("Q10"), "Music" to listOf("Q11")), r.crew)
+        assertEquals(listOf(Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")), r.scores)
+        assertEquals("abc123", r.trailer)
+        assertEquals("$165M", r.budget)
+    }
+
+    @Test fun moneyAndAwards() {
+        assertEquals("$1.2B", Extras.formatMoney(1_234_000_000.0, "Q4917"))
+        assertEquals("$60M", Extras.formatMoney(60_000_000.0, "Q4917"))
+        assertEquals("₹150 crore", Extras.formatMoney(1_500_000_000.0, "Q80524"))
+        assertEquals("", Extras.formatMoney(5.0, "Q999"))
+        val lines = Extras.awardLines(
+            listOf("Academy Award for Best Visual Effects", "Hugo Award"),
+            listOf("Academy Award for Best Original Score", "Academy Award for Best Sound", "Golden Globe Award for Best Original Score"),
+        )
+        assertEquals(listOf(AwardLine("Academy Awards", 1, 2), AwardLine("Golden Globes", 0, 1)), lines)
+    }
 }

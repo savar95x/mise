@@ -75,6 +75,13 @@ class Screenshots {
         shot("title_dark", ThemeMode.DARK) { MiseRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
     }
 
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2600dp-xxhdpi")
+    fun titlePageFull() {
+        Fixtures.seed()
+        shot("title_full_dark", ThemeMode.DARK) { MiseRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
+    }
+
     @Test fun titlePageLight() {
         Fixtures.seed()
         shot("title_light", ThemeMode.LIGHT) { MiseRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }

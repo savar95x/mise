@@ -148,6 +148,7 @@ object Store {
         val old = titles[t.id]
         val merged = t.copy(
             watchlistAt = if (old != null && !old.deleted) old.watchlistAt else t.watchlistAt,
+            note = if (old != null && !old.deleted) old.note else t.note,
             updatedAt = System.currentTimeMillis(),
             deleted = false,
         )
@@ -159,6 +160,13 @@ object Store {
         val t = titles[id] ?: return
         if (t.onWatchlist == on) return
         titles = titles + (id to t.copy(watchlistAt = if (on) System.currentTimeMillis() else null, updatedAt = System.currentTimeMillis()))
+        changed()
+    }
+
+    fun setNote(id: String, note: String) {
+        val t = titles[id] ?: return
+        if (t.note == note) return
+        titles = titles + (id to t.copy(note = note, updatedAt = System.currentTimeMillis()))
         changed()
     }
 
