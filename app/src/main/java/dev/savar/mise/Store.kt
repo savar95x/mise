@@ -154,6 +154,7 @@ object Store {
         )
         titles = titles + (t.id to merged)
         changed()
+        app?.let { Imdb.lookupSoon(it, merged.imdb) }
     }
 
     fun setWatchlist(id: String, on: Boolean) {

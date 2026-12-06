@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.util.UUID
 
+data class Score(val source: String, val value: String)
+
 enum class Kind(val label: String, val plural: String) { MOVIE("Film", "Films"), TV("Show", "Shows") }
 
 /**
@@ -55,7 +57,11 @@ data class Title(
     val genres: List<String> = emptyList(),
     val overview: String = "",
     val watchlistAt: Long? = null, // on the watchlist since
-    val note: String = "", // why it's on the watchlist, who recommended it
+    val note: String = "", // unused since 0.4.2 (the note was dropped); kept so old data still reads
+    val scores: List<Score> = emptyList(), // Rotten Tomatoes, Metacritic (from Wikidata)
+    val trailer: String = "", // YouTube video id
+    val imdb: String = "", // IMDb id, for the rating from [Imdb]
+    val detailsAt: Long = 0, // when details were last fetched; 0 = before 0.4.2, refresh once
     val updatedAt: Long = System.currentTimeMillis(),
     val deleted: Boolean = false,
 ) {
@@ -65,7 +71,10 @@ data class Title(
         .put("id", id).put("kind", kind.name).put("name", name).putOpt("year", year).put("qid", qid).put("wiki", wiki)
         .put("poster", poster).put("credit", credit).putOpt("runtime", runtime)
         .putOpt("seasons", seasons).put("genres", JSONArray(genres)).put("overview", overview)
-        .putOpt("watchlistAt", watchlistAt).put("note", note).put("updatedAt", updatedAt).put("deleted", deleted)
+        .putOpt("watchlistAt", watchlistAt).put("note", note)
+        .put("scores", JSONArray(scores.map { JSONObject().put("source", it.source).put("value", it.value) }))
+        .put("trailer", trailer).put("imdb", imdb).put("detailsAt", detailsAt)
+        .put("updatedAt", updatedAt).put("deleted", deleted)
 
     companion object {
         fun fromJson(o: JSONObject) = Title(
@@ -83,6 +92,10 @@ data class Title(
             overview = o.optString("overview"),
             watchlistAt = if (o.has("watchlistAt") && !o.isNull("watchlistAt")) o.getLong("watchlistAt") else null,
             note = o.optString("note"),
+            scores = o.optJSONArray("scores").mapObjects { Score(it.optString("source"), it.optString("value")) },
+            trailer = o.optString("trailer"),
+            imdb = o.optString("imdb"),
+            detailsAt = o.optLong("detailsAt"),
             updatedAt = o.optLong("updatedAt"),
             deleted = o.optBoolean("deleted"),
         )

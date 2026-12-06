@@ -115,26 +115,19 @@ fun TitleScreen(id: String) {
     var story by remember { mutableStateOf<Watch?>(null) }
     var deleteWatch by remember { mutableStateOf<Watch?>(null) }
     var deleteTitle by remember { mutableStateOf(false) }
-    var noteDialog by remember { mutableStateOf(false) }
 
-    // Scores and trailer: from the phone's cache straight away, refreshed from Wikidata when missing or a month old.
-    var extras by remember(t.qid) { mutableStateOf(if (t.qid.isBlank()) null else Extras.cached(ctx, t.qid)) }
-    LaunchedEffect(t.qid) {
-        if (t.qid.isBlank() || !Extras.stale(extras)) return@LaunchedEffect
-        runCatching { Extras.fetch(ctx, t) }.onSuccess { extras = it }
-    }
-    // Titles saved before 0.4.1 kept only three sentences of the lead, often without a set-up line: fetch the
-    // whole lead once so a premise can be found.
+    // Scores, trailer and premise are saved with the title, so the page is complete the moment it opens. Titles
+    // saved before 0.4.2 (no detailsAt) are refreshed once, and any title once its details are a month old.
     LaunchedEffect(t.id) {
-        if (t.qid.isBlank() || Wiki.premise(t.overview).isNotBlank() || !refreshedThisRun.add(t.id)) return@LaunchedEffect
+        val old = System.currentTimeMillis() - t.detailsAt > 30L * 24 * 3600 * 1000
+        if (t.qid.isBlank() || !old || !refreshedThisRun.add(t.id)) return@LaunchedEffect
         withContext(Dispatchers.IO) { runCatching { Wiki.refresh(t) }.getOrNull() }?.let { Store.putTitle(it) }
     }
-    val ex = extras
 
     LazyColumn(Modifier.fillMaxSize()) {
-        item { Hero(t, ex, onDelete = { deleteTitle = true }) }
+        item { Hero(t, onDelete = { deleteTitle = true }) }
 
-        // Actions, overview, note.
+        // Actions and premise.
         item {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 // Stacked so the labels never wrap, even with large text.
@@ -156,9 +149,9 @@ fun TitleScreen(id: String) {
                             Spacer(Modifier.width(8.dp))
                             Text(if (t.onWatchlist) "On watchlist" else "Watchlist", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (ex != null && ex.trailer.isNotBlank()) {
+                        if (t.trailer.isNotBlank()) {
                             FilledTonalButton(
-                                onClick = { openUrl(ctx, "https://www.youtube.com/watch?v=${ex.trailer}") },
+                                onClick = { openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}") },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
@@ -172,23 +165,6 @@ fun TitleScreen(id: String) {
                 val premise = remember(t.overview) { Wiki.premise(t.overview) }
                 if (premise.isNotBlank()) {
                     Text(premise, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (t.onWatchlist || t.note.isNotBlank()) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable { noteDialog = true },
-                    ) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.AutoMirrored.Rounded.StickyNote2, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(16.dp))
-                            Text(
-                                t.note.ifBlank { "Why is it on your list? Who said to watch it?" },
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (t.note.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -231,24 +207,6 @@ fun TitleScreen(id: String) {
     }
 
     story?.let { w -> StorySheet(t, w) { story = null } }
-    if (noteDialog) {
-        var text by remember { mutableStateOf(t.note) }
-        AlertDialog(
-            onDismissRequest = { noteDialog = false },
-            title = { Text("Note") },
-            text = {
-                OutlinedTextField(
-                    text, { text = it },
-                    placeholder = { Text("Rohan said the ending is insane") },
-                    minLines = 3,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = { TextButton(onClick = { Store.setNote(t.id, text.trim()); noteDialog = false }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { noteDialog = false }) { Text("Cancel") } },
-        )
-    }
     deleteWatch?.let { w ->
         AlertDialog(
             onDismissRequest = { deleteWatch = null },
@@ -284,7 +242,7 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 /** Poster, title and facts over a blurred wash of the poster, with the top bar on it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Hero(t: Title, ex: TitleExtras?, onDelete: () -> Unit) {
+private fun Hero(t: Title, onDelete: () -> Unit) {
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -345,9 +303,10 @@ private fun Hero(t: Title, ex: TitleExtras?, onDelete: () -> Unit) {
                     if (t.genres.isNotEmpty()) {
                         Text(t.genres.take(3).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (ex != null && ex.scores.isNotEmpty()) {
+                    val scores = listOfNotNull(Imdb.rating(t.imdb)?.let { Score("IMDb", it) }) + t.scores
+                    if (scores.isNotEmpty()) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
-                            ex.scores.forEach { ScorePill(it) }
+                            scores.forEach { ScorePill(it) }
                         }
                     }
                 }

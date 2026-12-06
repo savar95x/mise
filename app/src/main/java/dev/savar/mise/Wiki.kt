@@ -103,6 +103,7 @@ object Wiki {
         val entity = JSONObject(Http.get("$WD?action=wbgetentities&format=json&ids=${hit.qid}&props=claims%7Clabels%7Csitelinks&languages=en&sitefilter=enwiki"))
             .optJSONObject("entities")?.optJSONObject(hit.qid) ?: throw IllegalStateException("Not on Wikidata")
         val facts = parseEntity(entity)
+        val extra = Extras.parse(entity)
         val labels = if (facts.refs.isEmpty()) emptyMap() else labels(facts.refs)
         val wiki = entity.optJSONObject("sitelinks")?.optJSONObject("enwiki")?.optString("title")?.takeIf { it.isNotBlank() } ?: hit.wiki
         val page = runCatching { page(wiki) }.getOrNull()
@@ -120,6 +121,10 @@ object Wiki {
             seasons = facts.seasons,
             genres = facts.genres.mapNotNull { labels[it]?.let(::cleanGenre) }.filter { it.isNotBlank() }.distinct().take(3),
             overview = page?.first.orEmpty(),
+            scores = extra.scores,
+            trailer = extra.trailer,
+            imdb = extra.imdb,
+            detailsAt = System.currentTimeMillis(),
         )
     }
 

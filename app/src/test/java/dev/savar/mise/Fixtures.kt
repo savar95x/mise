@@ -7,6 +7,8 @@ object Fixtures {
     private fun day(daysAgo: Long) = LocalDate.now().minusDays(daysAgo).toEpochDay()
 
     val interstellar = Title("wd:Q13417189", Kind.MOVIE, "Interstellar", 2014, qid = "Q13417189", credit = "Christopher Nolan", runtime = 169,
+        scores = listOf(Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")), trailer = "zSWdZVtXT7E", imdb = "tt0816692",
+        detailsAt = Long.MAX_VALUE / 2,
         genres = listOf("Adventure", "Drama", "Science Fiction"),
         overview = "Interstellar is a 2014 epic science fiction film directed by Christopher Nolan. It stars Matthew McConaughey, Anne Hathaway and Jessica Chastain. Set in a dystopian future where Earth is suffering from catastrophic blight and famine, the film follows a group of astronauts who travel through a wormhole near Saturn in search of a new home for mankind. Cooper eventually sacrifices himself in the black hole.")
     val dunkirk = Title("wd:Q24053263", Kind.MOVIE, "Dunkirk", 2017, qid = "Q24053263", credit = "Christopher Nolan", runtime = 107)
@@ -49,15 +51,9 @@ object Fixtures {
         Watch(id = "w5", titleId = shutter.id, day = day(44), tier = Tier.GOOD, createdAt = 6),
     )
 
-    val interstellarExtras = TitleExtras(
-        trailer = "zSWdZVtXT7E",
-        scores = listOf(Score("IMDb", "8.7"), Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")),
-        imdb = "tt0816692",
-    )
-
     fun seed() {
         Images.offline = true
-        Extras.seed(interstellar.qid, interstellarExtras)
+        Imdb.seed(mapOf("tt0816692" to "8.7"))
         Store.seed(titles, watches)
     }
 }

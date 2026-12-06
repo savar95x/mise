@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2] - 2026-12-06
+- IMDb ratings, from IMDb's own free ratings file (Wikidata doesn't carry them). Mise downloads it at most once a
+  week, only on Wi-Fi or another unmetered network, and looks up ratings for the titles in your journal.
+- A title page no longer waits for its scores and trailer, or jumps when they arrive: they're saved with the
+  title when you add it. Titles added before this update fetch them once, the first time you open them.
+- Removed the watchlist note.
+
 ## [0.4.1] - 2026-12-06
 - The title page is a logger's page again, not an encyclopedia: cast, crew, awards, details, "More from" and the
   links are gone. "Open on Wikipedia" in the ⋮ menu is there for when you do want to read up.

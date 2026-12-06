@@ -61,6 +61,7 @@ class MiseApp : Application() {
         super.onCreate()
         Store.load(this)
         Sync.load(this)
+        Imdb.load(this)
     }
 }
 
@@ -138,6 +139,7 @@ fun MiseRoot(
         Updater.checkIfDue(ctx)
         Updater.resumeAfterPermission(ctx)
         Sync.syncIfStale(ctx)
+        Imdb.refreshIfDue(ctx)
         onPauseOrDispose { }
     }
 

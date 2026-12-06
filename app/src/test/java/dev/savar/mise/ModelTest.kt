@@ -150,9 +150,16 @@ class ModelTest {
         assertEquals(labels.size, labels.distinct().size)
     }
 
-    @Test fun extrasRoundTrip() {
-        val e = Fixtures.interstellarExtras
-        assertEquals(e, TitleExtras.fromJson(JSONObject(e.toJson().toString())))
+    @Test fun interstellarRoundTrips() {
+        val t = Fixtures.interstellar
+        assertEquals(t, Title.fromJson(JSONObject(t.toJson().toString())))
+    }
+
+    @Test fun imdbScan() {
+        val bytes = java.io.ByteArrayOutputStream().also { bo ->
+            java.util.zip.GZIPOutputStream(bo).use { it.write("tconst\taverageRating\tnumVotes\ntt0000001\t5.7\t2100\ntt0816692\t8.7\t2400000\ntt0119177\t7.7\t340000\n".toByteArray()) }
+        }.toByteArray()
+        assertEquals(mapOf("tt0816692" to "8.7", "tt0119177" to "7.7"), Imdb.scan(bytes.inputStream(), setOf("tt0816692", "tt0119177", "tt9999999")))
     }
 
     @Test fun extrasParsing() {
@@ -166,7 +173,8 @@ class ModelTest {
             }}""",
         )
         val x = Extras.parse(e)
-        assertEquals(listOf(Score("IMDb", "8.7"), Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")), x.scores)
+        // IMDb comes from IMDb's own file, not Wikidata.
+        assertEquals(listOf(Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")), x.scores)
         assertEquals("abc123", x.trailer)
         assertEquals("tt0816692", x.imdb)
     }
