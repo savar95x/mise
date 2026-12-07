@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.1] - 2026-12-07
+- One place to share: the Story button under Log again. The share icon on each watch is gone; to post an older
+  watch (a rewatch, another season), it's in that watch's ⋮ menu.
+- The four round buttons share the width evenly, one-word labels (Where to watch is now Streaming), so nothing
+  wraps or crowds the edge on larger display sizes.
+
 ## [0.6.0] - 2026-12-07
 - Story cards in three looks: Poster (the film on a blur of itself), Ticket (a cream stub with ADMIT ONE, a
   perforation, your date and setup in a little grid, a barcode of its own, and your verdict as a coral stamp) and

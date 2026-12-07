@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -161,10 +162,10 @@ fun TitleScreen(id: String) {
                     Spacer(Modifier.width(8.dp))
                     Text(if (watches.isEmpty()) "Log a watch" else "Log again", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Row(Modifier.fillMaxWidth()) {
                     Action(
                         if (t.onWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                        if (t.onWatchlist) "On watchlist" else "Watchlist",
+                        "Watchlist",
                         selected = t.onWatchlist,
                     ) {
                         Store.setWatchlist(t.id, !t.onWatchlist)
@@ -173,7 +174,7 @@ fun TitleScreen(id: String) {
                     if (t.trailer.isNotBlank()) {
                         Action(Icons.Rounded.PlayArrow, "Trailer") { openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}") }
                     }
-                    Action(Icons.Rounded.LiveTv, "Where to watch") {
+                    Action(Icons.Rounded.LiveTv, "Streaming") {
                         openUrl(ctx, "https://www.justwatch.com/in/search?q=" + Uri.encode(t.name))
                     }
                     // The latest watch (in progress counts: "Watching") to your story.
@@ -359,9 +360,9 @@ private fun Scores(scores: List<Score>, modifier: Modifier = Modifier) {
 
 /** An icon in a tonal circle with a short label under it. */
 @Composable
-private fun Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
+private fun RowScope.Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
     Column(
-        Modifier.width(88.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -372,7 +373,7 @@ private fun Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label:
             Icon(icon, null, tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2)
+        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -403,11 +404,11 @@ fun WatchCard(
                     ).joinToString(" · ")
                     if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
-                IconButton(onClick = onStory) { Icon(Icons.Rounded.Share, "Share to story") }
                 var menu by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Share to story") }, leadingIcon = { Icon(Icons.Rounded.Share, null) }, onClick = { menu = false; onStory() })
                         DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onEdit() })
                         DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
                     }
