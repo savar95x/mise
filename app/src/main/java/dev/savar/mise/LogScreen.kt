@@ -2,6 +2,9 @@
 
 package dev.savar.mise
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -350,9 +353,10 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                     if (draft.memos.isNotEmpty()) {
                         Spacer(Modifier.height(16.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            draft.memos.forEach { m ->
+                            draft.memos.forEachIndexed { i, m ->
                                 MemoRow(
                                     m,
+                                    number = if (draft.memos.size > 1) i + 1 else null,
                                     onDelete = if (recording) null else ({
                                         Player.stop()
                                         draft = draft.copy(memos = draft.memos - m)
@@ -400,7 +404,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 Section("Scores") {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         axes.filter { it.id in opened }.forEach { a ->
-                            TapRating(a.label, draft.scores[a.id]) { v ->
+                            SlideRating(a.label, draft.scores[a.id]) { v ->
                                 draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
                             }
                         }
@@ -523,32 +527,49 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** 1–10 as a row of taps; the chosen one and everything below it fill in. Tap it again to clear. */
+/**
+ * 1 to 10 in half points on a slider, with a tick you can feel at each half. Blank until you touch it (the track
+ * stays faint and the value reads "–"); the × clears it again.
+ */
 @Composable
-private fun TapRating(label: String, value: Int?, onChange: (Int?) -> Unit) {
+private fun SlideRating(label: String, value: Float?, onChange: (Float?) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp).heightIn(min = 40.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(value?.toString() ?: "–", style = MaterialTheme.typography.titleMedium, color = if (value == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            (1..10).forEach { n ->
-                val on = value != null && n <= value
-                Box(
-                    Modifier.weight(1f).aspectRatio(1f).clip(CircleShape)
-                        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .clickable { onChange(if (value == n) null else n) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        n.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
+            Text(
+                value?.let(Scores::text) ?: "–",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (value == null) scheme.onSurfaceVariant else scheme.primary,
+            )
+            if (value != null) {
+                IconButton(onClick = { onChange(null) }, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.Close, "Clear", Modifier.size(18.dp)) }
+            } else {
+                Spacer(Modifier.width(40.dp))
             }
         }
+        Slider(
+            value = value ?: 1f,
+            onValueChange = { v ->
+                val snapped = Scores.snap(v)
+                if (snapped != value) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onChange(snapped)
+            },
+            valueRange = 1f..10f,
+            steps = 17,
+            colors = if (value == null) {
+                SliderDefaults.colors(
+                    thumbColor = scheme.outline,
+                    activeTrackColor = scheme.surfaceContainerHighest,
+                    inactiveTrackColor = scheme.surfaceContainerHighest,
+                    activeTickColor = scheme.outlineVariant,
+                    inactiveTickColor = scheme.outlineVariant,
+                )
+            } else {
+                SliderDefaults.colors()
+            },
+        )
     }
 }
 

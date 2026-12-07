@@ -209,7 +209,7 @@ object Wiki {
             .trim().replaceFirstChar { it.uppercase() }
 
     /** Bumped when [details] starts fetching something new, so saved titles refresh once. 2: taglines. */
-    const val DETAILS_V = 2
+    const val DETAILS_V = 3
     private const val WQ = "https://en.wikiquote.org/w/api.php"
 
     /**
@@ -224,8 +224,23 @@ object Wiki {
             ?.optString("index")?.takeIf { it.isNotBlank() } ?: return ""
         val text = JSONObject(Http.get("$WQ?action=parse&format=json&formatversion=2&redirects=1&prop=wikitext&section=$index&page=${enc(page)}"))
             .optJSONObject("parse")?.optString("wikitext").orEmpty()
-        return firstTagline(text)
+        // The headline tagline, when the page leads with one ("There Is No Gene For The Human Spirit. (taglines)"),
+        // is the poster's main line; the list below it often starts with a teaser's.
+        val lead = runCatching {
+            JSONObject(Http.get("$WQ?action=parse&format=json&formatversion=2&redirects=1&prop=wikitext&section=0&page=${enc(page)}"))
+                .optJSONObject("parse")?.optString("wikitext").orEmpty()
+        }.getOrDefault("")
+        return headlineTagline(lead).ifBlank { firstTagline(text) }
     }
+
+    /** A lead-section line that links to the Taglines section, without the link: Wikiquote's headline tagline. */
+    internal fun headlineTagline(wikitext: String): String = wikitext.lineSequence()
+        .mapNotNull { line ->
+            Regex("""^(.*?)\(?\s*\[\[\s*#\s*Taglines?\s*(?:\|[^\]]*)?\]\]\s*\)?""", RegexOption.IGNORE_CASE).find(line.trim())?.groupValues?.get(1)
+        }
+        .map { cleanWikitext(it.trimStart('*', ':').trim()) }
+        .firstOrNull { it.length in 3..120 }
+        .orEmpty()
 
     /** First top-level bullet of a Wikiquote "Taglines" section, markup removed; "" if none is short enough. */
     internal fun firstTagline(wikitext: String): String = wikitext.lineSequence()

@@ -29,13 +29,13 @@ object Fixtures {
 
     val watchInterstellar = Watch(
         id = "w1", titleId = interstellar.id, day = day(0), tier = Tier.ALL_TIME,
-        scores = mapOf("engagement" to 9, "direction" to 10, "score" to 10),
+        scores = mapOf("engagement" to 9f, "direction" to 9.5f, "score" to 10f),
         context = mapOf("screen" to "4K OLED TV", "sound" to "Headphones", "light" to "Dark", "company" to "Alone", "attention" to "Uninterrupted"),
         wanted = "To be blown away", energy = "Tired", effort = "Demanding, worth it", bestWith = "A cinema",
         mood = "Wiped out after placement prep, wanted something enormous",
         thoughts = "Third time and the docking scene still wrecks me. The organ does half the work. People who say the love speech ruins it are watching for the plot, not the film.",
         line = "Still the docking scene.",
-        memos = listOf(Memo("none.m4a", 214_000, 0)),
+        memos = listOf(Memo("none.m4a", 214_000, 0), Memo("none2.m4a", 61_000, 1)),
         createdAt = 3,
     )
 

@@ -464,7 +464,7 @@ fun WatchCard(
                                     pair.forEach { id ->
                                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                             Text(st.axisLabel(id), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${w.scores[id]}", style = MaterialTheme.typography.titleSmall)
+                                            Text(w.scores[id]?.let(Scores::text).orEmpty(), style = MaterialTheme.typography.titleSmall)
                                         }
                                     }
                                     if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -493,7 +493,7 @@ fun WatchCard(
                                     modifier = Modifier.clickable { expanded = !expanded },
                                 )
                             }
-                            w.memos.forEach { MemoRow(it) }
+                            w.memos.forEachIndexed { i, m -> MemoRow(m, number = if (w.memos.size > 1) i + 1 else null) }
                         }
                     }
                     val how = st.dimensions.mapNotNull { w.context[it.id] }
@@ -539,7 +539,7 @@ fun Pill(text: String, strong: Boolean = false) {
 /** Play / pause a memo, with a wavy progress line while it plays. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MemoRow(m: Memo, onDelete: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+fun MemoRow(m: Memo, number: Int? = null, onDelete: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     val ctx = LocalContext.current
     val exists = remember(m.file) { Store.memoFile(ctx, m).exists() }
     val playing = Player.playing == m.file
@@ -556,7 +556,7 @@ fun MemoRow(m: Memo, onDelete: (() -> Unit)? = null, trailing: (@Composable () -
                 LinearWavyProgressIndicator(progress = { Player.progress }, modifier = Modifier.fillMaxWidth().padding(end = 12.dp))
             } else {
                 Text(
-                    if (exists) "Voice memo · ${Fmt.duration(m.durationMs)}" else "Voice memo · on another phone",
+                    (if (number != null) "Memo $number" else "Voice memo") + " · " + (if (exists) Fmt.duration(m.durationMs) else "on another phone"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (exists) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 )

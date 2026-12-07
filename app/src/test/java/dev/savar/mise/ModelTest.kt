@@ -206,7 +206,9 @@ class ModelTest {
             """{"id":"w","titleId":"t","scores":{"STORY":8.5,"SOUND":10,"ENGAGEMENT":0},"setup":["UHD","SURROUND","DARK","ALONE"]}""",
         )
         val w = Watch.fromJson(o)
-        assertEquals(mapOf("screenplay" to 9, "score" to 10, "engagement" to 1), w.scores)
+        assertEquals(mapOf("screenplay" to 8.5f, "score" to 10f, "engagement" to 1f), w.scores)
+        assertEquals("8.5", Scores.text(8.5f))
+        assertEquals("7", Scores.text(Scores.snap(7.2f)))
         assertEquals(mapOf("screen" to "4K OLED TV", "sound" to "Surround", "light" to "Dark", "company" to "Alone"), w.context)
         // And the new shape round-trips as is.
         val again = Watch.fromJson(w.copy(wanted = "To think", effort = "Needs attention").toJson())
@@ -221,6 +223,12 @@ class ModelTest {
         assertEquals(Axes.BUILT_IN.size + 1, m.size)
         assertTrue(m.drop(3).none { it.on })
         assertEquals(AxisDef("c:1", "Moral", custom = true), AxisDef.fromJson(saved[1].toJson()))
+    }
+
+    @Test fun headlineTaglineWins() {
+        val lead = "'''Gattaca''' is a 1997 science fiction film.\n----\n''There Is No Gene For The Human Spirit.'' ([[#Taglines|taglines]])\n__TOC__"
+        assertEquals("There Is No Gene For The Human Spirit.", Wiki.headlineTagline(lead))
+        assertEquals("", Wiki.headlineTagline("'''X''' is a film.\n* nothing here"))
     }
 
     @Test fun presetsRoundTrip() {

@@ -33,6 +33,13 @@ data class AxisDef(val id: String, val label: String, val on: Boolean = true, va
     }
 }
 
+/** Your scores: 1 to 10 in half points. */
+object Scores {
+    fun snap(v: Float): Float = (Math.round(v * 2) / 2f).coerceIn(1f, 10f)
+    /** 7 → "7", 7.5 → "7.5". */
+    fun text(v: Float): String = if (v % 1f == 0f) v.toInt().toString() else v.toString()
+}
+
 object Axes {
     val BUILT_IN = listOf(
         AxisDef("engagement", "Engagement"),
@@ -201,7 +208,7 @@ data class Watch(
     val episodes: String = "", // shows: optional note, "Ep 1–4", "finale"
     val watching: Boolean = false, // shows: still in progress
     val tier: Tier? = null,
-    val scores: Map<String, Int> = emptyMap(), // AxisDef id → 1..10
+    val scores: Map<String, Float> = emptyMap(), // AxisDef id → 1..10 in halves
     val context: Map<String, String> = emptyMap(), // Dimension id → option ("light" → "Dark")
     val wanted: String = "", // going in: what you wanted from it
     val energy: String = "", // going in: fresh / tired / distracted
@@ -224,7 +231,7 @@ data class Watch(
         .put("id", id).put("titleId", titleId).put("day", day).put("precision", precision.name)
         .put("seasons", JSONArray(seasons)).put("whole", whole).put("episodes", episodes).put("watching", watching)
         .putOpt("tier", tier?.name)
-        .put("scores", JSONObject().apply { scores.forEach { (k, v) -> put(k, v) } })
+        .put("scores", JSONObject().apply { scores.forEach { (k, v) -> put(k, v.toDouble()) } })
         .put("context", JSONObject(context as Map<*, *>)).put("wanted", wanted).put("energy", energy)
         .put("effort", effort).put("bestWith", bestWith).put("mood", mood).put("thoughts", thoughts).put("line", line)
         .put("memos", JSONArray(memos.map { it.toJson() })).put("createdAt", createdAt).put("updatedAt", updatedAt)
@@ -241,9 +248,9 @@ data class Watch(
             episodes = o.optString("episodes").ifBlank { o.optString("season") }, // 0.1–0.2 called it "season"
             watching = o.optBoolean("watching"),
             tier = o.optString("tier").takeIf { it.isNotBlank() }?.let { n -> Tier.entries.firstOrNull { it.name == n } },
-            // Before 0.6: enum names and 0–10 in halves; now ids and whole 1–10.
+            // Before 0.6 the keys were enum names; values are 1–10 in halves.
             scores = o.optJSONObject("scores")?.let { s ->
-                s.keys().asSequence().associate { k -> (Axes.LEGACY[k] ?: k) to Math.round(s.getDouble(k)).toInt().coerceIn(1, 10) }
+                s.keys().asSequence().associate { k -> (Axes.LEGACY[k] ?: k) to Scores.snap(s.getDouble(k).toFloat()) }
             } ?: emptyMap(),
             context = o.optJSONObject("context")?.let { c -> c.keys().asSequence().associateWith { c.getString(it) } }
                 ?: Watching.fromLegacy(o.optJSONArray("setup")?.strings() ?: emptyList()),

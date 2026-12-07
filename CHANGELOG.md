@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1] - 2026-12-07
+- Scores are sliders now, 1 to 10 in half points (7, 7.5…), with a tick you can feel at each step. A score stays
+  blank until you touch it; the × clears it.
+- Voice memos are numbered (Memo 1, Memo 2…) when a watch has more than one, in the order you recorded them.
+- Taglines prefer the poster's headline line when Wikiquote has one (Gattaca: "There Is No Gene For The Human
+  Spirit." instead of a teaser's "The Prisoner. His Cell."). Saved titles fetch it again once.
+
 ## [0.7.0] - 2026-12-07
 - A calmer title page. Log and Story sit side by side as one pair of buttons; Watchlist, Trailer and Streaming
   are the three round buttons under them (Trailer is greyed out when there isn't one).
