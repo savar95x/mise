@@ -2,6 +2,7 @@
 
 package dev.savar.mise
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -160,7 +161,7 @@ fun TitleScreen(id: String) {
         // Log (and Story, once you've watched it) as one pair; the quieter extras as three round buttons below.
         item {
             val latest = watches.maxWithOrNull(compareBy<Watch>({ it.day }, { it.createdAt }))
-            Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { nav.open(Route.Log(t.id)) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                         Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
@@ -323,34 +324,46 @@ private fun Hero(t: Title, onDelete: () -> Unit) {
                 }
             }
             Surface(shape = RoundedCornerShape(18.dp), shadowElevation = 12.dp) { Poster(t, 188.dp, corner = 18.dp) }
-            Spacer(Modifier.height(20.dp))
-            Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Spacer(Modifier.height(24.dp))
+            // Genres as a small overline, the title, one line of facts. Then air, then the critics, quietly.
+            Column(Modifier.padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (t.genres.isNotEmpty()) {
+                    Text(
+                        t.genres.take(2).joinToString("  ·  ").uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 1.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 Text(t.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 val meta = Fmt.meta(t)
-                if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                if (t.genres.isNotEmpty()) {
-                    Text(t.genres.take(3).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                if (meta.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
             val scores = listOfNotNull(Imdb.rating(t.imdb)?.let { Score("IMDb", it) }) + t.scores
             if (scores.isNotEmpty()) {
-                Spacer(Modifier.height(18.dp))
-                Scores(scores, Modifier.padding(horizontal = 20.dp))
+                Spacer(Modifier.height(28.dp))
+                Scores(scores, Modifier.padding(horizontal = 40.dp))
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
-/** IMDb, Rotten Tomatoes, Metacritic side by side: equal cells, full names, thin dividers, no box. */
+/** IMDb, Rotten Tomatoes, Metacritic side by side: equal cells, full names, no lines or box. */
 @Composable
 private fun Scores(scores: List<Score>, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        scores.take(3).forEachIndexed { i, s ->
-            if (i > 0) VerticalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    Row(modifier.fillMaxWidth()) {
+        scores.take(3).forEach { s ->
             Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(s.value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                Text(s.source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(s.source, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.3] - 2026-12-08
+- A less crowded top of the title page: genres move above the title as a small overline (two at most), the
+  title and its one line of facts sit together, and the critics' scores are smaller, with no dividers and more
+  room around them.
+
 ## [0.7.2] - 2026-12-08
 - The tagline under the title is gone, and Mise no longer fetches taglines at all. The title page says nothing
   about the story.
