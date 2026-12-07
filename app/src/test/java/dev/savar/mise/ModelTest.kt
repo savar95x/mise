@@ -200,4 +200,31 @@ class ModelTest {
         assertEquals("In space, no one can hear you scream.", Wiki.firstTagline("* ''In [[outer space|space]], no one can hear you scream.''"))
         assertEquals("", Wiki.firstTagline("Nothing here"))
     }
+
+    @Test fun oldScoresAndSetupMigrate() {
+        val o = JSONObject(
+            """{"id":"w","titleId":"t","scores":{"STORY":8.5,"SOUND":10,"ENGAGEMENT":0},"setup":["UHD","SURROUND","DARK","ALONE"]}""",
+        )
+        val w = Watch.fromJson(o)
+        assertEquals(mapOf("screenplay" to 9, "score" to 10, "engagement" to 1), w.scores)
+        assertEquals(mapOf("screen" to "4K OLED TV", "sound" to "Surround", "light" to "Dark", "company" to "Alone"), w.context)
+        // And the new shape round-trips as is.
+        val again = Watch.fromJson(w.copy(wanted = "To think", effort = "Needs attention").toJson())
+        assertEquals(w.copy(wanted = "To think", effort = "Needs attention"), again)
+    }
+
+    @Test fun axesKeepOrderAndPickUpNewOnes() {
+        assertEquals("engagement", Axes.BUILT_IN.first().id)
+        val saved = listOf(AxisDef("visuals", "Visuals"), AxisDef("c:1", "Moral", custom = true), AxisDef("engagement", "Engagement", on = false))
+        val m = Axes.merge(saved)
+        assertEquals(listOf("visuals", "c:1", "engagement"), m.take(3).map { it.id })
+        assertEquals(Axes.BUILT_IN.size + 1, m.size)
+        assertTrue(m.drop(3).none { it.on })
+        assertEquals(AxisDef("c:1", "Moral", custom = true), AxisDef.fromJson(saved[1].toJson()))
+    }
+
+    @Test fun presetsRoundTrip() {
+        val p = Preset("My room", mapOf("screen" to "Laptop", "sound" to "Speaker", "light" to "Dark"))
+        assertEquals(p, Preset.fromJson(p.toJson()))
+    }
 }

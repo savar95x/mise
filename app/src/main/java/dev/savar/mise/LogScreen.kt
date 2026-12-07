@@ -73,6 +73,11 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -116,6 +121,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val removed = remember { mutableStateListOf<Memo>() }
     var datePicker by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
+    val settings = Store.settings
+    var savePreset by remember { mutableStateOf(false) }
+    var addOption by remember { mutableStateOf<Dimension?>(null) }
     val dirty = draft != (existing ?: Watch(id = draft.id, titleId = titleId, day = draft.day, createdAt = draft.createdAt, updatedAt = draft.updatedAt)) ||
         recordedHere.isNotEmpty() || removed.isNotEmpty()
 
@@ -217,11 +225,12 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         if (save) {
             removed.forEach { Store.memoFile(ctx, it).delete() }
             Store.saveWatch(draft)
+            if (existing == null && !draft.watching) nav.storyFor = draft.id
             nav.afterSave(titleId)
             nav.toast(
                 when {
                     draft.watching -> "Saved under Watching"
-                    existing == null -> "Logged. Share it with the share button."
+                    existing == null -> "Logged"
                     else -> "Saved"
                 },
             )
@@ -375,14 +384,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                draft.mood, { draft = draft.copy(mood = it) },
-                label = { Text("State of mind") },
-                placeholder = { Text("Wiped out after a long week, wanted something huge") },
-                minLines = 2,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
 
             Section("Verdict") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -392,15 +393,77 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
 
-            Group("Scores · optional") {
-                Axis.entries.forEach { a -> item { ScoreRow(a, draft.scores[a]) { v -> draft = draft.copy(scores = if (v == null) draft.scores - a else draft.scores + (a to v)) } } }
+            // Scores: the first one (Engagement) is always out; the rest are chips you tap to rate.
+            val axes = settings.activeAxes + settings.axes.filter { !it.on && it.id in draft.scores }
+            if (axes.isNotEmpty()) {
+                var opened by remember { mutableStateOf(draft.scores.keys + axes.first().id) }
+                Section("Scores") {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        axes.filter { it.id in opened }.forEach { a ->
+                            TapRating(a.label, draft.scores[a.id]) { v ->
+                                draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
+                            }
+                        }
+                        val more = axes.filter { it.id !in opened }
+                        if (more.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                more.forEach { a ->
+                                    AssistChip(onClick = { opened = opened + a.id }, label = { Text(a.label) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
+            // Going in: you, before the film.
+            Section("Going in") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Pick("Wanted", Watching.WANTED, draft.wanted) { draft = draft.copy(wanted = it) }
+                    Pick("Energy", Watching.ENERGY, draft.energy) { draft = draft.copy(energy = it) }
+                    OutlinedTextField(
+                        draft.mood, { draft = draft.copy(mood = it) },
+                        label = { Text("State of mind") },
+                        placeholder = { Text("Wiped out after a long week, wanted something huge") },
+                        minLines = 2,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            // How you watched: a saved setup in one tap, or each part on its own. Your own options via "+".
             Section("How you watched") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Setup.entries.forEach { s ->
-                        Chip(s in draft.setup, { draft = draft.copy(setup = if (s in draft.setup) draft.setup - s else draft.setup + s) }) { Text(s.label) }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (settings.presets.isNotEmpty() || draft.context.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            settings.presets.forEach { p ->
+                                Chip(draft.context == p.values, { draft = draft.copy(context = p.values) }) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.Bookmark, null, Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(p.name)
+                                    }
+                                }
+                            }
+                            if (draft.context.isNotEmpty() && settings.presets.none { it.values == draft.context }) {
+                                AssistChip(onClick = { savePreset = true }, label = { Text("Save as setup") }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                            }
+                        }
                     }
+                    settings.dimensions.forEach { d ->
+                        Pick(d.label, d.options, draft.context[d.id].orEmpty(), onAdd = { addOption = d }) { v ->
+                            draft = draft.copy(context = if (v.isBlank()) draft.context - d.id else draft.context + (d.id to v))
+                        }
+                    }
+                }
+            }
+
+            // What the film asks of you: notes to your future self.
+            Section("What it asks of you") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Pick("Effort", Watching.EFFORT, draft.effort) { draft = draft.copy(effort = it) }
+                    Pick("Best with", Watching.BEST_WITH, draft.bestWith) { draft = draft.copy(bestWith = it) }
                 }
             }
 
@@ -425,6 +488,22 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             datePicker = false
         }
     }
+    if (savePreset) {
+        TextDialog("Save this setup", "Name", "My room", onDismiss = { savePreset = false }) { name ->
+            Store.updateSettings(ctx) { st -> st.copy(presets = st.presets.filter { it.name != name } + Preset(name, draft.context)) }
+            savePreset = false
+        }
+    }
+    addOption?.let { d ->
+        TextDialog("Add to ${d.label}", d.label, "", onDismiss = { addOption = null }) { v ->
+            Store.updateSettings(ctx) { st ->
+                val cur = st.dimensions.first { it.id == d.id }.options
+                st.copy(options = st.options + (d.id to (cur.filter { it != v } + v)))
+            }
+            draft = draft.copy(context = draft.context + (d.id to v))
+            addOption = null
+        }
+    }
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },
@@ -444,33 +523,49 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** 0–10 in halves. Untouched = no score (shown as "–"); the × clears it. */
+/** 1–10 as a row of taps; the chosen one and everything below it fill in. Tap it again to clear. */
 @Composable
-private fun ScoreRow(axis: Axis, value: Float?, onChange: (Float?) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(axis.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(
-                value?.let { Fmt.score(it) } ?: "–",
-                style = MaterialTheme.typography.titleMedium,
-                color = if (value == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-            )
-            IconButton(onClick = { onChange(null) }, enabled = value != null) {
-                Icon(Icons.Rounded.Close, "Clear ${axis.label}", Modifier.size(18.dp))
+private fun TapRating(label: String, value: Int?, onChange: (Int?) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(value?.toString() ?: "–", style = MaterialTheme.typography.titleMedium, color = if (value == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            (1..10).forEach { n ->
+                val on = value != null && n <= value
+                Box(
+                    Modifier.weight(1f).aspectRatio(1f).clip(CircleShape)
+                        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .clickable { onChange(if (value == n) null else n) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        n.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
         }
-        Slider(
-            value = value ?: 5f,
-            onValueChange = { onChange((it * 2).let { x -> kotlin.math.round(x) } / 2f) },
-            valueRange = 0f..10f,
-            steps = 19,
-            colors = if (value == null) SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.outline,
-                activeTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ) else SliderDefaults.colors(),
-            modifier = Modifier.padding(end = 12.dp),
-        )
+    }
+}
+
+/** One choice from a few, as chips; tap the chosen one again to clear. [onAdd] shows a "+" chip for your own. */
+@Composable
+private fun Pick(label: String, options: List<String>, value: String, onAdd: (() -> Unit)? = null, onPick: (String) -> Unit) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // A value no longer in the list (renamed or removed) still shows, so it can be seen and cleared.
+            (options + listOfNotNull(value.takeIf { it.isNotBlank() && it !in options })).forEach { o ->
+                Chip(value == o, { onPick(if (value == o) "" else o) }) { Text(o) }
+            }
+            if (onAdd != null) {
+                AssistChip(onClick = onAdd, label = { Icon(Icons.Rounded.Add, "Add your own", Modifier.size(18.dp)) })
+            }
+        }
     }
 }
 
@@ -540,4 +635,26 @@ private fun WhenSheet(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, preci
             ) { Text("Done") }
         }
     }
+}
+
+/** A one-field dialog: a name for a setup, a new option, a new score. */
+@Composable
+fun TextDialog(title: String, label: String, placeholder: String, initial: String = "", onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                text, { text = it.take(40) },
+                label = { Text(label) },
+                placeholder = { if (placeholder.isNotBlank()) Text(placeholder) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

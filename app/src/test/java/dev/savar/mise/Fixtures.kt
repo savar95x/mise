@@ -29,8 +29,9 @@ object Fixtures {
 
     val watchInterstellar = Watch(
         id = "w1", titleId = interstellar.id, day = day(0), tier = Tier.ALL_TIME,
-        scores = mapOf(Axis.DIRECTION to 9.5f, Axis.SOUND to 10f, Axis.ENGAGEMENT to 9f),
-        setup = setOf(Setup.UHD, Setup.SURROUND, Setup.DARK, Setup.ALONE),
+        scores = mapOf("engagement" to 9, "direction" to 10, "score" to 10),
+        context = mapOf("screen" to "4K OLED TV", "sound" to "Headphones", "light" to "Dark", "company" to "Alone", "attention" to "Uninterrupted"),
+        wanted = "To be blown away", energy = "Tired", effort = "Demanding, worth it", bestWith = "A cinema",
         mood = "Wiped out after placement prep, wanted something enormous",
         thoughts = "Third time and the docking scene still wrecks me. The organ does half the work. People who say the love speech ruins it are watching for the plot, not the film.",
         line = "Still the docking scene.",
@@ -41,7 +42,7 @@ object Fixtures {
     val watches = listOf(
         Watch(id = "w0", titleId = interstellar.id, day = day(400), tier = Tier.ALL_TIME, createdAt = 1),
         watchInterstellar,
-        Watch(id = "w2", titleId = sinners.id, day = day(3), tier = Tier.GREAT, setup = setOf(Setup.CINEMA), thoughts = "Loud, sweaty, alive.", createdAt = 2),
+        Watch(id = "w2", titleId = sinners.id, day = day(3), tier = Tier.GREAT, context = mapOf("screen" to "Cinema", "sound" to "Cinema", "company" to "Friends"), line = "Go in loud.", thoughts = "Loud, sweaty, alive.", createdAt = 2),
         Watch(id = "w3", titleId = arcane.id, day = day(9), seasons = listOf(2), tier = Tier.ALL_TIME, createdAt = 4),
         Watch(id = "w3a", titleId = arcane.id, day = day(30), seasons = listOf(1), tier = Tier.GREAT, createdAt = 3),
         Watch(id = "w6", titleId = andor.id, day = day(5), seasons = listOf(2), episodes = "Ep 1–6", watching = true, createdAt = 7),
@@ -53,6 +54,7 @@ object Fixtures {
 
     fun seed() {
         Images.offline = true
+        Images.fake = null
         Imdb.seed(mapOf("tt0816692" to "8.7"))
         Store.seed(titles, watches)
     }

@@ -2,6 +2,8 @@
 
 package dev.savar.mise
 
+import kotlinx.coroutines.delay
+import androidx.compose.material.icons.rounded.AutoAwesome
 import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.Image
@@ -120,6 +122,14 @@ fun TitleScreen(id: String) {
     var deleteWatch by remember { mutableStateOf<Watch?>(null) }
     var deleteTitle by remember { mutableStateOf(false) }
 
+    // Just logged: offer the story card once the page has settled in.
+    LaunchedEffect(nav.storyFor) {
+        val sid = nav.storyFor ?: return@LaunchedEffect
+        delay(420)
+        watches.firstOrNull { it.id == sid }?.let { story = it }
+        nav.storyFor = null
+    }
+
     // Scores, trailer and tagline are saved with the title, so the page is complete the moment it opens. Titles
     // fetched by an older version (detailsV) are refreshed once, and any title once its details are a month old.
     LaunchedEffect(t.id) {
@@ -165,6 +175,10 @@ fun TitleScreen(id: String) {
                     }
                     Action(Icons.Rounded.LiveTv, "Where to watch") {
                         openUrl(ctx, "https://www.justwatch.com/in/search?q=" + Uri.encode(t.name))
+                    }
+                    // The latest watch (in progress counts: "Watching") to your story.
+                    watches.maxWithOrNull(compareBy<Watch>({ it.day }, { it.createdAt }))?.let { latest ->
+                        Action(Icons.Rounded.AutoAwesome, "Story") { story = latest }
                     }
                 }
             }
@@ -347,7 +361,7 @@ private fun Scores(scores: List<Score>, modifier: Modifier = Modifier) {
 @Composable
 private fun Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
     Column(
-        Modifier.width(104.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        Modifier.width(88.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -410,7 +424,9 @@ fun WatchCard(
                 if (w.tier != null || w.scores.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         w.tier?.let { Pill(it.label, strong = true) }
-                        Axis.entries.forEach { a -> w.scores[a]?.let { Pill("${a.label} ${Fmt.score(it)}") } }
+                        val st = Store.settings
+                        (st.axes.map { it.id }.filter { it in w.scores } + w.scores.keys.filter { k -> st.axes.none { it.id == k } })
+                            .forEach { id -> Pill("${st.axisLabel(id)} ${w.scores[id]}") }
                     }
                 }
                 if (w.mood.isNotBlank()) Labeled("State of mind", w.mood)
@@ -428,15 +444,19 @@ fun WatchCard(
                 if (w.memos.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { w.memos.forEach { MemoRow(it) } }
                 }
-                if (w.setup.isNotEmpty()) {
-                    Text(
-                        w.setup.sortedBy { it.ordinal }.joinToString(" · ") { it.label },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                    )
+                // How you watched, what you wanted going in, what the film asks: one quiet line each.
+                val how = Store.settings.dimensions.mapNotNull { w.context[it.id] }
+                val goingIn = listOfNotNull(w.wanted.takeIf { it.isNotBlank() }?.let { "Wanted ${it.replaceFirstChar { c -> c.lowercase() }}" }, w.energy.takeIf { it.isNotBlank() })
+                val asks = listOfNotNull(w.effort.takeIf { it.isNotBlank() }, w.bestWith.takeIf { it.isNotBlank() }?.let { when (it) {
+                    "Alone" -> "Best alone"
+                    "A cinema" -> "Best in a cinema"
+                    else -> "Best with " + it.replaceFirstChar { c -> c.lowercase() }
+                } })
+                listOf(how, goingIn, asks).filter { it.isNotEmpty() }.forEach { parts ->
+                    Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
                 if (w.line.isNotBlank()) Labeled("On the story", "“${w.line}”")
-                if (!w.watching && w.tier == null && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() && w.memos.isEmpty()) {
+                if (!w.watching && w.tier == null && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() && w.context.isEmpty() && w.memos.isEmpty()) {
                     TextButton(onClick = onEdit, contentPadding = PaddingValues(0.dp)) { Text("Add your thoughts") }
                 }
             }

@@ -18,7 +18,18 @@ import java.time.LocalDate
 data class Settings(
     /** BCP-47 tag for transcription, "" = the phone's language. */
     val speechLang: String = "",
-)
+    /** Scores, in your order, with your switches (Settings → Scores). */
+    val axes: List<AxisDef> = Axes.BUILT_IN,
+    /** Your options per "how you watched" dimension; missing = the defaults. */
+    val options: Map<String, List<String>> = emptyMap(),
+    /** Saved setups. */
+    val presets: List<Preset> = emptyList(),
+) {
+    val dimensions: List<Dimension> get() = Watching.DIMENSIONS.map { d -> options[d.id]?.let { d.copy(options = it) } ?: d }
+    val activeAxes: List<AxisDef> get() = axes.filter { it.on }
+    fun axisLabel(id: String): String = axes.firstOrNull { it.id == id }?.label
+        ?: Axes.BUILT_IN.firstOrNull { it.id == id }?.label ?: "Score"
+}
 
 /**
  * All journal state as Compose state, saved to files/journal.json. Deletions are kept as tombstones
@@ -47,7 +58,15 @@ object Store {
         if (loaded) return
         loaded = true
         val p = prefs(ctx)
-        settings = Settings(speechLang = p.getString("speech_lang", "") ?: "")
+        settings = Settings(
+            speechLang = p.getString("speech_lang", "") ?: "",
+            axes = Axes.merge(runCatching { JSONArray(p.getString("axes", "[]")).mapObjects(AxisDef::fromJson) }.getOrDefault(emptyList())),
+            options = runCatching {
+                val o = JSONObject(p.getString("options", "{}") ?: "{}")
+                o.keys().asSequence().associateWith { o.getJSONArray(it).strings() }
+            }.getOrDefault(emptyMap()),
+            presets = runCatching { JSONArray(p.getString("presets", "[]")).mapObjects(Preset::fromJson) }.getOrDefault(emptyList()),
+        )
         val f = file(ctx)
         if (f.exists()) runCatching { read(f.readText()) }.onSuccess { (t, w) ->
             titles = t.associateBy { it.id }
@@ -199,7 +218,13 @@ object Store {
 
     fun updateSettings(ctx: Context, f: (Settings) -> Settings) {
         settings = f(settings)
-        prefs(ctx).edit().remove("tmdb").putString("speech_lang", settings.speechLang).apply()
+        val s = settings
+        prefs(ctx).edit().remove("tmdb")
+            .putString("speech_lang", s.speechLang)
+            .putString("axes", JSONArray(s.axes.map { it.toJson() }).toString())
+            .putString("options", JSONObject().apply { s.options.forEach { (k, v) -> put(k, JSONArray(v)) } }.toString())
+            .putString("presets", JSONArray(s.presets.map { it.toJson() }).toString())
+            .apply()
     }
 
     /**

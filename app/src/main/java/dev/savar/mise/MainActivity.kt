@@ -77,6 +77,8 @@ sealed interface Route {
     /** [finish]: a show marked "still watching" is being finished, so it opens with today's date and watching off. */
     data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
     data object SyncPage : Route
+    data object ScoresPage : Route
+    data object WatchingPage : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -99,6 +101,9 @@ class Nav(
         forward = false
         if (stack.lastOrNull() != Route.TitlePage(titleId)) { forward = true; stack += Route.TitlePage(titleId) }
     }
+
+    /** A watch just logged: its title page opens the story sheet once it's on screen. */
+    var storyFor by mutableStateOf<String?>(null)
 
     fun toast(msg: String) { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
 }
@@ -203,6 +208,8 @@ fun MiseRoot(
                             is Route.TitlePage -> TitleScreen(r.id)
                             is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
                             Route.SyncPage -> SyncScreen()
+                            Route.ScoresPage -> ScoresScreen()
+                            Route.WatchingPage -> WatchingScreen()
                         }
                     }
                 }

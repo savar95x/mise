@@ -21,26 +21,93 @@ enum class Tier(val label: String) {
     MISS("Not for me"),
 }
 
-/** Separate scores, each optional, instead of one lossy rating. */
-enum class Axis(val label: String) {
-    STORY("Story"),
-    DIRECTION("Direction"),
-    PERFORMANCES("Performances"),
-    SOUND("Sound & score"),
-    VISUALS("Visuals"),
-    ENGAGEMENT("Engagement"),
+/**
+ * A score you rate films on (Settings → Scores), 1–10. Built-ins have fixed ids; ones you add are "c:<uuid>".
+ * Engagement leads by default: it's the one the owner values most.
+ */
+data class AxisDef(val id: String, val label: String, val on: Boolean = true, val custom: Boolean = false) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("label", label).put("on", on).put("custom", custom)
+
+    companion object {
+        fun fromJson(o: JSONObject) = AxisDef(o.getString("id"), o.optString("label"), o.optBoolean("on", true), o.optBoolean("custom"))
+    }
 }
 
-/** How it was watched. */
-enum class Setup(val label: String) {
-    UHD("4K"),
-    HDR("HDR"),
-    SURROUND("Surround"),
-    HEADPHONES("Headphones"),
-    DARK("Dark room"),
-    CINEMA("Cinema"),
-    ALONE("Alone"),
-    COMPANY("With people"),
+object Axes {
+    val BUILT_IN = listOf(
+        AxisDef("engagement", "Engagement"),
+        AxisDef("direction", "Direction"),
+        AxisDef("screenplay", "Screenplay"),
+        AxisDef("performances", "Performances"),
+        AxisDef("score", "Music & score"),
+        AxisDef("visuals", "Visuals"),
+        AxisDef("dialogue", "Dialogue", on = false),
+        AxisDef("meaning", "Meaning", on = false),
+        AxisDef("impact", "Emotional impact", on = false),
+        AxisDef("rewatch", "Rewatchability", on = false),
+    )
+
+    /** Score names before 0.6 → their ids now ("Story" became part of Screenplay). */
+    internal val LEGACY = mapOf(
+        "STORY" to "screenplay", "DIRECTION" to "direction", "PERFORMANCES" to "performances",
+        "SOUND" to "score", "VISUALS" to "visuals", "ENGAGEMENT" to "engagement",
+    )
+
+    /** Saved order and switches, plus any built-in added since (off), plus your own. */
+    fun merge(saved: List<AxisDef>): List<AxisDef> {
+        if (saved.isEmpty()) return BUILT_IN
+        val ids = saved.map { it.id }.toSet()
+        return saved + BUILT_IN.filter { it.id !in ids }.map { it.copy(on = false) }
+    }
+}
+
+/** One part of how you watched, e.g. Light: Dark / Dim, warm / Lights on. You can add your own options. */
+data class Dimension(val id: String, val label: String, val options: List<String>)
+
+/** A saved combination for one tap: "My room": Laptop · Speaker · Dark · Alone. */
+data class Preset(val name: String, val values: Map<String, String>) {
+    fun toJson(): JSONObject = JSONObject().put("name", name).put("values", JSONObject(values as Map<*, *>))
+
+    companion object {
+        fun fromJson(o: JSONObject) = Preset(
+            o.optString("name"),
+            o.optJSONObject("values")?.let { v -> v.keys().asSequence().associateWith { v.getString(it) } } ?: emptyMap(),
+        )
+    }
+}
+
+object Watching {
+    val DIMENSIONS = listOf(
+        Dimension("screen", "Screen", listOf("4K OLED TV", "Laptop", "Phone", "Projector", "Cinema", "IMAX")),
+        Dimension("sound", "Sound", listOf("TV speakers", "Speaker", "Soundbar", "Surround", "Headphones", "Earbuds", "Laptop speakers", "Cinema")),
+        Dimension("light", "Light", listOf("Dark", "Dim, warm", "Lights on")),
+        Dimension("company", "Company", listOf("Alone", "Partner", "Friends", "Family", "A crowd")),
+        Dimension("attention", "Attention", listOf("Uninterrupted", "A few interruptions", "People coming and going", "Half-watching")),
+        Dimension("place", "Place", listOf("My room", "Friend's room", "Living room", "Cinema", "Travelling")),
+    )
+
+    // Going in (you), and what the film asks (the film).
+    val WANTED = listOf("Something easy", "To think", "To be blown away", "To watch with people", "A comfort rewatch")
+    val ENERGY = listOf("Fresh", "Tired", "Distracted")
+    val EFFORT = listOf("Easy watch", "Needs attention", "Demanding, worth it")
+    val BEST_WITH = listOf("Alone", "One person", "A group", "A cinema")
+
+    /** The old fixed chips (before 0.6) as dimension values. */
+    internal fun fromLegacy(names: List<String>): Map<String, String> {
+        val m = LinkedHashMap<String, String>()
+        names.forEach { n ->
+            when (n) {
+                "UHD", "HDR" -> m.putIfAbsent("screen", "4K OLED TV")
+                "SURROUND" -> m["sound"] = "Surround"
+                "HEADPHONES" -> m["sound"] = "Headphones"
+                "DARK" -> m["light"] = "Dark"
+                "CINEMA" -> { m["screen"] = "Cinema"; m["sound"] = "Cinema"; m["place"] = "Cinema" }
+                "ALONE" -> m["company"] = "Alone"
+                "COMPANY" -> m["company"] = "Friends"
+            }
+        }
+        return m
+    }
 }
 
 data class Title(
@@ -134,8 +201,12 @@ data class Watch(
     val episodes: String = "", // shows: optional note, "Ep 1–4", "finale"
     val watching: Boolean = false, // shows: still in progress
     val tier: Tier? = null,
-    val scores: Map<Axis, Float> = emptyMap(),
-    val setup: Set<Setup> = emptySet(),
+    val scores: Map<String, Int> = emptyMap(), // AxisDef id → 1..10
+    val context: Map<String, String> = emptyMap(), // Dimension id → option ("light" → "Dark")
+    val wanted: String = "", // going in: what you wanted from it
+    val energy: String = "", // going in: fresh / tired / distracted
+    val effort: String = "", // what the film asks: easy watch … demanding
+    val bestWith: String = "", // what the film asks: alone … a cinema
     val mood: String = "", // state of mind
     val thoughts: String = "", // transcript + typing
     val line: String = "", // optional public line for the story card
@@ -153,8 +224,9 @@ data class Watch(
         .put("id", id).put("titleId", titleId).put("day", day).put("precision", precision.name)
         .put("seasons", JSONArray(seasons)).put("whole", whole).put("episodes", episodes).put("watching", watching)
         .putOpt("tier", tier?.name)
-        .put("scores", JSONObject().apply { scores.forEach { (k, v) -> put(k.name, v.toDouble()) } })
-        .put("setup", JSONArray(setup.map { it.name })).put("mood", mood).put("thoughts", thoughts).put("line", line)
+        .put("scores", JSONObject().apply { scores.forEach { (k, v) -> put(k, v) } })
+        .put("context", JSONObject(context as Map<*, *>)).put("wanted", wanted).put("energy", energy)
+        .put("effort", effort).put("bestWith", bestWith).put("mood", mood).put("thoughts", thoughts).put("line", line)
         .put("memos", JSONArray(memos.map { it.toJson() })).put("createdAt", createdAt).put("updatedAt", updatedAt)
         .put("deleted", deleted)
 
@@ -169,13 +241,16 @@ data class Watch(
             episodes = o.optString("episodes").ifBlank { o.optString("season") }, // 0.1–0.2 called it "season"
             watching = o.optBoolean("watching"),
             tier = o.optString("tier").takeIf { it.isNotBlank() }?.let { n -> Tier.entries.firstOrNull { it.name == n } },
+            // Before 0.6: enum names and 0–10 in halves; now ids and whole 1–10.
             scores = o.optJSONObject("scores")?.let { s ->
-                s.keys().asSequence().mapNotNull { k ->
-                    Axis.entries.firstOrNull { it.name == k }?.let { it to s.getDouble(k).toFloat() }
-                }.toMap()
+                s.keys().asSequence().associate { k -> (Axes.LEGACY[k] ?: k) to Math.round(s.getDouble(k)).toInt().coerceIn(1, 10) }
             } ?: emptyMap(),
-            setup = o.optJSONArray("setup")?.strings()?.mapNotNull { n -> Setup.entries.firstOrNull { it.name == n } }?.toSet()
-                ?: emptySet(),
+            context = o.optJSONObject("context")?.let { c -> c.keys().asSequence().associateWith { c.getString(it) } }
+                ?: Watching.fromLegacy(o.optJSONArray("setup")?.strings() ?: emptyList()),
+            wanted = o.optString("wanted"),
+            energy = o.optString("energy"),
+            effort = o.optString("effort"),
+            bestWith = o.optString("bestWith"),
             mood = o.optString("mood"),
             thoughts = o.optString("thoughts"),
             line = o.optString("line"),

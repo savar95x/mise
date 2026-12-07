@@ -31,6 +31,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -62,16 +65,18 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
     var opt by remember {
         mutableStateOf(
             StoryOptions(
+                template = StoryTemplate.entries.firstOrNull { it.name == prefs.getString("template", null) } ?: StoryTemplate.POSTER,
                 count = prefs.getBoolean("count", true),
                 tier = prefs.getBoolean("tier", false),
-                setup = prefs.getBoolean("setup", true),
+                how = prefs.getBoolean("setup", true),
                 line = prefs.getBoolean("line", true),
             ),
         )
     }
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(opt) {
-        prefs.edit().putBoolean("count", opt.count).putBoolean("tier", opt.tier).putBoolean("setup", opt.setup).putBoolean("line", opt.line).apply()
+        prefs.edit().putString("template", opt.template.name).putBoolean("count", opt.count).putBoolean("tier", opt.tier)
+            .putBoolean("setup", opt.how).putBoolean("line", opt.line).apply()
         bmp = Story.render(ctx, t, w, opt)
     }
 
@@ -96,10 +101,20 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(16.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                StoryTemplate.entries.forEachIndexed { i, tpl ->
+                    SegmentedButton(
+                        selected = opt.template == tpl,
+                        onClick = { opt = opt.copy(template = tpl) },
+                        shape = SegmentedButtonDefaults.itemShape(i, StoryTemplate.entries.size),
+                    ) { Text(tpl.label) }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Chip(opt.count, { opt = opt.copy(count = !opt.count) }) { Text("${t.kind.label} number") }
                 if (w.tier != null) Chip(opt.tier, { opt = opt.copy(tier = !opt.tier) }) { Text("Verdict") }
-                if (w.setup.isNotEmpty()) Chip(opt.setup, { opt = opt.copy(setup = !opt.setup) }) { Text("Setup") }
+                if (w.context.isNotEmpty()) Chip(opt.how, { opt = opt.copy(how = !opt.how) }) { Text("How you watched") }
                 if (w.line.isNotBlank()) Chip(opt.line, { opt = opt.copy(line = !opt.line) }) { Text("Your line") }
             }
             Spacer(Modifier.height(16.dp))

@@ -58,9 +58,13 @@ object Images {
     /** Screenshot tests: no network. */
     @Volatile var offline = false
 
+    /** Screenshot tests: a stand-in poster for the story card. */
+    @Volatile var fake: ((String) -> Bitmap?)? = null
+
     fun cached(url: String, px: Int): Bitmap? = mem.get("$url@$px")
 
     suspend fun load(ctx: Context, url: String, px: Int): Bitmap? = withContext(Dispatchers.IO) {
+        fake?.let { return@withContext it(url) }
         if (url.isBlank() || offline) return@withContext null
         val key = "$url@$px"
         mem.get(key)?.let { return@withContext it }

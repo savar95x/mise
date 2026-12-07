@@ -6,6 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.BlurMaskFilter
+import android.graphics.DashPathEffect
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -18,6 +25,9 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.text.Layout
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.MetricAffectingSpan
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
@@ -27,149 +37,412 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.random.Random
+
+/** The card's look. Poster: the film on its blurred self. Ticket: a cream stub. Placard: a print on a gallery wall. */
+enum class StoryTemplate(val label: String) { POSTER("Poster"), TICKET("Ticket"), PLACARD("Placard") }
 
 /** What goes on the card besides the film itself. The review never does, unless you write a line for it. */
 data class StoryOptions(
+    val template: StoryTemplate = StoryTemplate.POSTER,
     val count: Boolean = true,
     val tier: Boolean = false,
-    val setup: Boolean = true,
+    val how: Boolean = true,
     val line: Boolean = true,
 )
 
 /**
- * The Instagram story card (1080×1920): the poster blurred behind, the poster itself, "WATCHED", the title, who made
- * it, and a quiet footer ("Film #47 of 2026", the setup). Drawn with the platform canvas so it's identical on
- * every phone, in the family's colours (cream + coral on near-black) and the app font.
+ * The Instagram story card (1080×1920), in three looks. Drawn with the platform canvas so it's identical on every
+ * phone, in the family's colours (cream + coral + near-black) and the app font. Everything sits between Instagram's
+ * top bar (~200 px) and its reply bar (~260 px).
  */
 object Story {
     const val W = 1080
     const val H = 1920
     private const val CREAM = 0xFFEEE7DC.toInt()
+    private const val PAPER = 0xFFF6F1E9.toInt()
     private const val CORAL = 0xFFE2957A.toInt()
+    private const val CORAL_DEEP = 0xFFC8664A.toInt()
     private const val INK = 0xFF0F0F11.toInt()
 
-    suspend fun render(ctx: Context, title: Title, watch: Watch, opt: StoryOptions): Bitmap = withContext(Dispatchers.IO) {
-        // Wikipedia posters are small (about 250 px wide): decode at full size and draw them a little smaller.
-        val poster = Images.load(ctx, title.poster, 2000)
-        val back = poster
-        val regular = Fonts.typeface(ctx, 400) ?: Typeface.create(Typeface.DEFAULT, 400, false)
-        val medium = Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false)
-        val bold = Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false)
+    /** Everything a template might print, worked out once. */
+    private class Facts(
+        val name: String,
+        val year: String?,
+        val credit: String,
+        val status: String, // WATCHED, REWATCHED, WATCHING
+        val scope: String, // "Season 2" for shows
+        val number: Int, // nth film/show of the year, 0 = don't show
+        val kind: String,
+        val date: String,
+        val dateYear: Int,
+        val how: List<Pair<String, String>>, // dimension label → value, in your order
+        val tier: Tier?,
+        val line: String,
+        val seed: Int,
+    )
 
+    private class Fonts3(val regular: Typeface, val medium: Typeface, val bold: Typeface, val serif: Typeface, val serifItalic: Typeface)
+
+    suspend fun render(ctx: Context, title: Title, watch: Watch, opt: StoryOptions): Bitmap = withContext(Dispatchers.IO) {
+        // Wikipedia posters are small (about 250 px wide): decode at full size and draw them a little larger.
+        val poster = Images.load(ctx, title.poster, 2000)
+        val f = Fonts3(
+            Fonts.typeface(ctx, 400) ?: Typeface.create(Typeface.DEFAULT, 400, false),
+            Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false),
+            Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false),
+            Typeface.create(Typeface.SERIF, Typeface.NORMAL),
+            Typeface.create(Typeface.SERIF, Typeface.ITALIC),
+        )
+        val n = if (opt.count) Store.yearNumber(watch) else 0
+        val facts = Facts(
+            name = title.name,
+            year = title.year?.toString(),
+            credit = title.credit.split(", ").filter { it.isNotBlank() }.take(2).joinToString(" & "),
+            status = when {
+                watch.watching -> "WATCHING"
+                Store.isRewatch(watch) -> "REWATCHED"
+                else -> "WATCHED"
+            },
+            scope = if (title.kind == Kind.TV) Fmt.scope(watch, withEpisodes = false) else "",
+            number = if (watch.precision == Precision.UNKNOWN) 0 else n,
+            kind = title.kind.label,
+            date = when (watch.precision) {
+                Precision.DAY -> DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(watch.date)
+                Precision.YEAR -> watch.date.year.toString()
+                Precision.UNKNOWN -> ""
+            },
+            dateYear = watch.date.year,
+            how = if (opt.how) Store.settings.dimensions.mapNotNull { d -> watch.context[d.id]?.let { d.label to it } } else emptyList(),
+            tier = watch.tier.takeIf { opt.tier },
+            line = if (opt.line) watch.line.trim() else "",
+            seed = (title.id + watch.id).hashCode(),
+        )
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(INK)
-
-        // Background: the poster, blurred by shrinking and stretching it back, then darkened.
-        if (back != null) {
-            val small = Bitmap.createScaledBitmap(back, (back.width / 14).coerceAtLeast(2), (back.height / 14).coerceAtLeast(2), true)
-            val tiny = Bitmap.createScaledBitmap(small, (small.width / 2).coerceAtLeast(2), (small.height / 2).coerceAtLeast(2), true)
-            drawCover(c, tiny, RectF(0f, 0f, W.toFloat(), H.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
-            c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply {
-                shader = LinearGradient(0f, 0f, 0f, H.toFloat(), intArrayOf(0xA60F0F11.toInt(), 0xCC0F0F11.toInt(), 0xF20F0F11.toInt()), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-            })
-        }
-
-        // Poster, with a soft shadow.
-        val pw = 500f
-        val ph = 750f
-        val px = (W - pw) / 2
-        val py = 280f
-        val rect = RectF(px, py, px + pw, py + ph)
-        val radius = 34f
-        c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = INK
-            setShadowLayer(48f, 0f, 18f, 0x99000000.toInt())
-        })
-        if (poster != null) {
-            val shader = BitmapShader(poster, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            val scale = maxOf(pw / poster.width, ph / poster.height)
-            shader.setLocalMatrix(Matrix().apply {
-                setScale(scale, scale)
-                postTranslate(px + (pw - poster.width * scale) / 2, py + (ph - poster.height * scale) / 2)
-            })
-            c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader })
-        } else {
-            c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF26262A.toInt() })
-            text(c, title.name, bold, 64f, CREAM, rect.left + 48, rect.centerY() - 80, (pw - 96).toInt(), 4, Layout.Alignment.ALIGN_CENTER)
-        }
-
-        // Label: WATCHING / REWATCHED / WATCHED, and the season(s) for shows.
-        val label = buildString {
-            append(
-                when {
-                    watch.watching -> "WATCHING"
-                    Store.isRewatch(watch) -> "REWATCHED"
-                    else -> "WATCHED"
-                },
-            )
-            val scope = Fmt.scope(watch, withEpisodes = false)
-            if (title.kind == Kind.TV && scope.isNotBlank()) append(" · ").append(scope.uppercase(Locale.getDefault()))
-        }
-        var y = rect.bottom + 92f
-        val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bold; textSize = 32f; color = CORAL; letterSpacing = 0.28f; textAlign = Paint.Align.CENTER
-        }
-        c.drawText(label, W / 2f, y, labelPaint)
-        y += 34f
-
-        // Title (two lines at most) and the line under it.
-        y += text(c, title.name, bold, if (title.name.length > 22) 68f else 84f, CREAM, 90f, y, W - 180, 2, Layout.Alignment.ALIGN_CENTER)
-        val meta = listOfNotNull(title.year?.toString(), title.credit.split(", ").take(2).joinToString(" & ").takeIf { it.isNotBlank() }).joinToString("  ·  ")
-        if (meta.isNotBlank()) {
-            y += 14f
-            y += text(c, meta, regular, 38f, withAlpha(CREAM, 0.72f), 90f, y, W - 180, 1, Layout.Alignment.ALIGN_CENTER)
-        }
-
-        // Optional tier pill.
-        val tier = watch.tier
-        if (opt.tier && tier != null) {
-            y += 40f
-            val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = medium; textSize = 34f; color = CORAL }
-            val tw = p.measureText(tier.label)
-            val pill = RectF(W / 2f - tw / 2 - 30, y, W / 2f + tw / 2 + 30, y + 64)
-            c.drawRoundRect(pill, 32f, 32f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = CORAL })
-            c.drawText(tier.label, pill.left + 30, pill.centerY() - (p.descent() + p.ascent()) / 2, p)
-            y += 64f
-        }
-
-        // Footer, anchored to the bottom (above Instagram's reply bar).
-        val footer = mutableListOf<String>()
-        if (opt.count) {
-            val n = Store.yearNumber(watch)
-            if (n > 0) footer += "${title.kind.label} #$n of ${watch.date.year}"
-        }
-        when (watch.precision) {
-            Precision.DAY -> footer += DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()).format(watch.date)
-            Precision.YEAR -> footer += watch.date.year.toString()
-            Precision.UNKNOWN -> Unit
-        }
-        val setup = if (opt.setup) watch.setup.sortedBy { it.ordinal }.joinToString("  ·  ") { it.label } else ""
-        var fy = H - 236f
-        val fp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = medium; textSize = 36f; color = CREAM; textAlign = Paint.Align.CENTER }
-        if (footer.isNotEmpty()) c.drawText(footer.joinToString("   ·   "), W / 2f, fy, fp) else fy += 40f
-        if (setup.isNotBlank()) {
-            fy -= 60f
-            val sp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = regular; textSize = 32f; color = withAlpha(CREAM, 0.6f); textAlign = Paint.Align.CENTER }
-            c.drawText(TextUtils.ellipsize(setup, sp, W - 160f, TextUtils.TruncateAt.END).toString(), W / 2f, fy, sp)
-        }
-        // A short coral rule between the film and the footer.
-        val ruleY = fy - 78f
-        c.drawRoundRect(RectF(W / 2f - 28, ruleY, W / 2f + 28, ruleY + 5), 3f, 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CORAL })
-
-        // Your line, if it fits between the title block and the rule.
-        if (opt.line && watch.line.isNotBlank()) {
-            val room = ruleY - 48f - (y + 52f)
-            if (room > 60f) {
-                text(c, "“${watch.line.trim()}”", regular, 42f, withAlpha(CREAM, 0.92f), 110f, y + 52f, W - 220, (room / 58f).toInt().coerceIn(1, 4), Layout.Alignment.ALIGN_CENTER)
-            }
+        when (opt.template) {
+            StoryTemplate.POSTER -> poster(c, facts, poster, f)
+            StoryTemplate.TICKET -> ticket(c, facts, poster, f)
+            StoryTemplate.PLACARD -> placard(c, facts, poster, f)
         }
         bmp
     }
 
+    // ---------- Poster ----------
+
+    private fun poster(c: Canvas, x: Facts, poster: Bitmap?, f: Fonts3) {
+        backdrop(c, poster, intArrayOf(0xA60F0F11.toInt(), 0xCC0F0F11.toInt(), 0xF20F0F11.toInt()))
+
+        val pw = 520f
+        val ph = 780f
+        val px = (W - pw) / 2
+        val rect = RectF(px, 270f, px + pw, 270f + ph)
+        drawPoster(c, poster, rect, 30f, x.name, f.bold)
+
+        val label = x.status + if (x.scope.isNotBlank()) " · " + x.scope.uppercase(Locale.ENGLISH) else ""
+        var y = rect.bottom + 96f
+        c.drawText(label, W / 2f, y, paint(f.bold, 30f, CORAL).apply { letterSpacing = 0.3f; textAlign = Paint.Align.CENTER })
+        y += 36f
+        y += text(c, x.name, f.bold, if (x.name.length > 22) 66f else 82f, CREAM, 90f, y, W - 180, 2, Layout.Alignment.ALIGN_CENTER)
+        val meta = listOfNotNull(x.year, x.credit.takeIf { it.isNotBlank() }).joinToString("  ·  ")
+        if (meta.isNotBlank()) {
+            y += 14f
+            y += text(c, meta, f.regular, 36f, withAlpha(CREAM, 0.7f), 90f, y, W - 180, 1, Layout.Alignment.ALIGN_CENTER)
+        }
+        x.tier?.let { tier ->
+            y += 40f
+            val p = paint(f.medium, 32f, CORAL)
+            val tw = p.measureText(tier.label)
+            val pill = RectF(W / 2f - tw / 2 - 30, y, W / 2f + tw / 2 + 30, y + 62)
+            c.drawRoundRect(pill, 31f, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = CORAL })
+            c.drawText(tier.label, pill.left + 30, pill.centerY() - (p.descent() + p.ascent()) / 2, p)
+            y += 62f
+        }
+
+        // Footer, anchored above Instagram's reply bar: number and date, and how you watched above it.
+        val footer = listOfNotNull(
+            "${x.kind} #${x.number} of ${x.dateYear}".takeIf { x.number > 0 },
+            x.date.takeIf { it.isNotBlank() },
+        ).joinToString("   ·   ")
+        var fy = H - 250f
+        val fp = paint(f.medium, 34f, CREAM).apply { textAlign = Paint.Align.CENTER }
+        if (footer.isNotEmpty()) c.drawText(footer, W / 2f, fy, fp) else fy += 40f
+        val how = x.how.joinToString("  ·  ") { it.second }
+        if (how.isNotBlank()) {
+            fy -= 58f
+            val sp = paint(f.regular, 30f, withAlpha(CREAM, 0.6f)).apply { textAlign = Paint.Align.CENTER }
+            c.drawText(TextUtils.ellipsize(how, sp, W - 160f, TextUtils.TruncateAt.END).toString(), W / 2f, fy, sp)
+        }
+        val ruleY = fy - 76f
+        c.drawRoundRect(RectF(W / 2f - 28, ruleY, W / 2f + 28, ruleY + 5), 3f, 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CORAL })
+
+        if (x.line.isNotBlank()) {
+            val room = ruleY - 44f - (y + 50f)
+            if (room > 56f) {
+                text(c, "“${x.line}”", f.serifItalic, 44f, withAlpha(CREAM, 0.92f), 110f, y + 50f, W - 220, (room / 58f).toInt().coerceIn(1, 4), Layout.Alignment.ALIGN_CENTER)
+            }
+        }
+    }
+
+    // ---------- Ticket ----------
+
+    private const val TW = 860
+    private const val TPAD = 44f
+
+    private fun ticket(c: Canvas, x: Facts, poster: Bitmap?, f: Fonts3) {
+        backdrop(c, poster, intArrayOf(0xB30F0F11.toInt(), 0xD90F0F11.toInt(), 0xF20F0F11.toInt()))
+
+        // Draw the ticket on its own layer (so the notches can be punched out), shrinking the picture if it's long.
+        val maxH = 1440
+        var art = 540f
+        var stub: Pair<Bitmap, Int>
+        while (true) {
+            stub = drawTicket(x, poster, f, art)
+            if (stub.second <= maxH || art <= 340f) break
+            art -= 40f
+        }
+        val (tb, th) = stub
+        val top = 200f + (maxH - th).coerceAtLeast(0) / 2f
+        val left = (W - TW) / 2f
+        c.save()
+        c.rotate(-2.2f, W / 2f, top + th / 2f)
+        // Soft shadow from the ticket's own shape.
+        val shadow = tb.extractAlpha()
+        c.drawBitmap(shadow, left, top + 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xB0000000.toInt()
+            maskFilter = BlurMaskFilter(36f, BlurMaskFilter.Blur.NORMAL)
+        })
+        c.drawBitmap(tb, Rect(0, 0, TW, th), RectF(left, top, left + TW, top + th), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        c.restore()
+    }
+
+    /** The ticket on a transparent bitmap and its used height. */
+    private fun drawTicket(x: Facts, poster: Bitmap?, f: Fonts3, artH: Float): Pair<Bitmap, Int> {
+        val b = Bitmap.createBitmap(TW, 1700, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val inner = TW - 2 * TPAD
+        val ink = INK
+        val soft = withAlpha(INK, 0.5f)
+
+        // Content first (on a full-height cream card), then trim to what was used.
+        c.drawRoundRect(RectF(0f, 0f, TW.toFloat(), 1700f), 34f, 34f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PAPER })
+        grain(c, RectF(0f, 0f, TW.toFloat(), 1700f), x.seed, 0x0F)
+
+        val art = RectF(TPAD, TPAD, TW - TPAD, TPAD + artH)
+        drawPoster(c, poster, art, 18f, x.name, f.bold, crop = 0.32f, shadow = false)
+
+        var y = art.bottom + 62f
+        val small = paint(f.bold, 25f, CORAL_DEEP).apply { letterSpacing = 0.32f }
+        c.drawText("ADMIT ONE", TPAD, y, small)
+        val status = x.status + if (x.scope.isNotBlank()) " · " + x.scope.uppercase(Locale.ENGLISH) else ""
+        c.drawText(status, TW - TPAD, y, paint(f.bold, 25f, soft).apply { letterSpacing = 0.32f; textAlign = Paint.Align.RIGHT })
+        y += 26f
+        y += text(c, x.name, f.bold, if (x.name.length > 20) 64f else 78f, ink, TPAD, y, inner.toInt(), 2, Layout.Alignment.ALIGN_NORMAL)
+        val meta = listOfNotNull(x.year, x.credit.takeIf { it.isNotBlank() }).joinToString("  ·  ")
+        if (meta.isNotBlank()) {
+            y += 6f
+            y += text(c, meta, f.regular, 34f, withAlpha(INK, 0.62f), TPAD, y, inner.toInt(), 1, Layout.Alignment.ALIGN_NORMAL)
+        }
+
+        // Perforation, with a notch either side.
+        y += 54f
+        val perf = y
+        c.drawLine(TPAD, perf, TW - TPAD, perf, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = withAlpha(INK, 0.28f); strokeWidth = 4f; pathEffect = DashPathEffect(floatArrayOf(16f, 14f), 0f)
+        })
+        y += 58f
+
+        // The stub: a little grid of fields, like a real ticket.
+        val fields = buildList {
+            if (x.date.isNotBlank()) add("DATE" to x.date)
+            if (x.number > 0) add("NO." to "${x.kind} ${x.number} of ${x.dateYear}")
+            x.how.forEach { (label, v) ->
+                add(
+                    when (label) {
+                        "Screen" -> "SEEN ON"
+                        "Company" -> "WITH"
+                        else -> label.uppercase(Locale.ENGLISH)
+                    } to v,
+                )
+            }
+        }.take(6)
+        val col = inner / 2
+        fields.chunked(2).forEach { row ->
+            var rowH = 0f
+            row.forEachIndexed { i, (k, v) ->
+                val fx = TPAD + i * col
+                c.drawText(k, fx, y + 22f, paint(f.bold, 22f, soft).apply { letterSpacing = 0.28f })
+                rowH = maxOf(rowH, 34f + text(c, v, f.medium, 36f, ink, fx, y + 34f, (col - 24).toInt(), 2, Layout.Alignment.ALIGN_NORMAL))
+            }
+            y += rowH + 30f
+        }
+
+        if (x.line.isNotBlank()) {
+            y += 6f
+            y += text(c, "“${x.line}”", f.serifItalic, 42f, withAlpha(INK, 0.86f), TPAD, y, inner.toInt(), 3, Layout.Alignment.ALIGN_NORMAL)
+            y += 34f
+        }
+
+        // Barcode, made from the title and the watch so every ticket is its own.
+        y += 8f
+        val rnd = Random(x.seed)
+        var bx = TPAD
+        val bar = Paint().apply { color = ink }
+        while (bx < TW - TPAD - 14) {
+            val w = (2 + rnd.nextInt(4)) * 3f
+            if (rnd.nextInt(3) != 0) c.drawRect(bx, y, bx + w, y + 84f, bar)
+            bx += w + 3f * (1 + rnd.nextInt(2))
+        }
+        y += 84f + TPAD
+        val h = y.toInt()
+
+        // Trim: clear everything below the ticket and re-round its bottom corners, then punch the notches.
+        val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+        c.drawRect(0f, h.toFloat(), TW.toFloat(), 1700f, clear)
+        val corner = Path().apply {
+            addRect(0f, h - 34f, TW.toFloat(), h.toFloat(), Path.Direction.CW)
+            val keep = Path().apply { addRoundRect(RectF(0f, 0f, TW.toFloat(), h.toFloat()), 34f, 34f, Path.Direction.CW) }
+            op(keep, Path.Op.DIFFERENCE)
+        }
+        c.drawPath(corner, clear)
+        c.drawCircle(0f, perf, 30f, clear)
+        c.drawCircle(TW.toFloat(), perf, 30f, clear)
+
+        // Your verdict as a coral rubber stamp over the picture's corner.
+        x.tier?.let { tier ->
+            val p = paint(f.bold, 32f, CORAL_DEEP).apply { letterSpacing = 0.18f; textAlign = Paint.Align.CENTER }
+            val label = tier.label.uppercase(Locale.ENGLISH)
+            val tw = p.measureText(label)
+            val cx = art.right - tw / 2 - 70
+            val cy = art.bottom - 30
+            c.save()
+            c.rotate(-8f, cx, cy)
+            val r = RectF(cx - tw / 2 - 30, cy - 44, cx + tw / 2 + 30, cy + 44)
+            c.drawRoundRect(r, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(PAPER, 0.92f) })
+            val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = CORAL_DEEP; strokeWidth = 4f }
+            c.drawRoundRect(r, 14f, 14f, line)
+            val r2 = RectF(r.left + 9, r.top + 9, r.right - 9, r.bottom - 9)
+            c.drawRoundRect(r2, 8f, 8f, line.apply { strokeWidth = 2f })
+            c.drawText(label, cx, cy - (p.descent() + p.ascent()) / 2, p)
+            c.restore()
+        }
+        return b to h
+    }
+
+    // ---------- Placard ----------
+
+    private fun placard(c: Canvas, x: Facts, poster: Bitmap?, f: Fonts3) {
+        // Warm paper wall, a little darker at the edges, with a fine grain.
+        c.drawColor(CREAM)
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply {
+            shader = RadialGradient(W / 2f, H * 0.4f, H * 0.75f, intArrayOf(0x00000000, 0x22000000), floatArrayOf(0.45f, 1f), Shader.TileMode.CLAMP)
+        })
+        grain(c, RectF(0f, 0f, W.toFloat(), H.toFloat()), x.seed, 0x12)
+
+        // The print: thin black frame, white mat, the poster.
+        val pw = 540f
+        val ph = 810f
+        val mat = 44f
+        val frame = 12f
+        val fw = pw + 2 * (mat + frame)
+        val fh = ph + 2 * (mat + frame)
+        val fx = (W - fw) / 2
+        val fy = 230f
+        val outer = RectF(fx, fy, fx + fw, fy + fh)
+        c.drawRect(outer, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; setShadowLayer(40f, 0f, 26f, 0x66000000) })
+        c.drawRect(RectF(outer.left + frame, outer.top + frame, outer.right - frame, outer.bottom - frame), Paint().apply { color = 0xFFFBF9F5.toInt() })
+        // A faint bevel where the mat is cut.
+        val inner = RectF(outer.left + frame + mat, outer.top + frame + mat, outer.right - frame - mat, outer.bottom - frame - mat)
+        c.drawRect(RectF(inner.left - 3, inner.top - 3, inner.right + 3, inner.bottom + 3), Paint().apply { color = 0xFFE4DED4.toInt() })
+        drawPoster(c, poster, inner, 0f, x.name, f.bold, shadow = false)
+
+        // The wall label, left-aligned under the frame, like a museum's.
+        val lx = outer.left
+        val lw = fw.toInt()
+        var y = outer.bottom + 88f
+        x.tier?.let {
+            c.drawText(it.label.uppercase(Locale.ENGLISH), lx, y, paint(f.bold, 24f, CORAL_DEEP).apply { letterSpacing = 0.3f })
+            y += 26f
+        }
+        if (x.credit.isNotBlank()) {
+            y += text(c, x.credit, f.bold, 34f, INK, lx, y, lw, 1, Layout.Alignment.ALIGN_NORMAL) + 4f
+        }
+        val t = SpannableStringBuilder(x.name).apply {
+            setSpan(TypefaceSpanCompat(f.serifItalic), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (x.year != null) append(", ${x.year}")
+        }
+        y += text(c, t, f.serif, if (x.name.length > 22) 50f else 60f, INK, lx, y, lw, 2, Layout.Alignment.ALIGN_NORMAL)
+        val how = x.how.map { it.second }.let { v -> if (v.isEmpty()) "" else v.joinToString(", ").replaceFirstChar { it.uppercase() } }
+        if (how.isNotBlank()) {
+            y += 10f
+            y += text(c, how, f.regular, 30f, withAlpha(INK, 0.6f), lx, y, lw, 2, Layout.Alignment.ALIGN_NORMAL)
+        }
+        if (x.line.isNotBlank()) {
+            y += 30f
+            y += text(c, x.line, f.serif, 36f, withAlpha(INK, 0.84f), lx, y, lw, 3, Layout.Alignment.ALIGN_NORMAL)
+        }
+        val acc = listOfNotNull(
+            (x.status + if (x.scope.isNotBlank()) " · " + x.scope.uppercase(Locale.ENGLISH) else ""),
+            x.date.uppercase(Locale.ENGLISH).takeIf { it.isNotBlank() },
+            "NO. ${x.number} OF ${x.dateYear}".takeIf { x.number > 0 },
+        ).joinToString("   ")
+        y += 36f
+        val ap = paint(f.medium, 22f, withAlpha(INK, 0.48f)).apply { letterSpacing = 0.22f }
+        c.drawText(TextUtils.ellipsize(acc, ap, lw.toFloat(), TextUtils.TruncateAt.END).toString(), lx, minOf(y + 22f, H - 250f), ap)
+    }
+
+    // ---------- shared ----------
+
+    /** The poster blurred (shrunk and stretched back) to fill the card, darkened with [shade] top to bottom. */
+    private fun backdrop(c: Canvas, poster: Bitmap?, shade: IntArray) {
+        c.drawColor(INK)
+        if (poster == null) return
+        val small = Bitmap.createScaledBitmap(poster, (poster.width / 14).coerceAtLeast(2), (poster.height / 14).coerceAtLeast(2), true)
+        val tiny = Bitmap.createScaledBitmap(small, (small.width / 2).coerceAtLeast(2), (small.height / 2).coerceAtLeast(2), true)
+        drawCover(c, tiny, RectF(0f, 0f, W.toFloat(), H.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply {
+            shader = LinearGradient(0f, 0f, 0f, H.toFloat(), shade, floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        })
+    }
+
+    /** The poster cropped to [rect] ([crop] = where the crop centres vertically), or the title on a dark card. */
+    private fun drawPoster(c: Canvas, poster: Bitmap?, rect: RectF, radius: Float, name: String, bold: Typeface, crop: Float = 0.5f, shadow: Boolean = true) {
+        if (shadow) {
+            c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; setShadowLayer(48f, 0f, 18f, 0x99000000.toInt()) })
+        }
+        if (poster != null) {
+            val sh = BitmapShader(poster, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            val scale = maxOf(rect.width() / poster.width, rect.height() / poster.height)
+            val dy = (rect.height() - poster.height * scale) * crop
+            sh.setLocalMatrix(Matrix().apply {
+                setScale(scale, scale)
+                postTranslate(rect.left + (rect.width() - poster.width * scale) / 2, rect.top + dy)
+            })
+            c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = sh })
+        } else {
+            c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF26262A.toInt() })
+            val h = StaticLayout.Builder.obtain(name, 0, name.length, paint(bold, 64f, CREAM), (rect.width() - 96).toInt()).setMaxLines(4).build().height
+            text(c, name, bold, 64f, CREAM, rect.left + 48, rect.centerY() - h / 2f, (rect.width() - 96).toInt(), 4, Layout.Alignment.ALIGN_CENTER)
+        }
+    }
+
+    /** Fine paper grain, the same for the same film. */
+    private fun grain(c: Canvas, r: RectF, seed: Int, alpha: Int) {
+        val rnd = Random(seed)
+        val dark = Paint().apply { color = Color.argb(alpha, 60, 40, 20) }
+        val light = Paint().apply { color = Color.argb(alpha, 255, 255, 255) }
+        repeat((r.width() * r.height() / 90).toInt()) {
+            val px = r.left + rnd.nextFloat() * r.width()
+            val py = r.top + rnd.nextFloat() * r.height()
+            c.drawRect(px, py, px + 2f, py + 2f, if (it % 2 == 0) dark else light)
+        }
+    }
+
+    private fun paint(tf: Typeface, size: Float, color: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = size; this.color = color }
+
     /** Draws wrapped text at (x, top) and returns its height. */
-    private fun text(c: Canvas, s: String, tf: Typeface, size: Float, color: Int, x: Float, top: Float, width: Int, maxLines: Int, align: Layout.Alignment): Float {
-        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = size; this.color = color }
+    private fun text(c: Canvas, s: CharSequence, tf: Typeface, size: Float, color: Int, x: Float, top: Float, width: Int, maxLines: Int, align: Layout.Alignment): Float {
+        val p = paint(tf, size, color)
         val layout = StaticLayout.Builder.obtain(s, 0, s.length, p, width)
             .setAlignment(align)
             .setMaxLines(maxLines)
@@ -191,6 +464,12 @@ object Story {
     }
 
     private fun withAlpha(color: Int, a: Float) = Color.argb((a * 255).toInt(), Color.red(color), Color.green(color), Color.blue(color))
+
+    /** TypefaceSpan(Typeface) is API 28+; minSdk is 29, but keep it explicit. */
+    private class TypefaceSpanCompat(private val tf: Typeface) : MetricAffectingSpan() {
+        override fun updateDrawState(tp: TextPaint) { tp.typeface = tf }
+        override fun updateMeasureState(tp: TextPaint) { tp.typeface = tf }
+    }
 
     // ---------- out ----------
 

@@ -107,12 +107,27 @@ class Screenshots {
         shot("log_recording_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.interstellar.id, "w1", previewRecording = true) } }
     }
 
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h3400dp-xxhdpi")
+    fun logFull() {
+        Fixtures.seed()
+        shot("log_full_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.interstellar.id, "w1") } }
+    }
+
     @Test fun logNewShow() {
         Fixtures.seed()
         shot("log_new_show_light", ThemeMode.LIGHT) { WithNav { LogScreen(Fixtures.arcane.id, null) } }
     }
 
     @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { MiseRoot(preview = true, startTab = Tab.SETTINGS) } }
+
+    @Test fun scoresPage() { Fixtures.seed(); shot("scores_dark", ThemeMode.DARK, black = true) { WithNav { ScoresScreen() } } }
+
+    @Test fun watchingPage() {
+        Fixtures.seed()
+        Store.seed(Fixtures.titles, Fixtures.watches, Settings(presets = listOf(Preset("My room", mapOf("screen" to "Laptop", "sound" to "Speaker", "light" to "Dark", "company" to "Alone")))))
+        shot("watching_dark", ThemeMode.DARK, black = true) { WithNav { WatchingScreen() } }
+    }
 
     @Test fun syncPage() { Fixtures.seed(); shot("sync_light", ThemeMode.LIGHT) { WithNav { SyncScreen() } } }
 
@@ -125,12 +140,42 @@ class Screenshots {
 
     @Test fun storyCard() {
         Fixtures.seed()
+        Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }
         val w = Fixtures.watchInterstellar
-        val bmp = runBlocking { Story.render(ctx, Fixtures.interstellar, w, StoryOptions(tier = true)) }
-        File(out, "story_card.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val show = Fixtures.watches.first { it.titleId == Fixtures.arcane.id }
-        val bmp2 = runBlocking { Story.render(ctx, Fixtures.arcane, show, StoryOptions()) }
-        File(out, "story_card_show.png").outputStream().use { bmp2.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val sinners = Fixtures.watches.first { it.titleId == Fixtures.sinners.id }
+        val all = StoryOptions(tier = true)
+        listOf(
+            Triple("story_poster", StoryOptions(StoryTemplate.POSTER, tier = true), Fixtures.interstellar to w),
+            Triple("story_ticket", all.copy(template = StoryTemplate.TICKET), Fixtures.interstellar to w),
+            Triple("story_placard", all.copy(template = StoryTemplate.PLACARD), Fixtures.interstellar to w),
+            Triple("story_ticket_sinners", StoryOptions(StoryTemplate.TICKET), Fixtures.sinners to sinners),
+            Triple("story_placard_show", StoryOptions(StoryTemplate.PLACARD), Fixtures.arcane to show),
+            Triple("story_poster_show", StoryOptions(), Fixtures.arcane to show),
+        ).forEach { (name, opt, tw) ->
+            val (t, watch) = tw
+            val bmp = runBlocking { Story.render(ctx, t.copy(poster = "https://example/${t.name}"), watch, opt) }
+            File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        Images.fake = null
+    }
+
+    /** A stand-in one-sheet: dusk gradient, a sun, the title. Real posters come from Wikipedia on the phone. */
+    private fun fakePoster(url: String): Bitmap {
+        val b = Bitmap.createBitmap(500, 750, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        val h = url.hashCode()
+        val top = android.graphics.Color.rgb(20 + (h and 31), 30, 60 + (h shr 5 and 63))
+        c.drawRect(0f, 0f, 500f, 750f, android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 0f, 750f, intArrayOf(top, 0xFFC86A3C.toInt(), 0xFF120C0A.toInt()), floatArrayOf(0f, 0.62f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        })
+        c.drawCircle(250f, 430f, 120f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF3D3A0.toInt() })
+        c.drawRect(0f, 520f, 500f, 750f, android.graphics.Paint().apply { color = 0xFF120C0A.toInt() })
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFEFE6D8.toInt(); textSize = 40f; letterSpacing = 0.3f; textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true
+        }
+        c.drawText(url.substringAfterLast('/').uppercase(), 250f, 640f, p)
+        return b
     }
 
     @Test fun appIcons() {

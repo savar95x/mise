@@ -41,6 +41,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Weekend
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.BatteryFull
@@ -152,6 +154,14 @@ fun SettingsScreen() {
             }
 
             Group("Journal") {
+                item {
+                    NavRow(Icons.Rounded.Tune, "Scores", s.activeAxes.joinToString(", ") { it.label }.ifBlank { "None" }) { nav.open(Route.ScoresPage) }
+                }
+                item {
+                    NavRow(Icons.Rounded.Weekend, "How you watch", if (s.presets.isEmpty()) "Options and saved setups" else "${s.presets.size} saved ${if (s.presets.size == 1) "setup" else "setups"}") {
+                        nav.open(Route.WatchingPage)
+                    }
+                }
                 item {
                     NavRow(
                         Icons.Rounded.Language,
