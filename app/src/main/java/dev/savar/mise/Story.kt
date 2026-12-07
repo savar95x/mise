@@ -230,6 +230,7 @@ object Story {
 
         val art = RectF(TPAD, TPAD, TW - TPAD, TPAD + artH)
         drawPoster(c, poster, art, 18f, x.name, f.bold, crop = 0.32f, shadow = false)
+        if (poster != null) grain(c, art, x.seed + 1, 0x16)
 
         var y = art.bottom + 62f
         val small = paint(f.bold, 25f, CORAL_DEEP).apply { letterSpacing = 0.32f }
@@ -288,10 +289,10 @@ object Story {
         val rnd = Random(x.seed)
         var bx = TPAD
         val bar = Paint().apply { color = ink }
-        while (bx < TW - TPAD - 14) {
-            val w = (2 + rnd.nextInt(4)) * 3f
-            if (rnd.nextInt(3) != 0) c.drawRect(bx, y, bx + w, y + 84f, bar)
-            bx += w + 3f * (1 + rnd.nextInt(2))
+        while (bx < TW - TPAD - 10) {
+            val w = 2f * (1 + rnd.nextInt(4))
+            c.drawRect(bx, y, bx + w, y + 84f, bar)
+            bx += w + 2f * (1 + rnd.nextInt(3))
         }
         y += 84f + TPAD
         val h = y.toInt()
@@ -340,14 +341,14 @@ object Story {
         grain(c, RectF(0f, 0f, W.toFloat(), H.toFloat()), x.seed, 0x12)
 
         // The print: thin black frame, white mat, the poster.
-        val pw = 540f
-        val ph = 810f
+        val pw = 580f
+        val ph = 870f
         val mat = 44f
         val frame = 12f
         val fw = pw + 2 * (mat + frame)
         val fh = ph + 2 * (mat + frame)
         val fx = (W - fw) / 2
-        val fy = 230f
+        val fy = 236f
         val outer = RectF(fx, fy, fx + fw, fy + fh)
         c.drawRect(outer, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; setShadowLayer(40f, 0f, 26f, 0x66000000) })
         c.drawRect(RectF(outer.left + frame, outer.top + frame, outer.right - frame, outer.bottom - frame), Paint().apply { color = 0xFFFBF9F5.toInt() })
@@ -355,6 +356,7 @@ object Story {
         val inner = RectF(outer.left + frame + mat, outer.top + frame + mat, outer.right - frame - mat, outer.bottom - frame - mat)
         c.drawRect(RectF(inner.left - 3, inner.top - 3, inner.right + 3, inner.bottom + 3), Paint().apply { color = 0xFFE4DED4.toInt() })
         drawPoster(c, poster, inner, 0f, x.name, f.bold, shadow = false)
+        if (poster != null) grain(c, inner, x.seed + 1, 0x14)
 
         // The wall label, left-aligned under the frame, like a museum's.
         val lx = outer.left
@@ -372,7 +374,10 @@ object Story {
             if (x.year != null) append(", ${x.year}")
         }
         y += text(c, t, f.serif, if (x.name.length > 22) 50f else 60f, INK, lx, y, lw, 2, Layout.Alignment.ALIGN_NORMAL)
-        val how = x.how.map { it.second }.let { v -> if (v.isEmpty()) "" else v.joinToString(", ").replaceFirstChar { it.uppercase() } }
+        // Read like a museum's medium line: "4K OLED TV, headphones, dark, alone".
+        val how = x.how.mapIndexed { i, (_, v) ->
+            if (i > 0 && v.first().isUpperCase() && v.drop(1).none { it.isUpperCase() }) v.replaceFirstChar { it.lowercase() } else v
+        }.joinToString(", ")
         if (how.isNotBlank()) {
             y += 10f
             y += text(c, how, f.regular, 30f, withAlpha(INK, 0.6f), lx, y, lw, 2, Layout.Alignment.ALIGN_NORMAL)
@@ -382,7 +387,8 @@ object Story {
             y += text(c, x.line, f.serif, 36f, withAlpha(INK, 0.84f), lx, y, lw, 3, Layout.Alignment.ALIGN_NORMAL)
         }
         val acc = listOfNotNull(
-            (x.status + if (x.scope.isNotBlank()) " · " + x.scope.uppercase(Locale.ENGLISH) else ""),
+            x.status.takeIf { it != "WATCHED" },
+            x.scope.uppercase(Locale.ENGLISH).takeIf { it.isNotBlank() },
             x.date.uppercase(Locale.ENGLISH).takeIf { it.isNotBlank() },
             "NO. ${x.number} OF ${x.dateYear}".takeIf { x.number > 0 },
         ).joinToString("   ")

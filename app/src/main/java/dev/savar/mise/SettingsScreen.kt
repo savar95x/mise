@@ -155,7 +155,7 @@ fun SettingsScreen() {
 
             Group("Journal") {
                 item {
-                    NavRow(Icons.Rounded.Tune, "Scores", s.activeAxes.joinToString(", ") { it.label }.ifBlank { "None" }) { nav.open(Route.ScoresPage) }
+                    NavRow(Icons.Rounded.Tune, "Scores", s.activeAxes.let { a -> if (a.isEmpty()) "None" else a.take(3).joinToString(", ") { it.label } + if (a.size > 3) " +${a.size - 3}" else "" }) { nav.open(Route.ScoresPage) }
                 }
                 item {
                     NavRow(Icons.Rounded.Weekend, "How you watch", if (s.presets.isEmpty()) "Options and saved setups" else "${s.presets.size} saved ${if (s.presets.size == 1) "setup" else "setups"}") {

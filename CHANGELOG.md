@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0] - 2026-12-07
+- Story cards in three looks: Poster (the film on a blur of itself), Ticket (a cream stub with ADMIT ONE, a
+  perforation, your date and setup in a little grid, a barcode of its own, and your verdict as a coral stamp) and
+  Placard (a framed print on a gallery wall with a museum-style label). Pick one in the share sheet; it remembers.
+- The story sheet opens by itself after you log a new watch, and every title you've watched has a Story button
+  next to Trailer and Where to watch. Swipe it away if you don't want to post.
+- Scores are your own now: Settings → Scores to switch them on and off, reorder (Engagement leads), rename, and
+  add your own. Rated with ten taps, 1 to 10; the first is always out, the rest one tap away.
+- How you watched is six parts, one pick each: Screen, Sound, Light, Company, Attention, Place. Add options from
+  the log or Settings → How you watch, and save a combination as a setup ("My room") to fill it in one tap.
+- Going in: what you wanted and your energy, next to state of mind. What it asks of you: effort, and who it's
+  best with.
+- Old scores and setup chips carry over (Story became Screenplay, Sound became Music & score).
+
 ## [0.5.1] - 2026-12-06
 - A title page that fits on the screen no longer scrolls or stretches when you drag it. It scrolls once your
   watches make it longer.
