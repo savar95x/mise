@@ -106,15 +106,13 @@ object Wiki {
 
     /** Full details for a search hit. Missing pieces stay empty; the hit's own data fills the gaps. */
     fun details(hit: Hit): Title {
-        val entity = JSONObject(Http.get("$WD?action=wbgetentities&format=json&ids=${hit.qid}&props=claims%7Clabels%7Csitelinks&languages=en&sitefilter=enwiki%7Cenwikiquote"))
+        val entity = JSONObject(Http.get("$WD?action=wbgetentities&format=json&ids=${hit.qid}&props=claims%7Clabels%7Csitelinks&languages=en&sitefilter=enwiki"))
             .optJSONObject("entities")?.optJSONObject(hit.qid) ?: throw IllegalStateException("Not on Wikidata")
         val facts = parseEntity(entity)
         val extra = Extras.parse(entity)
         val labels = if (facts.refs.isEmpty()) emptyMap() else labels(facts.refs)
         val wiki = entity.optJSONObject("sitelinks")?.optJSONObject("enwiki")?.optString("title")?.takeIf { it.isNotBlank() } ?: hit.wiki
         val page = runCatching { page(wiki) }.getOrNull()
-        val quotes = entity.optJSONObject("sitelinks")?.optJSONObject("enwikiquote")?.optString("title")?.takeIf { it.isNotBlank() }
-        val posterLine = quotes?.let { runCatching { tagline(it) }.getOrNull() }.orEmpty()
         val people = (if (hit.kind == Kind.TV) facts.creators.ifEmpty { facts.directors } else facts.directors).mapNotNull { labels[it] }
         return Title(
             id = hit.id,
@@ -129,7 +127,6 @@ object Wiki {
             seasons = facts.seasons,
             genres = facts.genres.mapNotNull { labels[it]?.let(::cleanGenre) }.filter { it.isNotBlank() }.distinct().take(3),
             overview = page?.first.orEmpty(),
-            tagline = posterLine,
             detailsV = DETAILS_V,
             scores = extra.scores,
             trailer = extra.trailer,
@@ -208,58 +205,8 @@ object Wiki {
         label.replace(Regex("""\s+(film|movie|television series|tv series|series|television program|anime)$""", RegexOption.IGNORE_CASE), "")
             .trim().replaceFirstChar { it.uppercase() }
 
-    /** Bumped when [details] starts fetching something new, so saved titles refresh once. 2: taglines. */
+    /** Bumped when [details] starts fetching something new, so saved titles refresh once. */
     const val DETAILS_V = 3
-    private const val WQ = "https://en.wikiquote.org/w/api.php"
-
-    /**
-     * The poster's tagline, from the film's Wikiquote page ("Taglines" section), the first one listed: what the
-     * makers chose to tell you up front ("In space, no one can hear you scream."), and nothing more.
-     */
-    private fun tagline(page: String): String {
-        val sections = JSONObject(Http.get("$WQ?action=parse&format=json&formatversion=2&redirects=1&prop=sections&page=${enc(page)}"))
-            .optJSONObject("parse")?.optJSONArray("sections") ?: return ""
-        val index = (0 until sections.length()).map { sections.getJSONObject(it) }
-            .firstOrNull { it.optString("line").trim().let { l -> l.equals("Taglines", true) || l.equals("Tagline", true) } }
-            ?.optString("index")?.takeIf { it.isNotBlank() } ?: return ""
-        val text = JSONObject(Http.get("$WQ?action=parse&format=json&formatversion=2&redirects=1&prop=wikitext&section=$index&page=${enc(page)}"))
-            .optJSONObject("parse")?.optString("wikitext").orEmpty()
-        // The headline tagline, when the page leads with one ("There Is No Gene For The Human Spirit. (taglines)"),
-        // is the poster's main line; the list below it often starts with a teaser's.
-        val lead = runCatching {
-            JSONObject(Http.get("$WQ?action=parse&format=json&formatversion=2&redirects=1&prop=wikitext&section=0&page=${enc(page)}"))
-                .optJSONObject("parse")?.optString("wikitext").orEmpty()
-        }.getOrDefault("")
-        return headlineTagline(lead).ifBlank { firstTagline(text) }
-    }
-
-    /** A lead-section line that links to the Taglines section, without the link: Wikiquote's headline tagline. */
-    internal fun headlineTagline(wikitext: String): String = wikitext.lineSequence()
-        .mapNotNull { line ->
-            Regex("""^(.*?)\(?\s*\[\[\s*#\s*Taglines?\s*(?:\|[^\]]*)?\]\]\s*\)?""", RegexOption.IGNORE_CASE).find(line.trim())?.groupValues?.get(1)
-        }
-        .map { cleanWikitext(it.trimStart('*', ':').trim()) }
-        .firstOrNull { it.length in 3..120 }
-        .orEmpty()
-
-    /** First top-level bullet of a Wikiquote "Taglines" section, markup removed; "" if none is short enough. */
-    internal fun firstTagline(wikitext: String): String = wikitext.lineSequence()
-        .filter { it.startsWith("*") && !it.startsWith("**") }
-        .map { cleanWikitext(it.trimStart('*').trim()) }
-        .firstOrNull { it.length in 3..120 }
-        .orEmpty()
-
-    internal fun cleanWikitext(s: String): String = s
-        .replace(Regex("""<ref[^>]*/>"""), "")
-        .replace(Regex("""<ref[^>]*>.*?</ref>"""), "")
-        .replace(Regex("""\{\{[^{}]*\}\}"""), "")
-        .replace(Regex("""\[\[(?:[^|\]]*\|)?([^\]]*)\]\]"""), "$1")
-        .replace(Regex("""\[https?://\S+\s+([^\]]*)\]"""), "$1")
-        .replace(Regex("""<[^>]+>"""), "")
-        .replace("'''", "").replace("''", "")
-        .replace(Regex("""\s+"""), " ")
-        .trim()
-
     /**
      * The article's lead section (kept, never shown whole: it can give the plot away) and its lead image. The page
      * shows only [premise], one sentence of set-up.

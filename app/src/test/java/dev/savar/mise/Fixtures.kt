@@ -8,7 +8,7 @@ object Fixtures {
 
     val interstellar = Title("wd:Q13417189", Kind.MOVIE, "Interstellar", 2014, qid = "Q13417189", credit = "Christopher Nolan", runtime = 169,
         scores = listOf(Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")), trailer = "zSWdZVtXT7E", imdb = "tt0816692",
-        detailsAt = Long.MAX_VALUE / 2, detailsV = Wiki.DETAILS_V, tagline = "Mankind was born on Earth. It was never meant to die here.",
+        detailsAt = Long.MAX_VALUE / 2, detailsV = Wiki.DETAILS_V,
         genres = listOf("Adventure", "Drama", "Science Fiction"),
         overview = "Interstellar is a 2014 epic science fiction film directed by Christopher Nolan. It stars Matthew McConaughey, Anne Hathaway and Jessica Chastain. Set in a dystopian future where Earth is suffering from catastrophic blight and famine, the film follows a group of astronauts who travel through a wormhole near Saturn in search of a new home for mankind. Cooper eventually sacrifices himself in the black hole.")
     val dunkirk = Title("wd:Q24053263", Kind.MOVIE, "Dunkirk", 2017, qid = "Q24053263", credit = "Christopher Nolan", runtime = 107)

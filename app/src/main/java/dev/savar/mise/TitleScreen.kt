@@ -134,7 +134,7 @@ fun TitleScreen(id: String) {
         nav.storyFor = null
     }
 
-    // Scores, trailer and tagline are saved with the title, so the page is complete the moment it opens. Titles
+    // Scores and trailer are saved with the title, so the page is complete the moment it opens. Titles
     // fetched by an older version (detailsV) are refreshed once, and any title once its details are a month old.
     LaunchedEffect(t.id) {
         val old = System.currentTimeMillis() - t.detailsAt > 30L * 24 * 3600 * 1000 || t.detailsV < Wiki.DETAILS_V
@@ -268,7 +268,7 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 /**
  * The film like a cinema one-sheet: a big centred poster over a blurred wash of itself, the title under it, the
- * poster's tagline and the critics' scores in one even strip. No plot.
+ * critics' scores in one even strip. Nothing about the story: no plot, no premise, no tagline.
  */
 @Composable
 private fun Hero(t: Title, onDelete: () -> Unit) {
@@ -330,18 +330,6 @@ private fun Hero(t: Title, onDelete: () -> Unit) {
                 if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 if (t.genres.isNotEmpty()) {
                     Text(t.genres.take(3).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                }
-                // The tagline off the poster: what the makers chose to say up front, and nothing more.
-                if (t.tagline.isNotBlank()) {
-                    Text(
-                        t.tagline,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontStyle = FontStyle.Italic,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
                 }
             }
             val scores = listOfNotNull(Imdb.rating(t.imdb)?.let { Score("IMDb", it) }) + t.scores

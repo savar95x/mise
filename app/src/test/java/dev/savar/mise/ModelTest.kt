@@ -194,13 +194,6 @@ class ModelTest {
             Wiki.premise("Memories of Murder is a 2003 South Korean crime thriller film directed by Bong Joon-ho. It stars Song Kang-ho and Kim Sang-kyung. In the film, detectives Park Doo-man (Song) and Seo Tae-yoon (Kim) lead an investigation into a string of rapes and murders taking place in Hwaseong in the late 1980s. It became a cult film."),
         )
     }
-    @Test fun taglines() {
-        val wt = "* '''Mankind was born on Earth. It was never meant to die here.'''<ref>poster</ref>\n** a sub-bullet\n* The end of Earth will not be the end of us."
-        assertEquals("Mankind was born on Earth. It was never meant to die here.", Wiki.firstTagline(wt))
-        assertEquals("In space, no one can hear you scream.", Wiki.firstTagline("* ''In [[outer space|space]], no one can hear you scream.''"))
-        assertEquals("", Wiki.firstTagline("Nothing here"))
-    }
-
     @Test fun oldScoresAndSetupMigrate() {
         val o = JSONObject(
             """{"id":"w","titleId":"t","scores":{"STORY":8.5,"SOUND":10,"ENGAGEMENT":0},"setup":["UHD","SURROUND","DARK","ALONE"]}""",
@@ -223,12 +216,6 @@ class ModelTest {
         assertEquals(Axes.BUILT_IN.size + 1, m.size)
         assertTrue(m.drop(3).none { it.on })
         assertEquals(AxisDef("c:1", "Moral", custom = true), AxisDef.fromJson(saved[1].toJson()))
-    }
-
-    @Test fun headlineTaglineWins() {
-        val lead = "'''Gattaca''' is a 1997 science fiction film.\n----\n''There Is No Gene For The Human Spirit.'' ([[#Taglines|taglines]])\n__TOC__"
-        assertEquals("There Is No Gene For The Human Spirit.", Wiki.headlineTagline(lead))
-        assertEquals("", Wiki.headlineTagline("'''X''' is a film.\n* nothing here"))
     }
 
     @Test fun presetsRoundTrip() {

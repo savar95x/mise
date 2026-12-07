@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.2] - 2026-12-08
+- The tagline under the title is gone, and Mise no longer fetches taglines at all. The title page says nothing
+  about the story.
+
 ## [0.7.1] - 2026-12-07
 - Scores are sliders now, 1 to 10 in half points (7, 7.5…), with a tick you can feel at each step. A score stays
   blank until you touch it; the × clears it.
