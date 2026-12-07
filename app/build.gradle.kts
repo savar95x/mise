@@ -82,6 +82,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.graphics:graphics-shapes:1.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Google sign-in for voice memos in the user's own Drive (app folder only); the Drive calls are plain REST.
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
 
     // Unit tests (model, journal JSON, sync merge) and screenshot rendering (Robolectric, native graphics) in CI.
     testImplementation("junit:junit:4.13.2")

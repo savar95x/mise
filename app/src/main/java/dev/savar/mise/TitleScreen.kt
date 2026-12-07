@@ -542,24 +542,48 @@ fun Pill(text: String, strong: Boolean = false) {
 @Composable
 fun MemoRow(m: Memo, number: Int? = null, onDelete: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     val ctx = LocalContext.current
-    val exists = remember(m.file) { Store.memoFile(ctx, m).exists() }
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    // Recorded on another phone: with Drive on, it downloads the first time you play it.
+    var here by remember(m.file) { mutableStateOf(Store.memoFile(ctx, m).exists()) }
+    val fetching = Drive.downloading == m.file
     val playing = Player.playing == m.file
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { Player.toggle(ctx, m) }, enabled = exists) {
-            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play")
+        if (fetching) {
+            LoadingIndicator(Modifier.size(48.dp))
+        } else {
+            IconButton(
+                onClick = {
+                    if (here) {
+                        Player.toggle(ctx, m)
+                    } else {
+                        scope.launch {
+                            if (Drive.fetch(ctx, m)) { here = true; Player.toggle(ctx, m) } else nav.toast(Drive.error ?: "Couldn't get it from Drive")
+                        }
+                    }
+                },
+                enabled = here || Drive.on,
+            ) {
+                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play")
+            }
         }
         Column(Modifier.weight(1f)) {
             if (playing) {
                 LinearWavyProgressIndicator(progress = { Player.progress }, modifier = Modifier.fillMaxWidth().padding(end = 12.dp))
             } else {
+                val where = when {
+                    here -> Fmt.duration(m.durationMs)
+                    Drive.on -> Fmt.duration(m.durationMs) + " · in Drive"
+                    else -> "on another phone"
+                }
                 Text(
-                    (if (number != null) "Memo $number" else "Voice memo") + " · " + (if (exists) Fmt.duration(m.durationMs) else "on another phone"),
+                    (if (number != null) "Memo $number" else "Voice memo") + " · " + where,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (exists) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (here || Drive.on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

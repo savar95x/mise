@@ -205,6 +205,7 @@ object Store {
         val ctx = app
         val w = watches.firstOrNull { it.id == id } ?: return
         if (ctx != null) w.memos.forEach { memoFile(ctx, it).delete() }
+        Drive.forget(w.memos.map { it.file })
         watches = watches.map { if (it.id == id) it.copy(deleted = true, memos = emptyList(), updatedAt = System.currentTimeMillis()) else it }
         changed()
     }

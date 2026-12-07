@@ -222,4 +222,18 @@ class ModelTest {
         val p = Preset("My room", mapOf("screen" to "Laptop", "sound" to "Speaker", "light" to "Dark"))
         assertEquals(p, Preset.fromJson(p.toJson()))
     }
+
+    @Test fun resamplesTo16kMono() {
+        val out = java.io.ByteArrayOutputStream()
+        val rs = To16k(48_000, 2, { b, n -> out.write(b, 0, n) })
+        // 48 kHz stereo: 6 frames (L, R) = 2 output samples, each the average of 3 frames of (L+R)/2.
+        val pcm = java.nio.ByteBuffer.allocate(6 * 2 * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        listOf(100, 300, 100, 300, 100, 300, 1000, 1000, 2000, 2000, 3000, 3000).forEach { pcm.putShort(it.toShort()) }
+        pcm.flip()
+        rs.push(pcm)
+        val r = java.nio.ByteBuffer.wrap(out.toByteArray()).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        assertEquals(4, out.size())
+        assertEquals(200, r.short.toInt())
+        assertEquals(2000, r.short.toInt())
+    }
 }

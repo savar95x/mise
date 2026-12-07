@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0] - 2026-12-08
+- Voice memos in Google Drive (Settings → Sync and backup). They go to a hidden folder in your own Drive that only
+  Mise can read, using your Drive storage. New memos upload after you save; memos you delete are removed from
+  Drive too. On another phone with it on, a memo downloads the first time you play it ("· in Drive").
+- New memos record as Opus at 16 kbps: about half the size of before for the same clear speech. Older .m4a memos
+  play and transcribe as before. Phones without an Opus encoder keep recording AAC.
+- Backups include both kinds of memo.
+
 ## [0.7.3] - 2026-12-08
 - A less crowded top of the title page: genres move above the title as a small overline (two at most), the
   title and its one line of facts sit together, and the critics' scores are smaller, with no dividers and more

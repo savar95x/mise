@@ -12,8 +12,9 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
 2. **Every shipped change = version bump (`version.properties`) + `CHANGELOG.md` entry in the same push.**
    CI publishes `Mise X.Y.Z` with `Mise-X.Y.Z.apk` when the tag doesn't exist yet; otherwise it only build-checks.
 3. **Commit as** `Savar Verma <102670483+savar95x@users.noreply.github.com>`.
-4. **Reviews are private.** Only the optional "line for your story" ever appears on the card. Sync is text only;
-   audio never leaves the phone except in the user's own backup zip.
+4. **Reviews are private.** Only the optional "line for your story" ever appears on the card. Text syncs to the
+   user's Supabase project; audio only ever goes to the user's own Google Drive app folder (opt-in, `drive.appdata`,
+   readable by Mise alone) or their backup zip. Never to a server the developer controls.
 5. **No single rating.** The owner finds one number too lossy: verdict tiers + optional separate axes, by design.
 6. **Material 3 (Expressive), minimal copy, same look as the siblings** (Group rows, Page large top bar, pure black).
 7. **Don't claim it works on a phone.** You can't run it. Ask for screenshots.
@@ -33,11 +34,20 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | `Wiki.kt` | Film/show data, no key: English Wikipedia search (`generator=search` + short description + `wikibase_item` + lead image with `pilicense=any`, since posters are non-free), description decides film vs show; details from Wikidata claims (P57 director, P170 creator, P577/P580 year, P2047 runtime, P136 genre, P2437 seasons) + article intro. Owner rejected TMDB (licence terms, blocked on Indian ISPs): don't bring it back. |
 | `Extras.kt` | Parses the few title-page extras from the Wikidata entity `Wiki.details` already fetched: Rotten Tomatoes/Metacritic (P444 by P447), trailer (P1651), IMDb id (P345). Saved on the `Title` (`scores`, `trailer`, `imdb`, `detailsAt`) so the page never waits or shifts; refreshed once a month on open. Owner rejected cast/crew/awards/more-by as "just a browser" and dropped the watchlist note: Mise is a logger, don't add encyclopedia sections. The page shows nothing about the story: no plot, no premise, and no tagline either (tried Wikiquote taglines in 0.5–0.7.1; owner found even those reveal too much). Don't bring any of them back. `Title.detailsV` < `Wiki.DETAILS_V` triggers a one-time refresh. |
 | `Imdb.kt` | IMDb ratings from IMDb's non-commercial `title.ratings.tsv.gz` (Wikidata has none): downloaded weekly on unmetered networks only, scanned for the journal's IMDb ids into a small local map (`imdb-ratings.json`), not synced. |
-| `Voice.kt` | `Recorder` (AudioRecord 16 kHz → AAC .m4a via MediaCodec/MediaMuxer, PCM tee), `Transcriber` (SpeechRecognizer with `EXTRA_AUDIO_SOURCE` pipe + segmented session, on-device first; Android 13+), `Pcm.decode` (transcribe a saved memo), `Player`. Untested on hardware beyond CI: the recognizer path is the least certain piece and fails soft (memo still saved). |
+| `Voice.kt` | `Recorder` (AudioRecord 16 kHz → Opus .ogg at 16 kbps via MediaCodec/MediaMuxer, AAC .m4a fallback, PCM tee), `Transcriber` (SpeechRecognizer with `EXTRA_AUDIO_SOURCE` pipe + segmented session, on-device first; Android 13+), `Pcm.decode` (transcribe a saved memo; `To16k` brings Opus's 48 kHz down), `Player`. Untested on hardware beyond CI: the recognizer path is the least certain piece and fails soft (memo still saved). |
 | `Sync.kt` | Supabase: email/password auth (GoTrue REST), one RLS table `mise_items` (setup SQL in `SETUP_SQL`), pull by server `synced_at`, push since last push, trigger keeps newer `updated_at`. |
+| `Drive.kt` | Voice memos in the user's own Google Drive app folder: Google Identity `AuthorizationClient` (scope `drive.appdata` + `email`, non-sensitive) and plain Drive REST v3. Matched by memo file name (already unique and synced with the text), so no model change. Sync = upload missing, delete forgotten (`forget`), clear week-old orphans; other phones download on first play (`fetch`). Needs the Cloud setup below. |
 | `Backup.kt` | Zip export/import of journal.json + memos (merge on import). |
 | `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette, three `StoryTemplate`s (Poster, Ticket, Placard), all clear of Instagram's top bar and reply bar; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Mise. Opens by itself after a new log (`Nav.storyFor`) and from the title page's Story button: the card is the app's reason to exist, keep it discoverable and beautiful. |
 | `JournalSettings.kt` | Settings → Scores (toggle/reorder/rename/add) and Settings → How you watch (options per dimension, saved setups). |
 | `DiaryScreen.kt`, `WatchlistScreen.kt`, `TitleScreen.kt`, `LogScreen.kt`, `Search.kt`, `SettingsScreen.kt`, `SyncScreen.kt` | Screens. `MainActivity.kt` holds tabs + a small route stack (`Nav`, `LocalNav`). |
 | `AppIcons.kt` | Switchable launcher icons (activity-alias per icon, default Ticket; never reuse an old alias name). Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterGlow`, the blurred-poster header). |
+
+## Google Drive setup (owner's Google Cloud project, one time)
+Drive sync only works once Google knows this app. In console.cloud.google.com: a project → enable **Google Drive
+API** → **Google Auth Platform**: Branding (app name Mise, support email), Audience **External** and **Publish
+app** (to production; `drive.appdata` and `email` are non-sensitive, so no review) → Clients → **Create client →
+Android**, package `dev.savar.mise`, SHA-1 of `app/release.jks`:
+`15:E0:C9:80:71:0E:94:C7:AC:98:7D:EA:57:1C:98:BA:93:33:28:89`. No client id goes in the code. Until this is done
+the switch shows "isn't registered with Google yet" (ApiException 10).

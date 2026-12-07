@@ -7,6 +7,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -40,10 +41,21 @@ import kotlin.math.sqrt
 const val SAMPLE_RATE = 16_000
 
 /**
- * Records the mic once and uses it twice: every chunk of 16 kHz mono PCM is encoded to AAC (a small .m4a memo,
- * about 0.25 MB a minute) and, at the same time, handed to [onPcm] for live transcription.
+ * Records the mic once and uses it twice: every chunk of 16 kHz mono PCM is encoded (Opus in .ogg at 16 kbps,
+ * about 0.12 MB a minute; AAC .m4a at 32 kbps where the phone has no Opus encoder) and, at the same time, handed
+ * to [onPcm] for live transcription.
  */
 class Recorder {
+    companion object {
+        /** The memo format this phone records: "ogg" (Opus, Android 10+ normally has it) or "m4a" (AAC). */
+        val extension: String by lazy {
+            val opus = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, SAMPLE_RATE, 1).apply {
+                setInteger(MediaFormat.KEY_BIT_RATE, 16_000)
+            }
+            if (runCatching { MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(opus) }.getOrNull() != null) "ogg" else "m4a"
+        }
+    }
+
     var recording by mutableStateOf(false)
         private set
     var elapsedMs by mutableLongStateOf(0L)
@@ -88,16 +100,40 @@ class Recorder {
         var codec: MediaCodec? = null
         var muxer: MediaMuxer? = null
         try {
-            val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, SAMPLE_RATE, 1).apply {
-                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-                setInteger(MediaFormat.KEY_BIT_RATE, 32_000)
-                setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16_384)
+            // Opus in Ogg when the file asks for it; if that encoder or muxer won't start, AAC in MP4 into the same
+            // file (players read the contents, not the name), so a memo is never lost to a codec quirk.
+            val opus = file.extension == "ogg" && runCatching {
+                codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS).apply {
+                    configure(
+                        MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, SAMPLE_RATE, 1).apply {
+                            setInteger(MediaFormat.KEY_BIT_RATE, 16_000)
+                            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16_384)
+                        },
+                        null, null, MediaCodec.CONFIGURE_FLAG_ENCODE,
+                    )
+                    start()
+                }
+                muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG)
+            }.onFailure {
+                runCatching { codec?.release() }
+                codec = null
+                runCatching { muxer?.release() }
+                muxer = null
+            }.isSuccess
+            if (!opus) {
+                val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, SAMPLE_RATE, 1).apply {
+                    setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                    setInteger(MediaFormat.KEY_BIT_RATE, 32_000)
+                    setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16_384)
+                }
+                codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
+                    configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                    start()
+                }
+                muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             }
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
-                configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                start()
-            }
-            muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val codec = codec!!
+            val muxer = muxer!!
             val mux = Mux(muxer)
             val info = MediaCodec.BufferInfo()
             val buf = ByteArray(2048) // 64 ms
@@ -350,7 +386,13 @@ object Pcm {
             codec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME)!!).apply { configure(fmt, null, null, 0); start() }
             val info = MediaCodec.BufferInfo()
             var inputDone = false
-            val chunk = ByteArray(8192)
+            // Opus decodes at 48 kHz (and old AAC memos at 16 kHz): bring everything to 16 kHz mono for the recognizer.
+            fun resampler(f: MediaFormat) = To16k(
+                runCatching { f.getInteger(MediaFormat.KEY_SAMPLE_RATE) }.getOrDefault(SAMPLE_RATE),
+                runCatching { f.getInteger(MediaFormat.KEY_CHANNEL_COUNT) }.getOrDefault(1),
+                sink,
+            )
+            var rs = resampler(codec.outputFormat)
             while (true) {
                 if (!inputDone) {
                     val i = codec.dequeueInputBuffer(10_000)
@@ -366,15 +408,12 @@ object Pcm {
                     }
                 }
                 val o = codec.dequeueOutputBuffer(info, 10_000)
+                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) rs = resampler(codec.outputFormat)
                 if (o >= 0) {
                     val b = codec.getOutputBuffer(o)!!
                     b.position(info.offset)
                     b.limit(info.offset + info.size)
-                    while (b.hasRemaining()) {
-                        val n = minOf(chunk.size, b.remaining())
-                        b.get(chunk, 0, n)
-                        sink(chunk, n)
-                    }
+                    rs.push(b)
                     codec.releaseOutputBuffer(o, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                 }
@@ -384,6 +423,49 @@ object Pcm {
             runCatching { codec?.release() }
             ex.release()
         }
+    }
+}
+
+/**
+ * 16-bit PCM at any rate and channel count → 16 kHz mono, by averaging each output sample's share of the input
+ * (a box filter: exact for 48 → 16 kHz, and plenty for speech recognition).
+ */
+internal class To16k(inRate: Int, private val channels: Int, private val sink: (ByteArray, Int) -> Unit) {
+    private val step = inRate.toDouble() / SAMPLE_RATE
+    private var phase = 0.0
+    private var sum = 0L
+    private var count = 0
+    private var last = 0
+    private val out = ByteArray(8192)
+    private var n = 0
+
+    fun push(b: java.nio.ByteBuffer) {
+        val s = b.order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        while (s.remaining() >= 2 * channels) {
+            var frame = 0
+            repeat(channels) { frame += s.short.toInt() }
+            frame /= channels
+            sum += frame
+            count++
+            phase += 1.0
+            while (phase >= step) {
+                if (count > 0) { last = (sum / count).toInt(); sum = 0; count = 0 }
+                emit(last)
+                phase -= step
+            }
+        }
+        flush()
+    }
+
+    private fun emit(v: Int) {
+        out[n++] = (v and 0xff).toByte()
+        out[n++] = (v shr 8 and 0xff).toByte()
+        if (n == out.size) flush()
+    }
+
+    private fun flush() {
+        if (n > 0) sink(out, n)
+        n = 0
     }
 }
 

@@ -19,7 +19,7 @@ import java.net.URLEncoder
 
 /**
  * Text-only sync through your own Supabase project: titles, watchlist and watches (thoughts, scores, mood…) go up;
- * voice memos stay on the phone. One table, one row per item, last write wins per item.
+ * voice memos go to Google Drive instead (Drive.kt). One table, one row per item, last write wins per item.
  *
  * Push: every item changed since the last push (upsert). Pull: every row the server touched since the last pull,
  * by the server's own `synced_at` clock. A trigger keeps the newer `updated_at` if two devices race.

@@ -166,7 +166,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     fun startRecording() {
         Player.stop()
         voiceNote = null
-        val f = File(Store.memoDir(ctx), UUID.randomUUID().toString() + ".m4a")
+        val f = File(Store.memoDir(ctx), UUID.randomUUID().toString() + "." + Recorder.extension)
         val tr = if (Transcriber.supported(ctx)) newTranscriber() else null
         val live = tr?.start() == true
         transcriber = if (live) tr else null
@@ -228,7 +228,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         if (recorder.recording) stopRecording()
         if (save) {
             removed.forEach { Store.memoFile(ctx, it).delete() }
+            Drive.forget(removed.map { it.file })
             Store.saveWatch(draft)
+            Drive.syncSoon(ctx)
             if (existing == null && !draft.watching) nav.storyFor = draft.id
             nav.afterSave(titleId)
             nav.toast(

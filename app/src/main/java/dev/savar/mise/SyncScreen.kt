@@ -77,7 +77,7 @@ fun SyncScreen() {
         ) {
             Text(
                 "Keeps your journal in your own free Supabase project, so it's there on a new phone: titles, watchlist, " +
-                    "thoughts, scores. Voice memos stay on this phone (they'd fill the free 1 GB); Back up everything saves them.",
+                    "thoughts, scores. Voice memos go to your own Google Drive instead (Settings → Voice memos in Google Drive).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp),

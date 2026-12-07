@@ -2,6 +2,8 @@
 
 package dev.savar.mise
 
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.activity.result.IntentSenderRequest
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
@@ -123,6 +125,16 @@ fun SettingsScreen() {
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) scope.launch { Backup.export(ctx, uri).onSuccess { nav.toast(it) }.onFailure { nav.toast("Backup failed: ${it.message}") } }
     }
+    val driveScope = rememberCoroutineScope()
+    var driveMessage by remember { mutableStateOf<String?>(null) }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        driveScope.launch {
+            when (val step = Drive.connected(ctx, res.data)) {
+                is Drive.Step.Failed -> driveMessage = step.message
+                else -> driveMessage = null
+            }
+        }
+    }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch { Backup.import(ctx, uri).onSuccess { nav.toast(it) }.onFailure { nav.toast("Import failed: ${it.message}") } }
     }
@@ -201,13 +213,45 @@ fun SettingsScreen() {
                         Icons.Rounded.CloudSync,
                         "Supabase sync",
                         when {
-                            !c.configured -> "Off · text only, voice memos stay here"
+                            !c.configured -> "Off · your journal's text"
                             !c.signedIn -> "Not signed in"
                             Sync.busy -> "Syncing…"
                             Sync.error != null -> "Last try failed: ${Sync.error}"
                             else -> "${c.email} · synced ${Fmt.ago(Sync.lastSync)}"
                         },
                     ) { nav.open(Route.SyncPage) }
+                }
+                item {
+                    SwitchRow(
+                        "Voice memos in Google Drive",
+                        Drive.on,
+                        icon = Icons.Rounded.GraphicEq,
+                        summary = when {
+                            driveMessage != null -> driveMessage
+                            !Drive.on -> "Off · memos stay on this phone"
+                            Drive.busy -> "Syncing…"
+                            Drive.error != null -> Drive.error
+                            Drive.lastSync == 0L -> listOf(Drive.email, "starting").filter { it.isNotBlank() }.joinToString(" · ")
+                            else -> listOf(
+                                Drive.email,
+                                "${Drive.inDrive} ${if (Drive.inDrive == 1) "memo" else "memos"}",
+                                "synced ${Fmt.ago(Drive.lastSync)}",
+                            ).filter { it.isNotBlank() }.joinToString(" · ")
+                        },
+                    ) { want ->
+                        driveMessage = null
+                        if (!want) {
+                            Drive.disconnect(ctx)
+                        } else {
+                            driveScope.launch {
+                                when (val step = Drive.connect(ctx)) {
+                                    is Drive.Step.Consent -> consent.launch(IntentSenderRequest.Builder(step.intent.intentSender).build())
+                                    is Drive.Step.Failed -> driveMessage = step.message
+                                    Drive.Step.Done -> Unit
+                                }
+                            }
+                        }
+                    }
                 }
                 item {
                     NavRow(Icons.Rounded.Backup, "Back up everything", "One .zip with your journal and every voice memo") {
@@ -255,7 +299,7 @@ fun SettingsScreen() {
                 item {
                     Pad {
                         Text(
-                            "Film and show details from Wikidata (CC0) and Wikipedia (CC BY-SA); posters are the ones on Wikipedia. Your thoughts, scores and voice memos never leave your phone unless you turn on sync (text only).",
+                            "Film and show details from Wikidata (CC0) and Wikipedia (CC BY-SA); posters are the ones on Wikipedia. Your thoughts, scores and voice memos never leave your phone unless you turn on sync: text to your Supabase project, voice memos to a hidden folder in your own Google Drive that only Mise can read.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

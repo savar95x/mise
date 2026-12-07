@@ -119,6 +119,13 @@ class Screenshots {
         shot("log_new_show_light", ThemeMode.LIGHT) { WithNav { LogScreen(Fixtures.arcane.id, null) } }
     }
 
+    @Test fun settingsDrive() {
+        Fixtures.seed()
+        Drive.seed(on = true, email = "savar@gmail.com", inDrive = 23, lastSync = System.currentTimeMillis() - 120_000)
+        shot("settings_drive_dark", ThemeMode.DARK, black = true) { MiseRoot(preview = true, startTab = Tab.SETTINGS) }
+        Drive.seed(on = false)
+    }
+
     @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { MiseRoot(preview = true, startTab = Tab.SETTINGS) } }
 
     @Test fun scoresPage() { Fixtures.seed(); shot("scores_dark", ThemeMode.DARK, black = true) { WithNav { ScoresScreen() } } }
