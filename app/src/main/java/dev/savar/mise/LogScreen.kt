@@ -2,6 +2,7 @@
 
 package dev.savar.mise
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -563,11 +564,12 @@ private fun SlideRating(label: String, value: Float?, onChange: (Float?) -> Unit
                     thumbColor = scheme.outline,
                     activeTrackColor = scheme.surfaceContainerHighest,
                     inactiveTrackColor = scheme.surfaceContainerHighest,
-                    activeTickColor = scheme.outlineVariant,
-                    inactiveTickColor = scheme.outlineVariant,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent,
                 )
             } else {
-                SliderDefaults.colors()
+                // Halves are felt (haptics) rather than drawn: 19 dots on a track is noise.
+                SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
             },
         )
     }
