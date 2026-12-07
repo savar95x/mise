@@ -2,6 +2,9 @@
 
 package dev.savar.mise
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.IntrinsicSize
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.rounded.AutoAwesome
 import android.content.Context
@@ -154,13 +157,23 @@ fun TitleScreen(id: String) {
     LazyColumn(Modifier.fillMaxSize(), state = list, userScrollEnabled = scrollable) {
         item { Hero(t, onDelete = { deleteTitle = true }) }
 
-        // Log, then the smaller actions as icons with labels (like Contacts' Call / Text / Video).
+        // Log (and Story, once you've watched it) as one pair; the quieter extras as three round buttons below.
         item {
-            Column(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Button(onClick = { nav.open(Route.Log(t.id)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (watches.isEmpty()) "Log a watch" else "Log again", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val latest = watches.maxWithOrNull(compareBy<Watch>({ it.day }, { it.createdAt }))
+            Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { nav.open(Route.Log(t.id)) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                        Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (watches.isEmpty()) "Log a watch" else "Log again", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (latest != null) {
+                        FilledTonalButton(onClick = { story = latest }, modifier = Modifier.heightIn(min = 52.dp)) {
+                            Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Story")
+                        }
+                    }
                 }
                 Row(Modifier.fillMaxWidth()) {
                     Action(
@@ -171,15 +184,11 @@ fun TitleScreen(id: String) {
                         Store.setWatchlist(t.id, !t.onWatchlist)
                         nav.toast(if (t.onWatchlist) "Removed from watchlist" else "Added to watchlist")
                     }
-                    if (t.trailer.isNotBlank()) {
-                        Action(Icons.Rounded.PlayArrow, "Trailer") { openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}") }
+                    Action(Icons.Rounded.PlayArrow, "Trailer", enabled = t.trailer.isNotBlank()) {
+                        openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}")
                     }
                     Action(Icons.Rounded.LiveTv, "Streaming") {
                         openUrl(ctx, "https://www.justwatch.com/in/search?q=" + Uri.encode(t.name))
-                    }
-                    // The latest watch (in progress counts: "Watching") to your story.
-                    watches.maxWithOrNull(compareBy<Watch>({ it.day }, { it.createdAt }))?.let { latest ->
-                        Action(Icons.Rounded.AutoAwesome, "Story") { story = latest }
                     }
                 }
             }
@@ -188,6 +197,7 @@ fun TitleScreen(id: String) {
         // Your watches. Shows: grouped by what they cover ("Season 2", "Whole show"), anything in progress first.
         if (watches.isNotEmpty()) {
             item { SectionTitle(if (watches.size == 1) "Your watch" else "Your watches · ${watches.size}") }
+            val first = watches.firstOrNull { it.watching }?.id ?: watches.first().id
             val groups: List<Pair<String?, List<Watch>>> = if (t.kind == Kind.TV) {
                 (watches.filter { it.watching } + watches.filter { !it.watching })
                     .groupBy { Fmt.scope(it, withEpisodes = false).ifBlank { "Other" } }.toList()
@@ -208,11 +218,12 @@ fun TitleScreen(id: String) {
                 items(list, key = { it.id }) { w ->
                     WatchCard(
                         t, w,
+                        open = w.id == first,
                         onEdit = { nav.open(Route.Log(t.id, w.id)) },
                         onFinish = { nav.open(Route.Log(t.id, w.id, finish = true)) },
                         onStory = { story = w },
                         onDelete = { deleteWatch = w },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -343,16 +354,15 @@ private fun Hero(t: Title, onDelete: () -> Unit) {
     }
 }
 
-/** IMDb, Rotten Tomatoes, Metacritic side by side in one strip: equal cells, full names, never overflowing. */
+/** IMDb, Rotten Tomatoes, Metacritic side by side: equal cells, full names, thin dividers, no box. */
 @Composable
 private fun Scores(scores: List<Score>, modifier: Modifier = Modifier) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f), shape = RoundedCornerShape(20.dp), modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(vertical = 12.dp, horizontal = 8.dp)) {
-            scores.take(3).forEach { s ->
-                Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(s.value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                    Text(s.source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
-                }
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        scores.take(3).forEachIndexed { i, s ->
+            if (i > 0) VerticalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(s.value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                Text(s.source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -360,9 +370,10 @@ private fun Scores(scores: List<Score>, modifier: Modifier = Modifier) {
 
 /** An icon in a tonal circle with a short label under it. */
 @Composable
-private fun RowScope.Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
+private fun RowScope.Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, onClick = onClick).padding(vertical = 6.dp)
+            .alpha(if (enabled) 1f else 0.38f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -377,6 +388,11 @@ private fun RowScope.Action(icon: androidx.compose.ui.graphics.vector.ImageVecto
     }
 }
 
+/**
+ * One watch, in a fixed order so every card reads the same: when (and the verdict) up top, then your scores as a
+ * small two-column table, going in, thoughts and memos, how you watched, what it asks, the story line. Each part is
+ * a caption and its text. Older watches start folded to their header; tap it to open.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WatchCard(
@@ -387,13 +403,21 @@ fun WatchCard(
     onStory: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    open: Boolean = true,
 ) {
+    var shown by remember(w.id) { mutableStateOf(open) }
     var expanded by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
+    val st = Store.settings
+    val empty = !w.watching && w.tier == null && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() &&
+        w.context.isEmpty() && w.memos.isEmpty() && w.wanted.isBlank() && w.energy.isBlank() && w.effort.isBlank() && w.bestWith.isBlank() && w.line.isBlank()
     Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 16.dp).animateContentSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+        Column(Modifier.animateContentSize()) {
+            Row(
+                Modifier.fillMaxWidth().clickable(enabled = !empty) { shown = !shown }.padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                     Text(
                         if (w.watching) "Watching since " + (if (w.dated) Fmt.day(w.date) else Fmt.watched(w, long = false)) else Fmt.watched(w),
                         style = MaterialTheme.typography.titleMedium,
@@ -402,7 +426,13 @@ fun WatchCard(
                         Fmt.scope(w).takeIf { t.kind == Kind.TV && it.isNotBlank() },
                         "Rewatch".takeIf { Store.isRewatch(w) },
                     ).joinToString(" · ")
-                    if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    if (w.tier != null || sub.isNotBlank()) {
+                        Row {
+                            w.tier?.let { Text(it.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = scheme.primary) }
+                            if (w.tier != null && sub.isNotBlank()) Text(" · ", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                            if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        }
+                    }
                 }
                 var menu by remember { mutableStateOf(false) }
                 Box {
@@ -414,62 +444,84 @@ fun WatchCard(
                     }
                 }
             }
-            Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (w.watching) {
-                    FilledTonalButton(onClick = onFinish, modifier = Modifier.padding(top = 4.dp)) {
-                        Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Finished it")
+            if (empty) {
+                TextButton(onClick = onEdit, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) { Text("Add your thoughts") }
+            } else if (shown) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    if (w.watching) {
+                        FilledTonalButton(onClick = onFinish) {
+                            Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Finished it")
+                        }
                     }
-                }
-                if (w.tier != null || w.scores.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                        w.tier?.let { Pill(it.label, strong = true) }
-                        val st = Store.settings
-                        (st.axes.map { it.id }.filter { it in w.scores } + w.scores.keys.filter { k -> st.axes.none { it.id == k } })
-                            .forEach { id -> Pill("${st.axisLabel(id)} ${w.scores[id]}") }
+                    // Scores in your order, as a two-column table.
+                    val ids = st.axes.map { it.id }.filter { it in w.scores } + w.scores.keys.filter { k -> st.axes.none { it.id == k } }
+                    if (ids.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ids.chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                                    pair.forEach { id ->
+                                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(st.axisLabel(id), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${w.scores[id]}", style = MaterialTheme.typography.titleSmall)
+                                        }
+                                    }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
                     }
-                }
-                if (w.mood.isNotBlank()) Labeled("State of mind", w.mood)
-                if (w.thoughts.isNotBlank()) {
-                    Column(Modifier.clickable { expanded = !expanded }) {
-                        Text("Thoughts", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-                        Text(
-                            w.thoughts,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = if (expanded) Int.MAX_VALUE else 6,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    val goingIn = listOfNotNull(
+                        w.wanted.takeIf { it.isNotBlank() }?.let { "Wanted ${it.replaceFirstChar { c -> c.lowercase() }}" },
+                        w.energy.takeIf { it.isNotBlank() },
+                    ).joinToString(" · ")
+                    if (goingIn.isNotBlank() || w.mood.isNotBlank()) {
+                        Part("Going in") {
+                            if (w.mood.isNotBlank()) Text(w.mood, style = MaterialTheme.typography.bodyLarge)
+                            if (goingIn.isNotBlank()) Text(goingIn, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        }
                     }
-                }
-                if (w.memos.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { w.memos.forEach { MemoRow(it) } }
-                }
-                // How you watched, what you wanted going in, what the film asks: one quiet line each.
-                val how = Store.settings.dimensions.mapNotNull { w.context[it.id] }
-                val goingIn = listOfNotNull(w.wanted.takeIf { it.isNotBlank() }?.let { "Wanted ${it.replaceFirstChar { c -> c.lowercase() }}" }, w.energy.takeIf { it.isNotBlank() })
-                val asks = listOfNotNull(w.effort.takeIf { it.isNotBlank() }, w.bestWith.takeIf { it.isNotBlank() }?.let { when (it) {
-                    "Alone" -> "Best alone"
-                    "A cinema" -> "Best in a cinema"
-                    else -> "Best with " + it.replaceFirstChar { c -> c.lowercase() }
-                } })
-                listOf(how, goingIn, asks).filter { it.isNotEmpty() }.forEach { parts ->
-                    Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-                if (w.line.isNotBlank()) Labeled("On the story", "“${w.line}”")
-                if (!w.watching && w.tier == null && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() && w.context.isEmpty() && w.memos.isEmpty()) {
-                    TextButton(onClick = onEdit, contentPadding = PaddingValues(0.dp)) { Text("Add your thoughts") }
+                    if (w.thoughts.isNotBlank() || w.memos.isNotEmpty()) {
+                        Part("Thoughts") {
+                            if (w.thoughts.isNotBlank()) {
+                                Text(
+                                    w.thoughts,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = if (expanded) Int.MAX_VALUE else 6,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.clickable { expanded = !expanded },
+                                )
+                            }
+                            w.memos.forEach { MemoRow(it) }
+                        }
+                    }
+                    val how = st.dimensions.mapNotNull { w.context[it.id] }
+                    if (how.isNotEmpty()) Part("How you watched") { Text(how.joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
+                    val asks = listOfNotNull(
+                        w.effort.takeIf { it.isNotBlank() },
+                        w.bestWith.takeIf { it.isNotBlank() }?.let {
+                            when (it) {
+                                "Alone" -> "Best alone"
+                                "A cinema" -> "Best in a cinema"
+                                else -> "Best with " + it.replaceFirstChar { c -> c.lowercase() }
+                            }
+                        },
+                    )
+                    if (asks.isNotEmpty()) Part("What it asks") { Text(asks.joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
+                    if (w.line.isNotBlank()) Part("On your story") { Text("“${w.line}”", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic) }
                 }
             }
         }
     }
 }
 
+/** A caption and what's under it. */
 @Composable
-private fun Labeled(label: String, text: String) {
-    Column {
+private fun Part(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = MaterialTheme.typography.bodyLarge)
+        content()
     }
 }
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0] - 2026-12-07
+- A calmer title page. Log and Story sit side by side as one pair of buttons; Watchlist, Trailer and Streaming
+  are the three round buttons under them (Trailer is greyed out when there isn't one).
+- Critics' scores are a plain row with thin dividers instead of a box.
+- Each watch reads the same way: the date with your verdict under it, your scores as a small two-column table,
+  then Going in, Thoughts (with memos), How you watched, What it asks and On your story, each with a caption.
+- Only your latest watch is open; older ones are folded to their date and verdict. Tap one to open it.
+
 ## [0.6.1] - 2026-12-07
 - One place to share: the Story button under Log again. The share icon on each watch is gone; to post an older
   watch (a rewatch, another season), it's in that watch's ⋮ menu.
