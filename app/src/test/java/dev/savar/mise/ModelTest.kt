@@ -42,7 +42,7 @@ class ModelTest {
         Store.merge(listOf(older), listOf(remote))
         val merged = Store.watch(local.id)!!
         assertEquals("edited elsewhere", merged.thoughts)
-        assertEquals(setOf("other.m4a", "none.m4a"), merged.memos.map { it.file }.toSet())
+        assertEquals(setOf("other.m4a", "none.m4a", "none2.m4a"), merged.memos.map { it.file }.toSet())
         assertEquals("Sinners", Store.title(Fixtures.sinners.id)!!.name)
     }
 
