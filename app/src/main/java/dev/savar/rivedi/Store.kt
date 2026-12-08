@@ -27,6 +27,9 @@ data class Settings(
 ) {
     val dimensions: List<Dimension> get() = Watching.DIMENSIONS.map { d -> options[d.id]?.let { d.copy(options = it) } ?: d }
     val activeAxes: List<AxisDef> get() = axes.filter { it.on }
+    /** The headline score: the first one in your list (Engagement unless you move another up). */
+    val headline: AxisDef? get() = activeAxes.firstOrNull()
+    fun headlineOf(w: Watch): Float? = headline?.let { w.scores[it.id] }
     fun axisLabel(id: String): String = axes.firstOrNull { it.id == id }?.label
         ?: Axes.BUILT_IN.firstOrNull { it.id == id }?.label ?: "Score"
 }

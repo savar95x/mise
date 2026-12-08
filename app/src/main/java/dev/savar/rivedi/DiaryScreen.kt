@@ -2,6 +2,13 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,16 +59,46 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.rounded.Edit
 import java.time.LocalDate
 
+/** Diary order: by when you watched (months), or by your verdict and headline score (a ranking). */
+enum class DiarySort { DATE, RATING }
+
 @Composable
 fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val nav = LocalNav.current
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("diary", android.content.Context.MODE_PRIVATE) }
+    var sort by remember { mutableStateOf(DiarySort.entries.firstOrNull { it.name == prefs.getString("sort", null) } ?: DiarySort.DATE) }
+    var year by rememberSaveable { mutableStateOf<Int?>(null) }
+    var sortMenu by remember { mutableStateOf(false) }
     val diary = Store.diary()
     val watching = diary.filter { it.watching }
-    val groups = remember(diary) { groupDiary(diary.filter { !it.watching }) }
+    val done = diary.filter { !it.watching }
+    val years = remember(done) { done.filter { it.precision != Precision.UNKNOWN }.map { it.date.year }.distinct().sortedDescending() }
+    val headline = Store.settings.headline
+    val groups = remember(done, sort, year, headline) {
+        if (sort == DiarySort.DATE) groupDiary(done)
+        else groupByRating(done.filter { year == null || (it.precision != Precision.UNKNOWN && it.date.year == year) }, headline?.id)
+    }
     Box(Modifier.fillMaxSize()) {
         Page(
             "Diary",
             actions = {
+                Box {
+                    IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort") }
+                    DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
+                        listOf(DiarySort.DATE to "By date watched", DiarySort.RATING to "By rating").forEach { (o, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                trailingIcon = { if (sort == o) Icon(Icons.Rounded.Check, null) },
+                                onClick = {
+                                    sort = o
+                                    prefs.edit().putString("sort", o.name).apply()
+                                    sortMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
                 IconButton(onClick = onPast) { Icon(Icons.Rounded.History, "Add past watches") }
             },
         ) { pad ->
@@ -82,6 +119,22 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                             secondary = "Add films you've already seen",
                             onSecondary = onPast,
                         )
+                    }
+                } else if (sort == DiarySort.RATING) {
+                    // A ranking: one year at a time, or everything.
+                    item(key = "years") {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip(year == null, { year = null }) { Text("All time") }
+                            years.forEach { y -> Chip(year == y, { year = if (year == y) null else y }) { Text(y.toString()) } }
+                        }
+                    }
+                    items(groups, key = { "r:" + it.first }) { (label, list) ->
+                        Group(label) {
+                            list.forEach { w ->
+                                val t = Store.title(w.titleId) ?: return@forEach
+                                item { DiaryRow(t, w, showTier = false) { nav.open(Route.TitlePage(t.id)) } }
+                            }
+                        }
                     }
                 } else {
                     item { YearCard() }
@@ -117,6 +170,20 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     }
 }
 
+/**
+ * The diary as a ranking: grouped by verdict (All-time first), then by headline score, highest first, then most
+ * recent. Watches without a verdict come last.
+ */
+internal fun groupByRating(list: List<Watch>, headline: String?): List<Pair<String, List<Watch>>> {
+    fun score(w: Watch) = headline?.let { w.scores[it] } ?: -1f
+    return list.groupBy { it.tier }
+        .toList()
+        .sortedBy { (tier, _) -> tier?.ordinal ?: Int.MAX_VALUE }
+        .map { (tier, ws) ->
+            (tier?.label ?: "No verdict") to ws.sortedWith(compareByDescending<Watch> { score(it) }.thenByDescending { it.date }.thenByDescending { it.createdAt })
+        }
+}
+
 /** This year at a glance. */
 @Composable
 private fun YearCard() {
@@ -146,7 +213,7 @@ private fun Stat(n: Int, label: String, modifier: Modifier) {
 }
 
 @Composable
-fun DiaryRow(t: Title, w: Watch, onClick: () -> Unit) {
+fun DiaryRow(t: Title, w: Watch, showTier: Boolean = true, onClick: () -> Unit) {
     val rewatch = Store.isRewatch(w)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -168,7 +235,12 @@ fun DiaryRow(t: Title, w: Watch, onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            w.tier?.let { Text(it.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+            if (showTier) w.tier?.let { Text(it.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+        }
+        // The headline score, at the row's end where it lines up with the others.
+        Store.settings.headlineOf(w)?.let { v ->
+            Spacer(Modifier.width(12.dp))
+            Text(Scores.text(v), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
         }
         if (w.memos.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))

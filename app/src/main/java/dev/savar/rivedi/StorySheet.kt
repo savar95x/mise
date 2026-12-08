@@ -68,6 +68,7 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
                 template = StoryTemplate.entries.firstOrNull { it.name == prefs.getString("template", null) } ?: StoryTemplate.POSTER,
                 count = prefs.getBoolean("count", true),
                 tier = prefs.getBoolean("tier", false),
+                score = prefs.getBoolean("score", false),
                 how = prefs.getBoolean("setup", true),
                 line = prefs.getBoolean("line", true),
             ),
@@ -75,7 +76,7 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
     }
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(opt) {
-        prefs.edit().putString("template", opt.template.name).putBoolean("count", opt.count).putBoolean("tier", opt.tier)
+        prefs.edit().putString("template", opt.template.name).putBoolean("count", opt.count).putBoolean("tier", opt.tier).putBoolean("score", opt.score)
             .putBoolean("setup", opt.how).putBoolean("line", opt.line).apply()
         bmp = Story.render(ctx, t, w, opt)
     }
@@ -114,6 +115,7 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Chip(opt.count, { opt = opt.copy(count = !opt.count) }) { Text("${t.kind.label} number") }
                 if (w.tier != null) Chip(opt.tier, { opt = opt.copy(tier = !opt.tier) }) { Text("Verdict") }
+                Store.settings.headline?.takeIf { it.id in w.scores }?.let { h -> Chip(opt.score, { opt = opt.copy(score = !opt.score) }) { Text(h.label) } }
                 if (w.context.isNotEmpty()) Chip(opt.how, { opt = opt.copy(how = !opt.how) }) { Text("How you watched") }
                 if (w.line.isNotBlank()) Chip(opt.line, { opt = opt.copy(line = !opt.line) }) { Text("Your line") }
             }

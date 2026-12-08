@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0] - 2026-12-08
+- A headline score next to your verdict: the first score in Settings → Scores (Engagement, unless you move
+  another to the top). It shows big at the top right of each watch, at the end of diary rows, and, if you switch
+  it on, on story cards. The scores block under it lists the rest.
+- Diary → Sort → By rating: a ranking, grouped by verdict (All-time first), then by headline score, for all time
+  or one year at a time (the year chips). By date watched is still the default.
+
 ## [0.12.0] - 2026-12-08
 - Share with friends (title page ⋮): a 4:5 card of the film for WhatsApp and the like: poster, genres, title,
   director, runtime, the exact release date ("Out 26 Nov 2026", "Released 14 Nov 2025") and IMDb, Rotten

@@ -440,6 +440,15 @@ fun WatchCard(
                     Text(w.tier?.label ?: date, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
+                // The headline score beside the verdict: the number, and which score it is under it.
+                val head = st.headline
+                val headValue = head?.let { w.scores[it.id] }
+                if (head != null && headValue != null) {
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp, end = 4.dp)) {
+                        Text(Scores.text(headValue), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = scheme.primary)
+                        Text(head.label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
                 var menu by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More") }
@@ -462,7 +471,9 @@ fun WatchCard(
                         }
                     }
                     // Scores in your order: numbers first, names under them, three to a row, in one tonal block.
-                    val ids = st.axes.map { it.id }.filter { it in w.scores } + w.scores.keys.filter { k -> st.axes.none { it.id == k } }
+                    // (The headline is already up top, so it isn't repeated here.)
+                    val ids = (st.axes.map { it.id }.filter { it in w.scores } + w.scores.keys.filter { k -> st.axes.none { it.id == k } })
+                        .filter { it != st.headline?.id }
                     if (ids.isNotEmpty()) {
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerHigh).padding(vertical = 14.dp, horizontal = 8.dp),

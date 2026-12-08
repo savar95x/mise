@@ -48,6 +48,7 @@ data class StoryOptions(
     val template: StoryTemplate = StoryTemplate.POSTER,
     val count: Boolean = true,
     val tier: Boolean = false,
+    val score: Boolean = false,
     val how: Boolean = true,
     val line: Boolean = true,
 )
@@ -79,6 +80,8 @@ object Story {
         val dateYear: Int,
         val how: List<Pair<String, String>>, // dimension label → value, in your order
         val tier: Tier?,
+        val score: String?, // headline score, "8.5"
+        val scoreLabel: String, // "Engagement"
         val line: String,
         val seed: Int,
     )
@@ -116,6 +119,8 @@ object Story {
             dateYear = watch.date.year,
             how = if (opt.how) Store.settings.dimensions.mapNotNull { d -> watch.context[d.id]?.let { d.label to it } } else emptyList(),
             tier = watch.tier.takeIf { opt.tier },
+            score = Store.settings.headlineOf(watch)?.takeIf { opt.score }?.let(Scores::text),
+            scoreLabel = Store.settings.headline?.label.orEmpty(),
             line = if (opt.line) watch.line.trim() else "",
             seed = (title.id + watch.id).hashCode(),
         )
@@ -150,13 +155,13 @@ object Story {
             y += 14f
             y += text(c, meta, f.regular, 36f, withAlpha(CREAM, 0.7f), 90f, y, W - 180, 1, Layout.Alignment.ALIGN_CENTER)
         }
-        x.tier?.let { tier ->
+        listOfNotNull(x.tier?.label, x.score?.let { if (x.tier == null) "${x.scoreLabel} $it" else it }).joinToString("  ·  ").takeIf { it.isNotBlank() }?.let { pillText ->
             y += 40f
             val p = paint(f.medium, 32f, CORAL)
-            val tw = p.measureText(tier.label)
+            val tw = p.measureText(pillText)
             val pill = RectF(W / 2f - tw / 2 - 30, y, W / 2f + tw / 2 + 30, y + 62)
             c.drawRoundRect(pill, 31f, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = CORAL })
-            c.drawText(tier.label, pill.left + 30, pill.centerY() - (p.descent() + p.ascent()) / 2, p)
+            c.drawText(pillText, pill.left + 30, pill.centerY() - (p.descent() + p.ascent()) / 2, p)
             y += 62f
         }
 
@@ -256,6 +261,7 @@ object Story {
 
         // The stub: a little grid of fields, like a real ticket.
         val fields = buildList {
+            x.score?.let { add(x.scoreLabel.uppercase(Locale.ENGLISH) to "$it / 10") }
             if (x.date.isNotBlank()) add("DATE" to x.date)
             if (x.number > 0) add("NO." to "${x.kind} ${x.number} of ${x.dateYear}")
             x.how.forEach { (label, v) ->
@@ -363,10 +369,11 @@ object Story {
         val lx = outer.left
         val lw = fw.toInt()
         var y = outer.bottom + 88f
-        x.tier?.let {
-            c.drawText(it.label.uppercase(Locale.ENGLISH), lx, y, paint(f.bold, 24f, CORAL_DEEP).apply { letterSpacing = 0.3f })
-            y += 26f
-        }
+        listOfNotNull(x.tier?.label?.uppercase(Locale.ENGLISH), x.score?.let { if (x.tier == null) "${x.scoreLabel.uppercase(Locale.ENGLISH)} $it" else it })
+            .joinToString("  ·  ").takeIf { it.isNotBlank() }?.let {
+                c.drawText(it, lx, y, paint(f.bold, 24f, CORAL_DEEP).apply { letterSpacing = 0.3f })
+                y += 26f
+            }
         if (x.credit.isNotBlank()) {
             y += text(c, x.credit, f.bold, 34f, INK, lx, y, lw, 1, Layout.Alignment.ALIGN_NORMAL) + 4f
         }

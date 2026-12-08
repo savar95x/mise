@@ -161,7 +161,7 @@ class Screenshots {
         val w = Fixtures.watchInterstellar
         val show = Fixtures.watches.first { it.titleId == Fixtures.arcane.id }
         val sinners = Fixtures.watches.first { it.titleId == Fixtures.sinners.id }
-        val all = StoryOptions(tier = true)
+        val all = StoryOptions(tier = true, score = true)
         listOf(
             Triple("story_poster", StoryOptions(StoryTemplate.POSTER, tier = true), Fixtures.interstellar to w),
             Triple("story_ticket", all.copy(template = StoryTemplate.TICKET), Fixtures.interstellar to w),

@@ -274,4 +274,19 @@ class ModelTest {
         assertEquals("Released 27 Nov 2026", Story.releaseLine(t, java.time.LocalDate.of(2026, 12, 8)))
         assertEquals("First aired Jan 2008", Story.releaseLine(t.copy(kind = Kind.TV, released = "2008-01"), java.time.LocalDate.of(2026, 12, 8)))
     }
+
+    @Test fun rankingByVerdictThenHeadline() {
+        val d = java.time.LocalDate.of(2026, 12, 1).toEpochDay()
+        val ws = listOf(
+            Watch(id = "a", titleId = "a", day = d, tier = Tier.GOOD, scores = mapOf("engagement" to 9f)),
+            Watch(id = "b", titleId = "b", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 7f)),
+            Watch(id = "c", titleId = "c", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 9.5f)),
+            Watch(id = "d", titleId = "d", day = d, scores = mapOf("engagement" to 10f)),
+            Watch(id = "e", titleId = "e", day = d, tier = Tier.GOOD),
+        )
+        val g = groupByRating(ws, "engagement")
+        assertEquals(listOf("All-time", "Good", "No verdict"), g.map { it.first })
+        assertEquals(listOf("c", "b"), g[0].second.map { it.id })
+        assertEquals(listOf("a", "e"), g[1].second.map { it.id })
+    }
 }
