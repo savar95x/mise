@@ -253,4 +253,25 @@ class ModelTest {
         assertEquals(listOf("2020s", "2010s", "1950s"), sections(ts, ListSort.YEAR_NEW, today).map { it.first })
         assertEquals(listOf("Alpha", "The Beta", "Delta", "Gamma"), sections(ts, ListSort.TITLE, today).single().second.map { it.name })
     }
+
+    @Test fun releaseDatePrefersIndia() {
+        fun st(time: String, place: String?, precision: Int = 11) = JSONObject().put("rank", "normal").put(
+            "mainsnak", JSONObject().put("datavalue", JSONObject().put("value", JSONObject().put("time", time).put("precision", precision))),
+        ).apply {
+            if (place != null) put("qualifiers", JSONObject().put("P291", org.json.JSONArray().put(JSONObject().put("datavalue", JSONObject().put("value", JSONObject().put("id", place))))))
+        }
+        fun entity(vararg s: JSONObject) = JSONObject().put("claims", JSONObject().put("P577", org.json.JSONArray().apply { s.forEach { put(it) } }))
+        val festival = st("+2026-09-02T00:00:00Z", null)
+        val us = st("+2026-11-26T00:00:00Z", "Q30")
+        val india = st("+2026-11-27T00:00:00Z", "Q668")
+        assertEquals("2026-11-27", Extras.parse(entity(festival, us, india)).released)
+        assertEquals("2026-11-26", Extras.parse(entity(festival, us)).released)
+        assertEquals("2026-09-02", Extras.parse(entity(festival)).released)
+        assertEquals("2014", Extras.parse(entity(st("+2014-00-00T00:00:00Z", null, 9))).released)
+
+        val t = Title(id = "x", kind = Kind.MOVIE, name = "X", year = 2026, released = "2026-11-27")
+        assertEquals("Out 27 Nov 2026", Story.releaseLine(t, java.time.LocalDate.of(2026, 12, 1).minusDays(10)))
+        assertEquals("Released 27 Nov 2026", Story.releaseLine(t, java.time.LocalDate.of(2026, 12, 8)))
+        assertEquals("First aired Jan 2008", Story.releaseLine(t.copy(kind = Kind.TV, released = "2008-01"), java.time.LocalDate.of(2026, 12, 8)))
+    }
 }

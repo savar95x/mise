@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0] - 2026-12-08
+- Share with friends (title page ⋮): a 4:5 card of the film for WhatsApp and the like: poster, genres, title,
+  director, runtime, the exact release date ("Out 26 Nov 2026", "Released 14 Nov 2025") and IMDb, Rotten
+  Tomatoes and Metacritic. Nothing about you or whether you've seen it. It goes with the title and year as text.
+- Titles now know their exact release date: India's when Wikidata lists one, else the US's, else the first.
+  Saved titles fetch it once, the next time you open them.
+
 ## [0.11.0] - 2026-12-08
 - Watchlist: sort and view (the button next to the filters). Sort by recently or first added, title, newest or
   oldest release, or shortest first. Added-date orders get month headings (This month, Last month, October…),

@@ -36,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.format.DateTimeFormatter
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.random.Random
 
@@ -395,6 +396,110 @@ object Story {
         y += 36f
         val ap = paint(f.medium, 22f, withAlpha(INK, 0.48f)).apply { letterSpacing = 0.22f }
         c.drawText(TextUtils.ellipsize(acc, ap, lw.toFloat(), TextUtils.TruncateAt.END).toString(), lx, minOf(y + 22f, H - 250f), ap)
+    }
+
+    // ---------- Invite (title page → Share with friends) ----------
+
+    const val IW = 1080
+    const val IH = 1350
+
+    /**
+     * A 4:5 card to send to friends: "let's watch this". Only the film (poster, genres, title, director, runtime,
+     * release date, critics' scores); nothing about you, not even whether you've seen it. 4:5 because WhatsApp shows
+     * that whole in a chat, where taller images get cut until tapped.
+     */
+    suspend fun invite(ctx: Context, title: Title): Bitmap = withContext(Dispatchers.IO) {
+        val poster = Images.load(ctx, title.poster, 2000)
+        val bold = Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false)
+        val medium = Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false)
+        val regular = Fonts.typeface(ctx, 400) ?: Typeface.create(Typeface.DEFAULT, 400, false)
+        val bmp = Bitmap.createBitmap(IW, IH, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(INK)
+        if (poster != null) {
+            val small = Bitmap.createScaledBitmap(poster, (poster.width / 14).coerceAtLeast(2), (poster.height / 14).coerceAtLeast(2), true)
+            drawCover(c, small, RectF(0f, 0f, IW.toFloat(), IH.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            c.drawRect(0f, 0f, IW.toFloat(), IH.toFloat(), Paint().apply {
+                shader = LinearGradient(0f, 0f, 0f, IH.toFloat(), intArrayOf(0x990F0F11.toInt(), 0xD90F0F11.toInt(), 0xF70F0F11.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            })
+        }
+
+        val pw = 420f
+        val px = (IW - pw) / 2
+        val rect = RectF(px, 88f, px + pw, 88f + pw * 1.5f)
+        drawPoster(c, poster, rect, 26f, title.name, bold)
+
+        var y = rect.bottom + 76f
+        if (title.genres.isNotEmpty()) {
+            val g = title.genres.take(2).joinToString("  ·  ").uppercase(Locale.ENGLISH)
+            val gp = paint(medium, 25f, withAlpha(CREAM, 0.62f)).apply { letterSpacing = 0.16f; textAlign = Paint.Align.CENTER }
+            c.drawText(TextUtils.ellipsize(g, gp, IW - 160f, TextUtils.TruncateAt.END).toString(), IW / 2f, y, gp)
+            y += 22f
+        } else {
+            y -= 30f
+        }
+        y += text(c, title.name, bold, if (title.name.length > 24) 58f else 70f, CREAM, 80f, y, IW - 160, 2, Layout.Alignment.ALIGN_CENTER)
+        val facts = listOfNotNull(
+            title.credit.split(", ").filter { it.isNotBlank() }.take(2).joinToString(" & ").takeIf { it.isNotBlank() },
+            if (title.kind == Kind.TV) title.seasons?.let { "$it season" + if (it == 1) "" else "s" } else Fmt.runtime(title.runtime),
+        ).joinToString("  ·  ")
+        if (facts.isNotBlank()) {
+            y += 10f
+            y += text(c, facts, regular, 33f, withAlpha(CREAM, 0.72f), 80f, y, IW - 160, 1, Layout.Alignment.ALIGN_CENTER)
+        }
+        val date = releaseLine(title)
+        if (date.isNotBlank()) {
+            y += 14f
+            y += text(c, date, medium, 33f, CORAL, 80f, y, IW - 160, 1, Layout.Alignment.ALIGN_CENTER)
+        }
+
+        // Critics, as even columns along the bottom.
+        val scores = (listOfNotNull(Imdb.rating(title.imdb)?.let { Score("IMDb", it) }) + title.scores).take(3)
+        if (scores.isNotEmpty()) {
+            val top = maxOf(y + 44f, IH - 150f)
+            val colW = minOf(300f, (IW - 160f) / scores.size)
+            val x0 = (IW - colW * scores.size) / 2
+            scores.forEachIndexed { i, sc ->
+                val cx = x0 + colW * i + colW / 2
+                c.drawText(sc.value, cx, top + 50f, paint(bold, 52f, CREAM).apply { textAlign = Paint.Align.CENTER })
+                c.drawText(sc.source, cx, top + 92f, paint(regular, 26f, withAlpha(CREAM, 0.6f)).apply { textAlign = Paint.Align.CENTER })
+                if (i > 0) c.drawRect(x0 + colW * i - 1f, top + 12f, x0 + colW * i + 1f, top + 92f, Paint().apply { color = withAlpha(CREAM, 0.18f) })
+            }
+        }
+        bmp
+    }
+
+    /** "Out 26 Nov 2026", "Released 14 Nov 2025", "First aired Jan 2008"; or just the year. */
+    fun releaseLine(t: Title, today: LocalDate = LocalDate.now()): String {
+        val r = t.released
+        val (text, start) = when (r.length) {
+            10 -> runCatching { LocalDate.parse(r) }.getOrNull()?.let { DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(it) to it }
+            7 -> runCatching { java.time.YearMonth.parse(r) }.getOrNull()?.let { DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH).format(it) to it.atDay(1) }
+            4 -> r.toIntOrNull()?.let { r to LocalDate.of(it, 1, 1) }
+            else -> null
+        } ?: return t.year?.toString().orEmpty()
+        val future = start.isAfter(today)
+        return when {
+            t.kind == Kind.TV && future -> "Premieres $text"
+            t.kind == Kind.TV -> "First aired $text"
+            future -> "Out $text"
+            else -> "Released $text"
+        }
+    }
+
+    /** The image with a line of text (the title and year), through the share sheet. */
+    suspend fun send(activity: Activity, bmp: Bitmap, text: String) {
+        val uri = withContext(Dispatchers.IO) {
+            val dir = File(activity.cacheDir, "share").apply { mkdirs() }
+            val f = File(dir, "rivedi-invite.png")
+            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            FileProvider.getUriForFile(activity, activity.packageName + ".files", f)
+        }
+        val send = Intent(Intent.ACTION_SEND).setType("image/png")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_TEXT, text)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runCatching { activity.startActivity(Intent.createChooser(send, null)) }
     }
 
     // ---------- shared ----------

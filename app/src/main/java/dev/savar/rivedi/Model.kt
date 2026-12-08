@@ -135,6 +135,7 @@ data class Title(
     val scores: List<Score> = emptyList(), // Rotten Tomatoes, Metacritic (from Wikidata)
     val trailer: String = "", // YouTube video id
     val imdb: String = "", // IMDb id, for the rating from [Imdb]
+    val released: String = "", // "2026-11-26", "2026-11" or "2026": India's release if known, else the US's, else the first
     val detailsAt: Long = 0, // when details were last fetched; 0 = before 0.4.2, refresh once
     val detailsV: Int = 0, // which Wiki.DETAILS_V fetched them; older ones refresh once
     val updatedAt: Long = System.currentTimeMillis(),
@@ -148,7 +149,7 @@ data class Title(
         .putOpt("seasons", seasons).put("genres", JSONArray(genres)).put("overview", overview)
         .putOpt("watchlistAt", watchlistAt).put("note", note)
         .put("scores", JSONArray(scores.map { JSONObject().put("source", it.source).put("value", it.value) }))
-        .put("trailer", trailer).put("imdb", imdb).put("detailsAt", detailsAt).put("detailsV", detailsV)
+        .put("trailer", trailer).put("imdb", imdb).put("released", released).put("detailsAt", detailsAt).put("detailsV", detailsV)
         .put("updatedAt", updatedAt).put("deleted", deleted)
 
     companion object {
@@ -170,6 +171,7 @@ data class Title(
             scores = o.optJSONArray("scores").mapObjects { Score(it.optString("source"), it.optString("value")) },
             trailer = o.optString("trailer"),
             imdb = o.optString("imdb"),
+            released = o.optString("released"),
             detailsAt = o.optLong("detailsAt"),
             detailsV = o.optInt("detailsV"),
             updatedAt = o.optLong("updatedAt"),

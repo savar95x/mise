@@ -174,6 +174,13 @@ class Screenshots {
             val bmp = runBlocking { Story.render(ctx, t.copy(poster = "https://example/${t.name}"), watch, opt) }
             File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+        listOf(
+            "invite_card" to Fixtures.interstellar.copy(released = "2014-11-07", scores = listOf(Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74"))),
+            "invite_card_upcoming" to Fixtures.sinners.copy(name = "The Further Mis-Adventures of Cliff Booth", released = "2099-11-26", scores = emptyList()),
+        ).forEach { (name, t) ->
+            val bmp = runBlocking { Story.invite(ctx, t.copy(poster = "https://example/${t.name}")) }
+            File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
         Images.fake = null
     }
 

@@ -281,6 +281,8 @@ private fun Hero(t: Title, onDelete: () -> Unit) {
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    var invite by remember { mutableStateOf(false) }
+    if (invite) InviteSheet(t) { invite = false }
     var menu by remember { mutableStateOf(false) }
     val surface = MaterialTheme.colorScheme.surface
     Box(Modifier.fillMaxWidth()) {
@@ -299,6 +301,11 @@ private fun Hero(t: Title, onDelete: () -> Unit) {
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = surface.copy(alpha = 0.7f), contentColor = MaterialTheme.colorScheme.onSurface),
                     ) { Icon(Icons.Rounded.MoreVert, "More") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Share with friends") },
+                            leadingIcon = { Icon(Icons.Rounded.Share, null) },
+                            onClick = { menu = false; invite = true },
+                        )
                         if (t.qid.isNotBlank()) {
                             DropdownMenuItem(
                                 text = { Text("Refresh details") },

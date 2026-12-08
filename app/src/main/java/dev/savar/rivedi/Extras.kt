@@ -8,7 +8,7 @@ import org.json.JSONObject
  * the [Title], so the page never waits or shifts. Deliberately small: Rivedi is a logger, not an encyclopedia (the
  * owner turned down cast, crew, awards and the like as "just a browser").
  */
-data class TitleExtras(val trailer: String = "", val scores: List<Score> = emptyList(), val imdb: String = "")
+data class TitleExtras(val trailer: String = "", val scores: List<Score> = emptyList(), val imdb: String = "", val released: String = "")
 
 object Extras {
     /** Reads a Wikidata entity's statements, preferred rank first, deprecated ones skipped. */
@@ -51,7 +51,34 @@ object Extras {
                 .maxByOrNull { it.third } ?: return@mapNotNull null
             Score(site, cleanScore(site, pick.second))
         }.sortedBy { ORDER.indexOf(it.source) }
-        return TitleExtras(trailer = c.string("P1651"), scores = scores, imdb = c.string("P345"))
+        return TitleExtras(trailer = c.string("P1651"), scores = scores, imdb = c.string("P345"), released = released(c))
+    }
+
+    private const val INDIA = "Q668"
+    private const val USA = "Q30"
+
+    /**
+     * The release date people here would go by: India's (P577 with place of publication P291 = India) if Wikidata has
+     * it, else the US's, else the earliest listed (often a festival premiere); for shows, the first air date (P580).
+     * As precise as Wikidata is: "2026-11-26", "2026-11" or "2026".
+     */
+    internal fun released(c: Claims): String {
+        data class D(val iso: String, val place: String?)
+        fun dates(p: String) = c.statements(p).mapNotNull { st ->
+            val v = c.value(st) as? JSONObject ?: return@mapNotNull null
+            val time = v.optString("time").removePrefix("+")
+            val iso = when (v.optInt("precision", 11)) {
+                in 11..14 -> time.take(10)
+                10 -> time.take(7)
+                9 -> time.take(4)
+                else -> return@mapNotNull null
+            }
+            if (iso.length < 4 || iso.startsWith("0000")) null else D(iso, c.qualifierId(st, "P291"))
+        }
+        val all = dates("P577").ifEmpty { dates("P580") }
+        return (all.filter { it.place == INDIA }.minByOrNull { it.iso }
+            ?: all.filter { it.place == USA }.minByOrNull { it.iso }
+            ?: all.minByOrNull { it.iso })?.iso.orEmpty()
     }
 
     internal fun cleanScore(site: String, v: String): String = when (site) {

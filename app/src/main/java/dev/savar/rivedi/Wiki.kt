@@ -131,6 +131,7 @@ object Wiki {
             scores = extra.scores,
             trailer = extra.trailer,
             imdb = extra.imdb,
+            released = extra.released,
             detailsAt = System.currentTimeMillis(),
         )
     }
@@ -206,7 +207,7 @@ object Wiki {
             .trim().replaceFirstChar { it.uppercase() }
 
     /** Bumped when [details] starts fetching something new, so saved titles refresh once. */
-    const val DETAILS_V = 3
+    const val DETAILS_V = 4
     /**
      * The article's lead section (kept, never shown whole: it can give the plot away) and its lead image. The page
      * shows only [premise], one sentence of set-up.
