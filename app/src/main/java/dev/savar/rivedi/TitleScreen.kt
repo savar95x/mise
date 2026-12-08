@@ -577,7 +577,7 @@ fun WatchCard(
     }
 }
 
-/** A caption and what's under it. */
+/** A caption and what is under it. */
 @Composable
 private fun Part(label: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
