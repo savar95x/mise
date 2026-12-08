@@ -62,14 +62,21 @@ class Screenshots {
 
     @Test fun diaryDark() { Fixtures.seed(); shot("diary_dark", ThemeMode.DARK) { RivediRoot(preview = true) } }
 
-    @Test fun diaryViews() {
+    private fun diaryPrefs(view: String?, sort: String?) = ctx.getSharedPreferences("diary", Context.MODE_PRIVATE).edit().clear()
+        .apply { view?.let { putString("view", it) }; sort?.let { putString("sort", it) } }.commit()
+
+    @Test fun diaryCompact() {
         Fixtures.seed()
-        val prefs = ctx.getSharedPreferences("diary", android.content.Context.MODE_PRIVATE)
-        prefs.edit().putString("view", "COMPACT").apply()
+        diaryPrefs("COMPACT", null)
         shot("diary_compact_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
-        prefs.edit().putString("view", "POSTERS").putString("sort", "RATING").apply()
+        diaryPrefs(null, null)
+    }
+
+    @Test fun diaryPostersRating() {
+        Fixtures.seed()
+        diaryPrefs("POSTERS", "RATING")
         shot("diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
-        prefs.edit().clear().apply()
+        diaryPrefs(null, null)
     }
 
     @Test fun diaryEmpty() {
