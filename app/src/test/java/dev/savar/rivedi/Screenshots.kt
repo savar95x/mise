@@ -68,7 +68,18 @@ class Screenshots {
         shot("diary_empty", ThemeMode.DARK, black = true) { RivediRoot(preview = true) }
     }
 
-    @Test fun watchlist() { Fixtures.seed(); shot("watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+    @Test fun watchlist() {
+        Fixtures.seed()
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID)
+        shot("watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+    }
+
+    @Test fun watchlistList() {
+        Fixtures.seed()
+        WatchlistPrefs.set(ctx, ListSort.YEAR_NEW, ListView.LIST)
+        shot("watchlist_list_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID)
+    }
 
     @Test fun titlePage() {
         Fixtures.seed()

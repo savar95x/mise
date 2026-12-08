@@ -236,4 +236,21 @@ class ModelTest {
         assertEquals(200, r.short.toInt())
         assertEquals(2000, r.short.toInt())
     }
+
+    @Test fun watchlistSections() {
+        val today = java.time.LocalDate.of(2026, 12, 8)
+        fun at(y: Int, m: Int) = java.time.LocalDate.of(y, m, 3).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val ts = listOf(
+            Title(id = "a", kind = Kind.MOVIE, name = "Alpha", year = 1952, watchlistAt = at(2026, 12)),
+            Title(id = "b", kind = Kind.MOVIE, name = "The Beta", year = 2017, watchlistAt = at(2026, 11)),
+            Title(id = "c", kind = Kind.MOVIE, name = "Gamma", year = 2014, watchlistAt = at(2026, 3)),
+            Title(id = "d", kind = Kind.MOVIE, name = "Delta", year = 2025, watchlistAt = at(2025, 6)),
+        )
+        assertEquals(
+            listOf("This month", "Last month", "March", "June 2025"),
+            sections(ts, ListSort.ADDED_NEW, today).map { it.first },
+        )
+        assertEquals(listOf("2020s", "2010s", "1950s"), sections(ts, ListSort.YEAR_NEW, today).map { it.first })
+        assertEquals(listOf("Alpha", "The Beta", "Delta", "Gamma"), sections(ts, ListSort.TITLE, today).single().second.map { it.name })
+    }
 }

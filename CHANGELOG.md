@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0] - 2026-12-08
+- Watchlist: sort and view (the button next to the filters). Sort by recently or first added, title, newest or
+  oldest release, or shortest first. Added-date orders get month headings (This month, Last month, October…),
+  release orders get decades. Three views: Grid, Large (two across) and List (small poster, title, year,
+  director, runtime and when you added it). Both are remembered.
+- The tap ripple on watchlist posters stays inside their rounded corners.
+
 ## [0.10.2] - 2026-12-08
 - Watch cards with a clear order of importance: your verdict is the card's title, with the date (and Rewatch)
   quieter under it; scores sit in one tonal block, big numbers over small names, three to a row; each section
