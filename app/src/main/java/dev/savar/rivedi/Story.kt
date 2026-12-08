@@ -424,46 +424,61 @@ object Story {
             })
         }
 
-        val pw = 420f
-        val px = (IW - pw) / 2
-        val rect = RectF(px, 88f, px + pw, 88f + pw * 1.5f)
-        drawPoster(c, poster, rect, 26f, title.name, bold)
-
-        var y = rect.bottom + 76f
-        if (title.genres.isNotEmpty()) {
-            val g = title.genres.take(2).joinToString("  ·  ").uppercase(Locale.ENGLISH)
-            val gp = paint(medium, 25f, withAlpha(CREAM, 0.62f)).apply { letterSpacing = 0.16f; textAlign = Paint.Align.CENTER }
-            c.drawText(TextUtils.ellipsize(g, gp, IW - 160f, TextUtils.TruncateAt.END).toString(), IW / 2f, y, gp)
-            y += 22f
-        } else {
-            y -= 30f
-        }
-        y += text(c, title.name, bold, if (title.name.length > 24) 58f else 70f, CREAM, 80f, y, IW - 160, 2, Layout.Alignment.ALIGN_CENTER)
+        // Measure first, so the whole block (poster, words, scores) sits centred, whatever the title's length.
+        val pw = 470f
+        val ph = pw * 1.5f
+        val textW = IW - 160
+        val titleSize = if (title.name.length > 24) 58f else 70f
         val facts = listOfNotNull(
             title.credit.split(", ").filter { it.isNotBlank() }.take(2).joinToString(" & ").takeIf { it.isNotBlank() },
             if (title.kind == Kind.TV) title.seasons?.let { "$it season" + if (it == 1) "" else "s" } else Fmt.runtime(title.runtime),
         ).joinToString("  ·  ")
+        val date = releaseLine(title)
+        val scores = (listOfNotNull(Imdb.rating(title.imdb)?.let { Score("IMDb", it) }) + title.scores).take(3)
+        fun h(text: String, tf: Typeface, size: Float, lines: Int) =
+            StaticLayout.Builder.obtain(text, 0, text.length, paint(tf, size, 0), textW).setMaxLines(lines).setLineSpacing(0f, 1.08f).build().height.toFloat()
+        val total = ph +
+            (if (title.genres.isNotEmpty()) 98f else 48f) +
+            h(title.name, bold, titleSize, 2) +
+            (if (facts.isNotBlank()) 10f + h(facts, regular, 33f, 1) else 0f) +
+            (if (date.isNotBlank()) 14f + h(date, medium, 33f, 1) else 0f) +
+            (if (scores.isNotEmpty()) 64f + 96f else 0f)
+        val top = maxOf(56f, (IH - total) / 2)
+
+        val px = (IW - pw) / 2
+        val rect = RectF(px, top, px + pw, top + ph)
+        drawPoster(c, poster, rect, 26f, title.name, bold)
+
+        var y = rect.bottom
+        if (title.genres.isNotEmpty()) {
+            y += 76f
+            val g = title.genres.take(2).joinToString("  ·  ").uppercase(Locale.ENGLISH)
+            val gp = paint(medium, 25f, withAlpha(CREAM, 0.62f)).apply { letterSpacing = 0.16f; textAlign = Paint.Align.CENTER }
+            c.drawText(TextUtils.ellipsize(g, gp, textW.toFloat(), TextUtils.TruncateAt.END).toString(), IW / 2f, y, gp)
+            y += 22f
+        } else {
+            y += 48f
+        }
+        y += text(c, title.name, bold, titleSize, CREAM, 80f, y, textW, 2, Layout.Alignment.ALIGN_CENTER)
         if (facts.isNotBlank()) {
             y += 10f
-            y += text(c, facts, regular, 33f, withAlpha(CREAM, 0.72f), 80f, y, IW - 160, 1, Layout.Alignment.ALIGN_CENTER)
+            y += text(c, facts, regular, 33f, withAlpha(CREAM, 0.72f), 80f, y, textW, 1, Layout.Alignment.ALIGN_CENTER)
         }
-        val date = releaseLine(title)
         if (date.isNotBlank()) {
             y += 14f
-            y += text(c, date, medium, 33f, CORAL, 80f, y, IW - 160, 1, Layout.Alignment.ALIGN_CENTER)
+            y += text(c, date, medium, 33f, CORAL, 80f, y, textW, 1, Layout.Alignment.ALIGN_CENTER)
         }
 
-        // Critics, as even columns along the bottom.
-        val scores = (listOfNotNull(Imdb.rating(title.imdb)?.let { Score("IMDb", it) }) + title.scores).take(3)
+        // Critics, as even columns under the rest.
         if (scores.isNotEmpty()) {
-            val top = maxOf(y + 44f, IH - 150f)
-            val colW = minOf(300f, (IW - 160f) / scores.size)
+            val st = y + 64f
+            val colW = minOf(280f, (IW - 160f) / scores.size)
             val x0 = (IW - colW * scores.size) / 2
             scores.forEachIndexed { i, sc ->
                 val cx = x0 + colW * i + colW / 2
-                c.drawText(sc.value, cx, top + 50f, paint(bold, 52f, CREAM).apply { textAlign = Paint.Align.CENTER })
-                c.drawText(sc.source, cx, top + 92f, paint(regular, 26f, withAlpha(CREAM, 0.6f)).apply { textAlign = Paint.Align.CENTER })
-                if (i > 0) c.drawRect(x0 + colW * i - 1f, top + 12f, x0 + colW * i + 1f, top + 92f, Paint().apply { color = withAlpha(CREAM, 0.18f) })
+                c.drawText(sc.value, cx, st + 46f, paint(bold, 52f, CREAM).apply { textAlign = Paint.Align.CENTER })
+                c.drawText(sc.source, cx, st + 88f, paint(regular, 26f, withAlpha(CREAM, 0.6f)).apply { textAlign = Paint.Align.CENTER })
+                if (i > 0) c.drawRect(x0 + colW * i - 1f, st + 8f, x0 + colW * i + 1f, st + 88f, Paint().apply { color = withAlpha(CREAM, 0.18f) })
             }
         }
         bmp
