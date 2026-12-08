@@ -123,9 +123,12 @@ internal fun sections(titles: List<Title>, sort: ListSort, today: LocalDate = Lo
     return out
 }
 
+/** Before 2001: not a real date (very old data or tests stored an order, not a time). */
+private const val SANE = 978_307_200_000L
+
 /** "This month", "Last month", "October", "October 2025". */
 internal fun monthHeading(at: Long?, today: LocalDate): String {
-    if (at == null || at <= 0) return "Earlier"
+    if (at == null || at < SANE) return "Earlier"
     val d = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
     val m = YearMonth.from(d)
     val now = YearMonth.from(today)
@@ -289,7 +292,7 @@ private fun TitleRow(t: Title, onClick: () -> Unit) {
             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val meta = Fmt.meta(t)
             if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            t.watchlistAt?.takeIf { it > 0 }?.let { at ->
+            t.watchlistAt?.takeIf { it >= SANE }?.let { at ->
                 val d = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
                 val today = LocalDate.now()
                 val whenAdded = when (java.time.temporal.ChronoUnit.DAYS.between(d, today)) {
