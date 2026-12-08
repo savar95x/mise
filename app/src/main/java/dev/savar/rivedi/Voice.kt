@@ -21,6 +21,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -471,17 +472,30 @@ internal class To16k(inRate: Int, private val channels: Int, private val sink: (
 
 /** One memo plays at a time. */
 object Player {
+    /** The memo that's loaded (playing or paused), or null. */
     var playing by mutableStateOf<String?>(null)
         private set
+    var paused by mutableStateOf(false)
+        private set
     var progress by mutableFloatStateOf(0f)
+        private set
+    var positionMs by mutableIntStateOf(0)
+        private set
+    var durationMs by mutableIntStateOf(0)
         private set
 
     private var mp: MediaPlayer? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var ticker: Job? = null
 
+    /** Plays [memo]; on the loaded memo, pauses or resumes. */
     fun toggle(ctx: Context, memo: Memo) {
-        if (playing == memo.file) { stop(); return }
+        val cur = mp
+        if (playing == memo.file && cur != null) {
+            if (cur.isPlaying) cur.pause() else cur.start()
+            paused = !cur.isPlaying
+            return
+        }
         stop()
         val f = Store.memoFile(ctx, memo)
         if (!f.exists()) return
@@ -495,14 +509,28 @@ object Player {
         }.getOrNull() ?: return
         mp = p
         playing = memo.file
+        paused = false
+        durationMs = runCatching { p.duration }.getOrDefault(memo.durationMs.toInt()).coerceAtLeast(1)
         ticker = scope.launch {
             while (isActive) {
-                val d = runCatching { p.duration }.getOrDefault(0)
-                progress = if (d > 0) runCatching { p.currentPosition }.getOrDefault(0).toFloat() / d else 0f
+                positionMs = runCatching { p.currentPosition }.getOrDefault(0)
+                progress = positionMs.toFloat() / durationMs
                 delay(100)
             }
         }
     }
+
+    /** Jumps to [fraction] of the loaded memo. */
+    fun seek(fraction: Float) {
+        val p = mp ?: return
+        val to = (fraction.coerceIn(0f, 1f) * durationMs).toInt()
+        runCatching { p.seekTo(to) }
+        positionMs = to
+        progress = fraction.coerceIn(0f, 1f)
+    }
+
+    /** Back or forward by [deltaMs]. */
+    fun skip(deltaMs: Int) = seek((positionMs + deltaMs).toFloat() / durationMs)
 
     fun stop() {
         ticker?.cancel()
@@ -510,7 +538,9 @@ object Player {
         mp?.let { runCatching { it.stop() }; it.release() }
         mp = null
         playing = null
+        paused = false
         progress = 0f
+        positionMs = 0
     }
 }
 

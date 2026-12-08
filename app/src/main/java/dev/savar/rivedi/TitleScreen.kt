@@ -2,6 +2,11 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Slider
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.VerticalDivider
@@ -407,7 +412,6 @@ fun WatchCard(
     open: Boolean = true,
 ) {
     var shown by remember(w.id) { mutableStateOf(open) }
-    var expanded by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val st = Store.settings
     val empty = !w.watching && w.tier == null && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() &&
@@ -479,22 +483,17 @@ fun WatchCard(
                     ).joinToString(" · ")
                     if (goingIn.isNotBlank() || w.mood.isNotBlank()) {
                         Part("Going in") {
-                            if (w.mood.isNotBlank()) Text(w.mood, style = MaterialTheme.typography.bodyLarge)
+                            if (w.mood.isNotBlank()) ExpandableText(w.mood, lines = 2)
                             if (goingIn.isNotBlank()) Text(goingIn, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                         }
                     }
                     if (w.thoughts.isNotBlank() || w.memos.isNotEmpty()) {
                         Part("Thoughts") {
-                            if (w.thoughts.isNotBlank()) {
-                                Text(
-                                    w.thoughts,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = if (expanded) Int.MAX_VALUE else 6,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable { expanded = !expanded },
-                                )
+                            if (w.thoughts.isNotBlank()) ExpandableText(w.thoughts, lines = 4)
+                            if (w.memos.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                Memos(w.memos)
                             }
-                            w.memos.forEachIndexed { i, m -> MemoRow(m, number = if (w.memos.size > 1) i + 1 else null) }
                         }
                     }
                     val how = st.dimensions.mapNotNull { w.context[it.id] }
@@ -537,57 +536,152 @@ fun Pill(text: String, strong: Boolean = false) {
     }
 }
 
-/** Play / pause a memo, with a wavy progress line while it plays. */
+/** Plays a memo, downloading it from Drive first if it was recorded on another phone. */
+private fun play(ctx: android.content.Context, nav: Nav, scope: kotlinx.coroutines.CoroutineScope, m: Memo, here: Boolean, onHere: () -> Unit) {
+    if (here) {
+        Player.toggle(ctx, m)
+    } else {
+        scope.launch {
+            if (Drive.fetch(ctx, m)) { onHere(); Player.toggle(ctx, m) } else nav.toast(Drive.error ?: "Couldn't get it from Drive")
+        }
+    }
+}
+
+/** A memo row for the log screen: play / pause, its length, and a scrubber while it's loaded. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MemoRow(m: Memo, number: Int? = null, onDelete: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
-    // Recorded on another phone: with Drive on, it downloads the first time you play it.
     var here by remember(m.file) { mutableStateOf(Store.memoFile(ctx, m).exists()) }
-    val fetching = Drive.downloading == m.file
-    val playing = Player.playing == m.file
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (fetching) {
-            LoadingIndicator(Modifier.size(48.dp))
-        } else {
-            IconButton(
-                onClick = {
-                    if (here) {
-                        Player.toggle(ctx, m)
-                    } else {
-                        scope.launch {
-                            if (Drive.fetch(ctx, m)) { here = true; Player.toggle(ctx, m) } else nav.toast(Drive.error ?: "Couldn't get it from Drive")
-                        }
-                    }
-                },
-                enabled = here || Drive.on,
-            ) {
-                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play")
-            }
-        }
-        Column(Modifier.weight(1f)) {
-            if (playing) {
-                LinearWavyProgressIndicator(progress = { Player.progress }, modifier = Modifier.fillMaxWidth().padding(end = 12.dp))
+    val loaded = Player.playing == m.file
+    val playing = loaded && !Player.paused
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).animateContentSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (Drive.downloading == m.file) {
+                LoadingIndicator(Modifier.size(48.dp))
             } else {
-                val where = when {
+                IconButton(onClick = { play(ctx, nav, scope, m, here) { here = true } }, enabled = here || Drive.on) {
+                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play")
+                }
+            }
+            Text(
+                (if (number != null) "Memo $number" else "Voice memo") + " · " + when {
                     here -> Fmt.duration(m.durationMs)
                     Drive.on -> Fmt.duration(m.durationMs) + " · in Drive"
                     else -> "on another phone"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (here || Drive.on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            trailing?.invoke()
+            if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, "Delete memo") }
+        }
+        if (loaded) MemoScrubber(Modifier.padding(bottom = 4.dp))
+    }
+}
+
+/**
+ * The memos of a watch, compact: one pill each ("▶ 1 · 3:49"), and one scrubber under them for whichever is
+ * loaded, with 10-second jumps either side.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@Composable
+fun Memos(memos: List<Memo>) {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            memos.forEachIndexed { i, m ->
+                var here by remember(m.file) { mutableStateOf(Store.memoFile(ctx, m).exists()) }
+                val loaded = Player.playing == m.file
+                val playing = loaded && !Player.paused
+                val enabled = here || Drive.on
+                Surface(
+                    onClick = { play(ctx, nav, scope, m, here) { here = true } },
+                    enabled = enabled,
+                    shape = RoundedCornerShape(50),
+                    color = if (loaded) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+                    contentColor = if (loaded) scheme.onSecondaryContainer else scheme.onSurface,
+                ) {
+                    Row(Modifier.heightIn(min = 40.dp).padding(start = 10.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (Drive.downloading == m.file) {
+                            LoadingIndicator(Modifier.size(20.dp))
+                        } else {
+                            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            listOfNotNull((i + 1).toString().takeIf { memos.size > 1 }, if (enabled) Fmt.duration(m.durationMs) else "on another phone").joinToString(" · "),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (enabled) LocalContentColor.current else scheme.onSurfaceVariant,
+                        )
+                        if (!here && Drive.on && Drive.downloading != m.file) {
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Rounded.CloudDownload, "In Drive", Modifier.size(16.dp), tint = scheme.onSurfaceVariant)
+                        }
+                    }
                 }
-                Text(
-                    (if (number != null) "Memo $number" else "Voice memo") + " · " + where,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (here || Drive.on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
-        trailing?.invoke()
-        if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, "Delete memo") }
+        if (memos.any { it.file == Player.playing }) MemoScrubber()
+    }
+}
+
+/** Drag anywhere in the loaded memo, or jump 10 seconds back or forward. */
+@Composable
+fun MemoScrubber(modifier: Modifier = Modifier) {
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { Player.skip(-10_000) }) { Icon(Icons.Rounded.Replay10, "Back 10 seconds") }
+            Slider(
+                value = drag ?: Player.progress,
+                onValueChange = { drag = it },
+                onValueChangeFinished = { drag?.let(Player::seek); drag = null },
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { Player.skip(10_000) }) { Icon(Icons.Rounded.Forward10, "Forward 10 seconds") }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 52.dp)) {
+            val at = drag?.let { (it * Player.durationMs).toLong() } ?: Player.positionMs.toLong()
+            Text(Fmt.duration(at), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            Text(Fmt.duration(Player.durationMs.toLong()), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * Long text, cut to [lines] with a quiet "More" under it; tapping either opens it in place (no ripple: it's
+ * text, not a button).
+ */
+@Composable
+fun ExpandableText(text: String, lines: Int, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium) {
+    var open by remember(text) { mutableStateOf(false) }
+    var cut by remember(text) { mutableStateOf(false) }
+    val toggle = Modifier.clickable(interactionSource = null, indication = null, enabled = cut || open) { open = !open }
+    Column(Modifier.animateContentSize()) {
+        Text(
+            text,
+            style = style,
+            maxLines = if (open) Int.MAX_VALUE else lines,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!open) cut = it.hasVisualOverflow },
+            modifier = toggle,
+        )
+        if (cut || open) {
+            Text(
+                if (open) "Less" else "More",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = toggle.padding(top = 4.dp),
+            )
+        }
     }
 }

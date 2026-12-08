@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1] - 2026-12-08
+- Calmer watch cards: state of mind and thoughts show a few lines with a quiet "More" (no ripple on text), in
+  the regular body size.
+- Voice memos are compact pills (▶ 1 · 3:49), and the one playing gets a scrubber: drag anywhere, or jump 10
+  seconds back or forward. Tapping a playing memo pauses it; tapping again carries on from there. The log screen
+  gets the same scrubber.
+
 ## [0.10.0] - 2026-12-08
 - One sync: **Sync with Google Drive** now carries your whole journal (titles, watches, thoughts, scores) as well
   as your voice memos, in the same hidden folder in your own Drive that only Rivedi can read. Supabase sync is
