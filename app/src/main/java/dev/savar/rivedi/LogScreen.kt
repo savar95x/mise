@@ -1,0 +1,685 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package dev.savar.rivedi
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDate
+import java.util.UUID
+
+/**
+ * Log (or edit) one watch. The heart of it is "Talk about it": one tap records a voice memo and, on Android 13+,
+ * writes what you say into Thoughts as you speak. Everything else is optional.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previewRecording: Boolean = false) {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    val t = Store.title(titleId)
+    if (t == null) {
+        LaunchedEffect(Unit) { nav.back() }
+        return
+    }
+    val existing = remember { watchId?.let { Store.watch(it) } }
+    var draft by remember {
+        mutableStateOf(
+            existing?.let { if (finish) it.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY) else it }
+                ?: Watch(titleId = titleId),
+        )
+    }
+    val recordedHere = remember { mutableStateListOf<Memo>() }
+    val removed = remember { mutableStateListOf<Memo>() }
+    var datePicker by remember { mutableStateOf(false) }
+    var discard by remember { mutableStateOf(false) }
+    val settings = Store.settings
+    var savePreset by remember { mutableStateOf(false) }
+    var addOption by remember { mutableStateOf<Dimension?>(null) }
+    val dirty = draft != (existing ?: Watch(id = draft.id, titleId = titleId, day = draft.day, createdAt = draft.createdAt, updatedAt = draft.updatedAt)) ||
+        recordedHere.isNotEmpty() || removed.isNotEmpty()
+
+    // ---------- voice ----------
+    val recorder = remember { Recorder() }
+    var transcriber by remember { mutableStateOf<Transcriber?>(null) }
+    var partial by remember { mutableStateOf(if (previewRecording) "and the organ in the docking scene" else "") }
+    var voiceNote by remember { mutableStateOf<String?>(null) }
+    var file by remember { mutableStateOf<File?>(null) }
+    var transcribing by remember { mutableStateOf<String?>(null) } // memo file being transcribed
+    val recording = recorder.recording || previewRecording
+
+    fun appendThought(seg: String) {
+        val s = seg.trim().replaceFirstChar { it.uppercase() }
+        if (s.isEmpty()) return
+        val cur = draft.thoughts.trimEnd()
+        val joined = when {
+            cur.isEmpty() -> s
+            cur.endsWith('.') || cur.endsWith('!') || cur.endsWith('?') -> "$cur $s"
+            else -> "$cur. $s"
+        }
+        draft = draft.copy(thoughts = joined)
+    }
+
+    fun newTranscriber(onDone: () -> Unit = {}): Transcriber = Transcriber(
+        ctx, Store.settings.speechLang,
+        onPartial = { partial = it },
+        onSegment = { appendThought(it) },
+        onDone = { err ->
+            if (err != null) voiceNote = err
+            transcriber = null
+            onDone()
+        },
+    )
+
+    fun startRecording() {
+        Player.stop()
+        voiceNote = null
+        val f = File(Store.memoDir(ctx), UUID.randomUUID().toString() + "." + Recorder.extension)
+        val tr = if (Transcriber.supported(ctx)) newTranscriber() else null
+        val live = tr?.start() == true
+        transcriber = if (live) tr else null
+        if (!live) voiceNote = "Live transcript isn't available on this phone. Your memo is still saved."
+        if (!recorder.start(f) { b, n -> tr?.feed(b, n) }) {
+            tr?.destroy()
+            transcriber = null
+            voiceNote = "Couldn't open the microphone"
+            return
+        }
+        file = f
+    }
+
+    fun stopRecording() {
+        val f = file ?: return
+        file = null
+        scope.launch {
+            val ms = withContext(Dispatchers.IO) { recorder.stop() }
+            transcriber?.finish()
+            if (ms != null && ms >= 700) {
+                val m = Memo(f.name, ms, System.currentTimeMillis())
+                recordedHere += m
+                draft = draft.copy(memos = draft.memos + m)
+            } else {
+                f.delete()
+                if (ms == null) voiceNote = "Recording failed"
+            }
+        }
+    }
+
+    fun transcribe(m: Memo) {
+        if (transcribing != null || recording) return
+        val tr = newTranscriber { transcribing = null }
+        if (!tr.start()) { voiceNote = "Transcription isn't available on this phone"; return }
+        transcriber = tr
+        transcribing = m.file
+        scope.launch(Dispatchers.IO) {
+            runCatching { Pcm.decode(Store.memoFile(ctx, m)) { b, n -> tr.feedWaiting(b, n) } }
+            tr.finish()
+        }
+    }
+
+    val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) startRecording() else voiceNote = "Rivedi needs the microphone to record"
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            if (recorder.recording) {
+                val f = file
+                Thread { recorder.stop(); if (f != null && f.name !in draft.memos.map { it.file }) f.delete() }.start()
+            }
+            transcriber?.destroy()
+            Player.stop()
+        }
+    }
+
+    fun close(save: Boolean) {
+        if (recorder.recording) stopRecording()
+        if (save) {
+            removed.forEach { Store.memoFile(ctx, it).delete() }
+            Drive.forget(removed.map { it.file })
+            Store.saveWatch(draft)
+            Drive.syncSoon(ctx)
+            if (existing == null && !draft.watching) nav.storyFor = draft.id
+            nav.afterSave(titleId)
+            nav.toast(
+                when {
+                    draft.watching -> "Saved under Watching"
+                    existing == null -> "Logged"
+                    else -> "Saved"
+                },
+            )
+        } else {
+            recordedHere.forEach { Store.memoFile(ctx, it).delete() }
+            nav.back()
+        }
+    }
+
+    BackHandler { if (dirty) discard = true else close(false) }
+
+    Page(
+        if (existing == null) "Log" else "Edit",
+        onBack = { if (dirty) discard = true else close(false) },
+        actions = { TextButton(onClick = { close(true) }, enabled = !recording) { Text("Save") } },
+    ) { pad ->
+        Column(
+            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            // What and when.
+            Group {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Poster(t, 44.dp, corner = 8.dp, showName = false)
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(Fmt.meta(t), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                item { NavRow(Icons.Rounded.CalendarMonth, if (draft.watching) "Started" else "Watched", Fmt.watched(draft)) { datePicker = true } }
+                if (t.kind == Kind.TV) {
+                    item {
+                        Pad {
+                            Text("Seasons", style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.height(8.dp))
+                            // Wikidata's season count when known; otherwise one more than the highest picked, so
+                            // there's always a next one to tap.
+                            val count = maxOf(t.seasons ?: ((draft.seasons.maxOrNull() ?: 0) + 1), draft.seasons.maxOrNull() ?: 0, 1)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Chip(draft.whole, { draft = draft.copy(whole = !draft.whole, seasons = emptyList()) }) { Text("Whole show") }
+                                (1..count).forEach { n ->
+                                    Chip(n in draft.seasons, {
+                                        val next = if (n in draft.seasons) draft.seasons - n else (draft.seasons + n).sorted()
+                                        draft = draft.copy(seasons = next, whole = false)
+                                    }) { Text("$n") }
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedTextField(
+                                draft.episodes, { draft = draft.copy(episodes = it) },
+                                label = { Text("Episodes · optional") },
+                                placeholder = { Text("Ep 1–4, the finale…") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    item {
+                        SwitchRow(
+                            "Still watching",
+                            draft.watching,
+                            icon = Icons.Rounded.PlayCircle,
+                            summary = if (draft.watching) "Shows under Watching in your diary until you finish it" else "Halfway through? Log it now, finish it later",
+                        ) { on ->
+                            // Turning it off means you just finished: that's today.
+                            draft = if (on) draft.copy(watching = true) else draft.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY)
+                        }
+                    }
+                }
+            }
+
+            // Talk about it.
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp).animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (recording) "Listening…" else "Talk about it",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        if (recording) Fmt.duration(recorder.elapsedMs) else "What worked, what didn't, how you felt walking out",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    val pulse by animateFloatAsState(if (recording) 1f + recorder.level * 0.35f else 1f, label = "pulse")
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(104.dp)) {
+                        if (recording) {
+                            Box(Modifier.size(80.dp).scale(pulse * 1.18f).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)))
+                        }
+                        FilledIconButton(
+                            onClick = {
+                                when {
+                                    recording -> stopRecording()
+                                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> startRecording()
+                                    else -> mic.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
+                            enabled = transcribing == null,
+                            modifier = Modifier.size(80.dp),
+                            colors = if (recording) IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
+                            else IconButtonDefaults.filledIconButtonColors(),
+                        ) {
+                            Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.Mic, if (recording) "Stop" else "Record", Modifier.size(36.dp))
+                        }
+                    }
+                    if (partial.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(partial, style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    voiceNote?.let {
+                        Spacer(Modifier.height(12.dp))
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (draft.memos.isNotEmpty()) {
+                        Spacer(Modifier.height(16.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            draft.memos.forEachIndexed { i, m ->
+                                MemoRow(
+                                    m,
+                                    number = if (draft.memos.size > 1) i + 1 else null,
+                                    onDelete = if (recording) null else ({
+                                        Player.stop()
+                                        draft = draft.copy(memos = draft.memos - m)
+                                        if (recordedHere.remove(m)) Store.memoFile(ctx, m).delete() else removed += m
+                                    }),
+                                    trailing = {
+                                        if (Transcriber.supported(ctx) && !recording) {
+                                            if (transcribing == m.file) {
+                                                LoadingIndicator(Modifier.size(40.dp))
+                                            } else {
+                                                IconButton(onClick = { transcribe(m) }, enabled = transcribing == null) {
+                                                    Icon(Icons.Rounded.Subtitles, "Transcribe into Thoughts")
+                                                }
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                draft.thoughts, { draft = draft.copy(thoughts = it) },
+                label = { Text("Thoughts") },
+                placeholder = { Text("Speak above, or type") },
+                minLines = 4,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Section("Verdict") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Tier.entries.forEach { tier ->
+                        Chip(draft.tier == tier, { draft = draft.copy(tier = if (draft.tier == tier) null else tier) }) { Text(tier.label) }
+                    }
+                }
+            }
+
+            // Scores: the first one (Engagement) is always out; the rest are chips you tap to rate.
+            val axes = settings.activeAxes + settings.axes.filter { !it.on && it.id in draft.scores }
+            if (axes.isNotEmpty()) {
+                var opened by remember { mutableStateOf(draft.scores.keys + axes.first().id) }
+                Section("Scores") {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        axes.filter { it.id in opened }.forEach { a ->
+                            SlideRating(a.label, draft.scores[a.id]) { v ->
+                                draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
+                            }
+                        }
+                        val more = axes.filter { it.id !in opened }
+                        if (more.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                more.forEach { a ->
+                                    AssistChip(onClick = { opened = opened + a.id }, label = { Text(a.label) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Going in: you, before the film.
+            Section("Going in") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Pick("Wanted", Watching.WANTED, draft.wanted) { draft = draft.copy(wanted = it) }
+                    Pick("Energy", Watching.ENERGY, draft.energy) { draft = draft.copy(energy = it) }
+                    OutlinedTextField(
+                        draft.mood, { draft = draft.copy(mood = it) },
+                        label = { Text("State of mind") },
+                        placeholder = { Text("Wiped out after a long week, wanted something huge") },
+                        minLines = 2,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            // How you watched: a saved setup in one tap, or each part on its own. Your own options via "+".
+            Section("How you watched") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (settings.presets.isNotEmpty() || draft.context.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            settings.presets.forEach { p ->
+                                Chip(draft.context == p.values, { draft = draft.copy(context = p.values) }) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.Bookmark, null, Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(p.name)
+                                    }
+                                }
+                            }
+                            if (draft.context.isNotEmpty() && settings.presets.none { it.values == draft.context }) {
+                                AssistChip(onClick = { savePreset = true }, label = { Text("Save as setup") }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                            }
+                        }
+                    }
+                    settings.dimensions.forEach { d ->
+                        Pick(d.label, d.options, draft.context[d.id].orEmpty(), onAdd = { addOption = d }) { v ->
+                            draft = draft.copy(context = if (v.isBlank()) draft.context - d.id else draft.context + (d.id to v))
+                        }
+                    }
+                }
+            }
+
+            // What the film asks of you: notes to your future self.
+            Section("What it asks of you") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Pick("Effort", Watching.EFFORT, draft.effort) { draft = draft.copy(effort = it) }
+                    Pick("Best with", Watching.BEST_WITH, draft.bestWith) { draft = draft.copy(bestWith = it) }
+                }
+            }
+
+            OutlinedTextField(
+                draft.line, { draft = draft.copy(line = it.take(120)) },
+                label = { Text("A line for your story · optional") },
+                supportingText = { Text("The only words that ever leave the app. Your thoughts stay private.") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Button(onClick = { close(true) }, enabled = !recording, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Text(if (existing == null) "Save to diary" else "Save")
+            }
+        }
+    }
+
+    if (datePicker) {
+        WhenSheet(draft, onDismiss = { datePicker = false }) { day, precision ->
+            draft = draft.copy(day = day, precision = precision)
+            datePicker = false
+        }
+    }
+    if (savePreset) {
+        TextDialog("Save this setup", "Name", "My room", onDismiss = { savePreset = false }) { name ->
+            Store.updateSettings(ctx) { st -> st.copy(presets = st.presets.filter { it.name != name } + Preset(name, draft.context)) }
+            savePreset = false
+        }
+    }
+    addOption?.let { d ->
+        TextDialog("Add to ${d.label}", d.label, "", onDismiss = { addOption = null }) { v ->
+            Store.updateSettings(ctx) { st ->
+                val cur = st.dimensions.first { it.id == d.id }.options
+                st.copy(options = st.options + (d.id to (cur.filter { it != v } + v)))
+            }
+            draft = draft.copy(context = draft.context + (d.id to v))
+            addOption = null
+        }
+    }
+    if (discard) {
+        AlertDialog(
+            onDismissRequest = { discard = false },
+            title = { Text("Discard this log?") },
+            text = { Text(if (recordedHere.isNotEmpty()) "The voice memos you just recorded will be deleted too." else "Your changes won't be saved.") },
+            confirmButton = { TextButton(onClick = { discard = false; close(false) }) { Text("Discard") } },
+            dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } },
+        )
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+        Box(Modifier.padding(horizontal = 4.dp)) { content() }
+    }
+}
+
+/**
+ * 1 to 10 in half points on a slider, with a tick you can feel at each half. Blank until you touch it (the track
+ * stays faint and the value reads "–"); the × clears it again.
+ */
+@Composable
+private fun SlideRating(label: String, value: Float?, onChange: (Float?) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp).heightIn(min = 40.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                value?.let(Scores::text) ?: "–",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (value == null) scheme.onSurfaceVariant else scheme.primary,
+            )
+            if (value != null) {
+                IconButton(onClick = { onChange(null) }, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.Close, "Clear", Modifier.size(18.dp)) }
+            } else {
+                Spacer(Modifier.width(40.dp))
+            }
+        }
+        Slider(
+            value = value ?: 1f,
+            onValueChange = { v ->
+                val snapped = Scores.snap(v)
+                if (snapped != value) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onChange(snapped)
+            },
+            valueRange = 1f..10f,
+            steps = 17,
+            colors = if (value == null) {
+                SliderDefaults.colors(
+                    thumbColor = scheme.outline,
+                    activeTrackColor = scheme.surfaceContainerHighest,
+                    inactiveTrackColor = scheme.surfaceContainerHighest,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent,
+                )
+            } else {
+                // Halves are felt (haptics) rather than drawn: 19 dots on a track is noise.
+                SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
+            },
+        )
+    }
+}
+
+/** One choice from a few, as chips; tap the chosen one again to clear. [onAdd] shows a "+" chip for your own. */
+@Composable
+private fun Pick(label: String, options: List<String>, value: String, onAdd: (() -> Unit)? = null, onPick: (String) -> Unit) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // A value no longer in the list (renamed or removed) still shows, so it can be seen and cleared.
+            (options + listOfNotNull(value.takeIf { it.isNotBlank() && it !in options })).forEach { o ->
+                Chip(value == o, { onPick(if (value == o) "" else o) }) { Text(o) }
+            }
+            if (onAdd != null) {
+                AssistChip(onClick = onAdd, label = { Icon(Icons.Rounded.Add, "Add your own", Modifier.size(18.dp)) })
+            }
+        }
+    }
+}
+
+/** When it was watched: an exact day, just the year, or not known. */
+@Composable
+private fun WhenSheet(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, precision: Precision) -> Unit) {
+    val today = LocalDate.now()
+    var mode by remember { mutableStateOf(w.precision) }
+    var year by remember { mutableIntStateOf(w.year ?: today.year) }
+    val dateState = rememberDatePickerState(
+        initialSelectedDateMillis = (if (w.dated) w.day else today.toEpochDay()) * 86_400_000L,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / 86_400_000L <= today.toEpochDay()
+            override fun isSelectableYear(year: Int) = year <= today.year
+        },
+    )
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Text("When did you watch it?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
+            Segmented(
+                Precision.entries, mode,
+                {
+                    when (it) {
+                        Precision.DAY -> "Date"
+                        Precision.YEAR -> "Year"
+                        Precision.UNKNOWN -> "Don't know"
+                    }
+                },
+            ) { mode = it }
+            Spacer(Modifier.height(8.dp))
+            when (mode) {
+                Precision.DAY -> DatePicker(dateState, title = null, headline = null, showModeToggle = false)
+                Precision.YEAR -> {
+                    val years = (today.year downTo 1930).toList()
+                    val list = rememberLazyListState(initialFirstVisibleItemIndex = (years.indexOf(year) - 2).coerceAtLeast(0))
+                    LazyColumn(Modifier.fillMaxWidth().height(320.dp), state = list) {
+                        items(years) { y ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).selectable(selected = y == year, role = Role.RadioButton) { year = y }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = y == year, onClick = null)
+                                Spacer(Modifier.width(16.dp))
+                                Text(y.toString(), style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+                Precision.UNKNOWN -> Text(
+                    "It goes under Earlier in your diary and isn't counted in any year. You can add the date later.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = {
+                    when (mode) {
+                        Precision.DAY -> onPick((dateState.selectedDateMillis ?: (today.toEpochDay() * 86_400_000L)) / 86_400_000L, Precision.DAY)
+                        Precision.YEAR -> onPick(LocalDate.of(year, 1, 1).toEpochDay(), Precision.YEAR)
+                        Precision.UNKNOWN -> onPick(0, Precision.UNKNOWN)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) { Text("Done") }
+        }
+    }
+}
+
+/** A one-field dialog: a name for a setup, a new option, a new score. */
+@Composable
+fun TextDialog(title: String, label: String, placeholder: String, initial: String = "", onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                text, { text = it.take(40) },
+                label = { Text(label) },
+                placeholder = { if (placeholder.isNotBlank()) Text(placeholder) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

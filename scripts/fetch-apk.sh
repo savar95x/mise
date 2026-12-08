@@ -4,10 +4,10 @@
 # Note: through some proxies `gh release download <tag>` fails while the no-tag (latest) form works.
 set -euo pipefail
 mkdir -p out
-rm -f out/Mise-*.apk
+rm -f out/Rivedi-*.apk
 if [ $# -ge 1 ]; then
   gh release download "$1" --pattern '*.apk' --dir out --clobber
 else
   gh release download --pattern '*.apk' --dir out --clobber
 fi
-ls -la out/Mise-*.apk
+ls -la out/Rivedi-*.apk

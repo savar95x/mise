@@ -1,0 +1,198 @@
+package dev.savar.rivedi
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Not real tests: renders the main screens to PNG (build/shots) so they can be reviewed in CI without a phone.
+ * Run by .github/workflows/screenshots.yml; fetch with scripts/shots.sh.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h914dp-xxhdpi")
+class Screenshots {
+    @get:Rule val compose = createComposeRule()
+
+    private val ctx: Context get() = ApplicationProvider.getApplicationContext()
+    private val out = File(System.getProperty("shots.dir") ?: "build/shots").apply { mkdirs() }
+
+    private fun shot(name: String, mode: ThemeMode, black: Boolean = false, content: @Composable () -> Unit) {
+        ThemePrefs.force(mode, black)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { content() } }
+        compose.mainClock.advanceTimeBy(1_000)
+        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** A page on its own, with navigation wired to nothing. */
+    @Composable
+    private fun WithNav(content: @Composable () -> Unit) {
+        val scope = rememberCoroutineScope()
+        val nav = remember { Nav(mutableStateListOf(), SnackbarHostState(), scope) }
+        CompositionLocalProvider(LocalNav provides nav) { content() }
+    }
+
+    @Test fun diaryLight() { Fixtures.seed(); shot("diary_light", ThemeMode.LIGHT) { RivediRoot(preview = true) } }
+
+    @Test fun diaryDark() { Fixtures.seed(); shot("diary_dark", ThemeMode.DARK) { RivediRoot(preview = true) } }
+
+    @Test fun diaryEmpty() {
+        Images.offline = true
+        Store.seed(emptyList(), emptyList())
+        shot("diary_empty", ThemeMode.DARK, black = true) { RivediRoot(preview = true) }
+    }
+
+    @Test fun watchlist() { Fixtures.seed(); shot("watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+
+    @Test fun titlePage() {
+        Fixtures.seed()
+        shot("title_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2600dp-xxhdpi")
+    fun titlePageFull() {
+        Fixtures.seed()
+        shot("title_full_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
+    }
+
+    @Test fun titlePageLight() {
+        Fixtures.seed()
+        shot("title_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
+    }
+
+    @Test fun titleShow() {
+        Fixtures.seed()
+        shot("title_show_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.andor.id)) }
+    }
+
+    @Test fun pastSheet() {
+        Fixtures.seed()
+        shot("past_sheet_dark", ThemeMode.DARK) { RivediRoot(preview = true, startSearch = SearchFor.PAST) }
+    }
+
+    @Test fun logShowWatching() {
+        Fixtures.seed()
+        shot("log_show_watching_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.andor.id, "w6") } }
+    }
+
+    @Test fun logRecording() {
+        Fixtures.seed()
+        shot("log_recording_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.interstellar.id, "w1", previewRecording = true) } }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h3400dp-xxhdpi")
+    fun logFull() {
+        Fixtures.seed()
+        shot("log_full_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.interstellar.id, "w1") } }
+    }
+
+    @Test fun logNewShow() {
+        Fixtures.seed()
+        shot("log_new_show_light", ThemeMode.LIGHT) { WithNav { LogScreen(Fixtures.arcane.id, null) } }
+    }
+
+    @Test fun settingsDrive() {
+        Fixtures.seed()
+        Drive.seed(on = true, email = "savar@gmail.com", inDrive = 23, lastSync = System.currentTimeMillis() - 120_000)
+        shot("settings_drive_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.SETTINGS) }
+        Drive.seed(on = false)
+    }
+
+    @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.SETTINGS) } }
+
+    @Test fun scoresPage() { Fixtures.seed(); shot("scores_dark", ThemeMode.DARK, black = true) { WithNav { ScoresScreen() } } }
+
+    @Test fun watchingPage() {
+        Fixtures.seed()
+        Store.seed(Fixtures.titles, Fixtures.watches, Settings(presets = listOf(Preset("My room", mapOf("screen" to "Laptop", "sound" to "Speaker", "light" to "Dark", "company" to "Alone")))))
+        shot("watching_dark", ThemeMode.DARK, black = true) { WithNav { WatchingScreen() } }
+    }
+
+    @Test fun syncPage() { Fixtures.seed(); shot("sync_light", ThemeMode.LIGHT) { WithNav { SyncScreen() } } }
+
+    @Test fun update() {
+        Fixtures.seed()
+        Updater.force(Updater.State.Available(Updater.Release("0.1.1", "- Faster", "", 2_740_000)))
+        shot("diary_update", ThemeMode.DARK) { RivediRoot(preview = true) }
+        Updater.force(Updater.State.Idle)
+    }
+
+    @Test fun storyCard() {
+        Fixtures.seed()
+        Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }
+        val w = Fixtures.watchInterstellar
+        val show = Fixtures.watches.first { it.titleId == Fixtures.arcane.id }
+        val sinners = Fixtures.watches.first { it.titleId == Fixtures.sinners.id }
+        val all = StoryOptions(tier = true)
+        listOf(
+            Triple("story_poster", StoryOptions(StoryTemplate.POSTER, tier = true), Fixtures.interstellar to w),
+            Triple("story_ticket", all.copy(template = StoryTemplate.TICKET), Fixtures.interstellar to w),
+            Triple("story_placard", all.copy(template = StoryTemplate.PLACARD), Fixtures.interstellar to w),
+            Triple("story_ticket_sinners", StoryOptions(StoryTemplate.TICKET), Fixtures.sinners to sinners),
+            Triple("story_placard_show", StoryOptions(StoryTemplate.PLACARD), Fixtures.arcane to show),
+            Triple("story_poster_show", StoryOptions(), Fixtures.arcane to show),
+        ).forEach { (name, opt, tw) ->
+            val (t, watch) = tw
+            val bmp = runBlocking { Story.render(ctx, t.copy(poster = "https://example/${t.name}"), watch, opt) }
+            File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        Images.fake = null
+    }
+
+    /** A stand-in one-sheet: dusk gradient, a sun, the title. Real posters come from Wikipedia on the phone. */
+    private fun fakePoster(url: String): Bitmap {
+        val b = Bitmap.createBitmap(500, 750, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        val h = url.hashCode()
+        val top = android.graphics.Color.rgb(20 + (h and 31), 30, 60 + (h shr 5 and 63))
+        c.drawRect(0f, 0f, 500f, 750f, android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 0f, 750f, intArrayOf(top, 0xFFC86A3C.toInt(), 0xFF120C0A.toInt()), floatArrayOf(0f, 0.62f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        })
+        c.drawCircle(250f, 430f, 120f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF3D3A0.toInt() })
+        c.drawRect(0f, 520f, 500f, 750f, android.graphics.Paint().apply { color = 0xFF120C0A.toInt() })
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFEFE6D8.toInt(); textSize = 40f; letterSpacing = 0.3f; textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true
+        }
+        c.drawText(url.substringAfterLast('/').uppercase(), 250f, 640f, p)
+        return b
+    }
+
+    @Test fun appIcons() {
+        Fixtures.seed()
+        shot("app_icons", ThemeMode.DARK) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                AppIcon.entries.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { row.forEach { IconTile(it, 96.dp) } }
+                }
+            }
+        }
+    }
+}

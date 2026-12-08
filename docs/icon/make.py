@@ -1,5 +1,5 @@
 """
-Mise's switchable launcher icons. Each mark is drawn in the 108-unit adaptive-icon canvas with the family
+Rivedi's switchable launcher icons. Each mark is drawn in the 108-unit adaptive-icon canvas with the family
 palette (#1C1C1E tile, cream #EEE7DC, coral #E2957A, 8.2 strokes), then scaled to ~80 px on an OxygenOS home
 screen and optically centred (half-way between its outline's centre and its centre of mass).
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.0] - 2026-12-08
+- Mise is now **Rivedi** (Italian: "see again"). New name, new package (`dev.savar.rivedi`), new repository
+  (github.com/savar95x/rivedi). Android treats it as a different app, so it installs next to Mise instead of
+  updating it: in Mise, Settings → Back up everything; in Rivedi, Restore from backup; then uninstall Mise.
+- Sync uses a new table, `rivedi_items`: run the setup SQL from Rivedi's sync page once. Your journal uploads
+  again from the phone after you restore the backup.
+- Google Drive: when Google asks you to approve again (every 7 days while the Cloud project is in Testing),
+  memos wait on the phone and Settings shows a one-tap Reconnect Google Drive.
+- Story cards save to Pictures/Rivedi; backups are named Rivedi-<date>.zip (Mise backups still restore).
+
 ## [0.8.0] - 2026-12-08
 - Voice memos in Google Drive (Settings → Sync and backup). They go to a hidden folder in your own Drive that only
   Mise can read, using your Drive storage. New memos upload after you save; memos you delete are removed from

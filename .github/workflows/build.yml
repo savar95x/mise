@@ -1,4 +1,4 @@
-name: Build Mise
+name: Build Rivedi
 
 # Every push to main is build-checked. A GitHub Release is published only when
 # version.properties holds a version that hasn't been released yet.
@@ -65,12 +65,12 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-log
 
       - name: Name APK
-        run: cp app/build/outputs/apk/release/app-release.apk "Mise-${{ steps.version.outputs.name }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "Rivedi-${{ steps.version.outputs.name }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Mise-${{ steps.version.outputs.name }}-${{ github.sha }}
-          path: Mise-*.apk
+          name: Rivedi-${{ steps.version.outputs.name }}-${{ github.sha }}
+          path: Rivedi-*.apk
 
       - name: Release notes from CHANGELOG.md
         if: steps.version.outputs.release == 'true'
@@ -90,7 +90,7 @@ jobs:
         with:
           tag_name: v${{ steps.version.outputs.name }}
           target_commitish: ${{ github.sha }}
-          name: Mise ${{ steps.version.outputs.name }}
+          name: Rivedi ${{ steps.version.outputs.name }}
           body_path: notes.md
-          files: Mise-*.apk
+          files: Rivedi-*.apk
           make_latest: true

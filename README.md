@@ -1,4 +1,4 @@
-# Mise
+# Rivedi
 
 A private journal for what you watch: films and shows, one place.
 
@@ -17,4 +17,4 @@ A private journal for what you watch: films and shows, one place.
 Search and details come from [Wikipedia](https://en.wikipedia.org) and [Wikidata](https://www.wikidata.org)
 (CC0): no key or account needed.
 
-Install the APK from [Releases](../../releases). Mise updates itself from there.
+Install the APK from [Releases](../../releases). Rivedi updates itself from there.

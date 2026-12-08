@@ -17,11 +17,11 @@ val appVersionCode: Int = appVersionName.split(".").map { it.toInt() }.let { (ma
 }
 
 android {
-    namespace = "dev.savar.mise"
+    namespace = "dev.savar.rivedi"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "dev.savar.mise"
+        applicationId = "dev.savar.rivedi"
         minSdk = 29
         targetSdk = 36
         versionCode = appVersionCode
