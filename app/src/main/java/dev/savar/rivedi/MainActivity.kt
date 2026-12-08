@@ -60,7 +60,6 @@ class RivediApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Store.load(this)
-        Sync.load(this)
         Imdb.load(this)
         Drive.load(this)
     }
@@ -77,7 +76,6 @@ sealed interface Route {
     data class TitlePage(val id: String) : Route
     /** [finish]: a show marked "still watching" is being finished, so it opens with today's date and watching off. */
     data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
-    data object SyncPage : Route
     data object ScoresPage : Route
     data object WatchingPage : Route
 }
@@ -116,7 +114,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Store.load(this)
-        Sync.load(this)
         setContent { RivediTheme { RivediRoot() } }
     }
 
@@ -144,9 +141,8 @@ fun RivediRoot(
     if (!preview) LifecycleResumeEffect(Unit) {
         Updater.checkIfDue(ctx)
         Updater.resumeAfterPermission(ctx)
-        Sync.syncIfStale(ctx)
         Imdb.refreshIfDue(ctx)
-        Drive.syncSoon(ctx)
+        Drive.syncIfStale(ctx)
         onPauseOrDispose { }
     }
 
@@ -209,7 +205,6 @@ fun RivediRoot(
                         when (r) {
                             is Route.TitlePage -> TitleScreen(r.id)
                             is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
-                            Route.SyncPage -> SyncScreen()
                             Route.ScoresPage -> ScoresScreen()
                             Route.WatchingPage -> WatchingScreen()
                         }

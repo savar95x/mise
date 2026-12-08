@@ -11,8 +11,8 @@ Rivedi (Italian for "see again") is a private journal for what you watch, on And
   your state of mind. No single star rating.
 - **Watchlist**: everything you mean to watch, in one place.
 - **Story card**: share that you watched something to an Instagram story. Your review never goes on it.
-- **Sync, if you want it**: your journal's text to your own Supabase project, and your voice memos to a hidden
-  folder in your own Google Drive that only Rivedi can open.
+- **Sync, if you want it**: your journal and voice memos in a hidden folder in your own Google Drive that only
+  Rivedi can open.
 
 Film and show details come from Wikipedia and Wikidata.
 

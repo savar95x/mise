@@ -94,7 +94,7 @@ object Store {
         saveJob = scope.launch {
             delay(300)
             writeNow(ctx)
-            Sync.soon(ctx)
+            Drive.soon(ctx)
         }
     }
 

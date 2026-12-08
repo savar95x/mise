@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0] - 2026-12-08
+- One sync: **Sync with Google Drive** now carries your whole journal (titles, watches, thoughts, scores) as well
+  as your voice memos, in the same hidden folder in your own Drive that only Rivedi can read. Supabase sync is
+  gone: no project, key or SQL to set up, nothing that pauses when unused.
+- Turning it on uploads everything on this phone; on another phone, turning it on brings your journal down, and
+  memos download the first time you play them. Edits sync a few seconds after you make them and when you open
+  the app.
+
 ## [0.9.0] - 2026-12-08
 - Mise is now **Rivedi** (Italian: "see again"). New name, new package (`dev.savar.rivedi`), new repository
   (github.com/savar95x/rivedi). Android treats it as a different app, so it installs next to Mise instead of

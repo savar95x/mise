@@ -14,21 +14,17 @@ analytics. We (the developer) never receive your journal, your voice memos or an
 Everything you write or record in Rivedi (your diary, thoughts, scores, voice memos and settings) is stored on
 your phone. It leaves your phone only in the ways below, all of which you turn on yourself.
 
-## Optional: sync through your own Supabase project
+## Optional: sync with your own Google Drive
 
-If you turn on sync, the text of your journal (titles, watches, thoughts, scores; not audio) is sent to a
-Supabase project that you create and own, using an account you create in that project. We have no access to it.
-
-## Optional: voice memos in your own Google Drive
-
-If you turn on "Voice memos in Google Drive", Rivedi asks Google for two permissions:
+If you turn on "Sync with Google Drive", Rivedi asks Google for two permissions:
 
 - **Rivedi's own app folder in your Drive** (`drive.appdata`): a hidden folder that only Rivedi can read or
-  write. Rivedi stores your voice memo audio files there, and deletes them there when you delete them in the app.
+  write. Rivedi keeps a copy of your journal (titles, watches, thoughts, scores) and your voice memos there, so
+  they are backed up and reach your other phones. Things you delete in the app are deleted there too.
   It cannot see any other file in your Drive.
 - **Your email address** (`email`): shown in Rivedi's settings so you know which account your memos go to.
 
-The audio goes directly from your phone to your Google account. Rivedi's use of information received from Google
+Your data goes directly from your phone to your Google account. Rivedi's use of information received from Google
 APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 including the Limited Use requirements. You can remove Rivedi's access at any time at
 [myaccount.google.com/permissions](https://myaccount.google.com/permissions), and delete the stored memos in

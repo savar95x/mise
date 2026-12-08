@@ -11,7 +11,8 @@ A private journal for what you watch: films and shows, one place.
 - **Watchlist**: logging a title takes it off.
 - **Story card**: a clean Instagram story ("Watched · Interstellar · Film #47 of 2026"). Your review isn't on it,
   only a line if you write one.
-- **Sync** (optional) through your own free Supabase project, text only. **Backup** to a zip with every voice memo.
+- **Sync** (optional): your journal and voice memos in a hidden folder in your own Google Drive that only Rivedi
+  can read. **Backup** to a zip with every voice memo.
 - Theme, pure black, any Google Font, six app icons.
 
 Search and details come from [Wikipedia](https://en.wikipedia.org) and [Wikidata](https://www.wikidata.org)

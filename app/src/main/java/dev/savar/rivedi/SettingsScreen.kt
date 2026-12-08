@@ -2,7 +2,6 @@
 
 package dev.savar.rivedi
 
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.activity.result.IntentSenderRequest
 import android.content.Intent
 import android.graphics.Typeface
@@ -208,34 +207,19 @@ fun SettingsScreen() {
 
             Group("Sync and backup") {
                 item {
-                    val c = Sync.config
-                    NavRow(
-                        Icons.Rounded.CloudSync,
-                        "Supabase sync",
-                        when {
-                            !c.configured -> "Off · your journal's text"
-                            !c.signedIn -> "Not signed in"
-                            Sync.busy -> "Syncing…"
-                            Sync.error != null -> "Last try failed: ${Sync.error}"
-                            else -> "${c.email} · synced ${Fmt.ago(Sync.lastSync)}"
-                        },
-                    ) { nav.open(Route.SyncPage) }
-                }
-                item {
                     SwitchRow(
-                        "Voice memos in Google Drive",
+                        "Sync with Google Drive",
                         Drive.on,
-                        icon = Icons.Rounded.GraphicEq,
+                        icon = Icons.Rounded.CloudSync,
                         summary = when {
                             driveMessage != null -> driveMessage
-                            !Drive.on -> "Off · memos stay on this phone"
+                            !Drive.on -> "Off · your journal and voice memos stay on this phone"
                             Drive.needsConsent -> "Paused · Google wants you to approve again"
                             Drive.busy -> "Syncing…"
                             Drive.error != null -> Drive.error
                             Drive.lastSync == 0L -> listOf(Drive.email, "starting").filter { it.isNotBlank() }.joinToString(" · ")
                             else -> listOf(
                                 Drive.email,
-                                "${Drive.inDrive} ${if (Drive.inDrive == 1) "memo" else "memos"}",
                                 "synced ${Fmt.ago(Drive.lastSync)}",
                             ).filter { it.isNotBlank() }.joinToString(" · ")
                         },
@@ -256,7 +240,7 @@ fun SettingsScreen() {
                 }
                 if (Drive.on && Drive.needsConsent) {
                     item {
-                        NavRow(Icons.Rounded.Refresh, "Reconnect Google Drive", "One tap; memos recorded since then upload right after") {
+                        NavRow(Icons.Rounded.Refresh, "Reconnect Google Drive", "One tap; anything since then syncs right after") {
                             driveScope.launch {
                                 when (val step = Drive.connect(ctx)) {
                                     is Drive.Step.Consent -> consent.launch(IntentSenderRequest.Builder(step.intent.intentSender).build())
@@ -313,7 +297,7 @@ fun SettingsScreen() {
                 item {
                     Pad {
                         Text(
-                            "Film and show details from Wikidata (CC0) and Wikipedia (CC BY-SA); posters are the ones on Wikipedia. Your thoughts, scores and voice memos never leave your phone unless you turn on sync: text to your Supabase project, voice memos to a hidden folder in your own Google Drive that only Rivedi can read.",
+                            "Film and show details from Wikidata (CC0) and Wikipedia (CC BY-SA); posters are the ones on Wikipedia. Your thoughts, scores and voice memos never leave your phone unless you turn on sync, which keeps them in a hidden folder in your own Google Drive that only Rivedi can read.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -17,7 +17,9 @@ import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,12 +34,14 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * Voice memos in the user's own Google Drive, in Rivedi's hidden app folder (scope drive.appdata: only Rivedi can see
- * or read those files, and they count against the user's own Drive storage, never the developer's).
+ * Sync: the journal and its voice memos in the user's own Google Drive, in Rivedi's hidden app folder (scope
+ * drive.appdata: only Rivedi can see or read those files, and they count against the user's own Drive storage,
+ * never the developer's). There is no other server.
  *
- * Memos are matched by file name, which is already unique (a UUID) and already synced with the journal text, so
- * nothing new goes into the journal. A sync uploads memos that aren't in Drive yet, deletes the ones removed here,
- * and clears out files no watch has referred to for a week. Other phones download a memo the first time it plays.
+ * Journal items are one small JSON file each; memos keep their own (unique) file names. A sync pulls items newer in
+ * Drive, merges them (Store.merge: last write wins per item, memos unioned), pushes items newer here, uploads new
+ * memos, deletes the ones removed here and, once a day, memos no watch has referred to for a week. Other phones
+ * download a memo the first time it plays.
  *
  * Needs a Google Cloud project with the Drive API on and an Android OAuth client for dev.savar.rivedi with the
  * release key's SHA-1; without it Google answers DEVELOPER_ERROR and [error] says so.
@@ -119,6 +123,7 @@ object Drive {
         val mail = withContext(Dispatchers.IO) {
             runCatching { JSONObject(Http.get("https://www.googleapis.com/oauth2/v3/userinfo", auth(token))).optString("email") }.getOrDefault("")
         }
+        if (mail != email || !on) resetIndex(ctx)
         on = true
         email = mail
         error = null
@@ -130,6 +135,7 @@ object Drive {
 
     /** Stops syncing. What's already in Drive stays there (and still plays on other phones that have it on). */
     fun disconnect(ctx: Context) {
+        resetIndex(ctx)
         on = false
         error = null
         needsConsent = false
@@ -162,21 +168,41 @@ object Drive {
     private fun auth(token: String) = mapOf("Authorization" to "Bearer $token")
 
     // ---------- sync ----------
+    //
+    // The journal is one small JSON file per title ("title-<id>.json") and per watch ("watch-<id>.json"), each
+    // tagged with its updatedAt in appProperties.u, so a sync only downloads what's newer than this phone's copy
+    // and only uploads what's newer than Drive's. Audio memos sit beside them under their own file names. A local
+    // index (files/drive-index.json) remembers each file's id and u; it's refreshed from "changed since" listings
+    // and rebuilt from a full listing once a day (which also removes duplicates two phones may have created).
 
-    /** Uploads and clean-up in the background. Safe to call often: runs one at a time. */
+    private const val DAY = 24L * 3600 * 1000
+    private val timer = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var soonJob: kotlinx.coroutines.Job? = null
+
+    /** A few seconds after an edit (edits come in bursts). */
+    fun soon(ctx: Context) {
+        if (!on) return
+        soonJob?.cancel()
+        soonJob = timer.launch { kotlinx.coroutines.delay(3_000); syncSoon(ctx) }
+    }
+
+    /** On opening the app: if the last sync is more than two minutes old. */
+    fun syncIfStale(ctx: Context) {
+        if (on && System.currentTimeMillis() - lastSync > 2 * 60_000L) syncSoon(ctx)
+    }
+
+    /** Sync in the background. Safe to call often: runs one at a time. */
     fun syncSoon(ctx: Context? = app) {
         val c = ctx?.applicationContext ?: return
         if (!on) return
         scope.launch {
             if (lock.isLocked) return@launch
             lock.withLock {
-                busy = true
-                try {
-                    syncNow(c)
-                } catch (e: Exception) {
-                    error = describe(e)
-                } finally {
+                withContext(Dispatchers.Main) { busy = true }
+                val r = runCatching { syncNow(c) }
+                withContext(Dispatchers.Main) {
                     busy = false
+                    r.exceptionOrNull()?.let { error = describe(it as? Exception ?: Exception(it)) }
                 }
             }
         }
@@ -188,42 +214,119 @@ object Drive {
         if (names.isEmpty()) return
         val p = prefs(c)
         p.edit().putStringSet("gone", (p.getStringSet("gone", emptySet()) ?: emptySet()) + names).apply()
-        syncSoon(c)
+        soon(c)
     }
 
-    private data class Remote(val id: String, val name: String, val created: Long)
+    internal data class Remote(val id: String, val name: String, val created: Long, val modified: Long, val u: Long)
+
+    private class Index(var cursor: String, var fullAt: Long, val files: MutableMap<String, Remote>)
+
+    internal fun titleFile(id: String) = "title-$id.json"
+    internal fun watchFile(id: String) = "watch-$id.json"
+    private fun isItem(name: String) = name.endsWith(".json") && (name.startsWith("title-") || name.startsWith("watch-"))
+    private fun isAudio(name: String) = name.endsWith(".ogg") || name.endsWith(".m4a")
+
+    private fun indexFile(ctx: Context) = File(ctx.filesDir, "drive-index.json")
+
+    private fun loadIndex(ctx: Context): Index = runCatching {
+        val o = JSONObject(indexFile(ctx).readText())
+        val files = HashMap<String, Remote>()
+        o.optJSONArray("files").mapObjects { f ->
+            Remote(f.getString("id"), f.getString("name"), f.optLong("c"), f.optLong("m"), f.optLong("u", -1))
+        }.forEach { files[it.name] = it }
+        Index(o.optString("cursor"), o.optLong("fullAt"), files)
+    }.getOrElse { Index("", 0, HashMap()) }
+
+    private fun saveIndex(ctx: Context, ix: Index) {
+        val arr = org.json.JSONArray()
+        ix.files.values.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("c", it.created).put("m", it.modified).put("u", it.u)) }
+        val f = indexFile(ctx)
+        val tmp = File(f.parentFile, f.name + ".tmp")
+        tmp.writeText(JSONObject().put("cursor", ix.cursor).put("fullAt", ix.fullAt).put("files", arr).toString())
+        tmp.renameTo(f)
+    }
+
+    private fun resetIndex(ctx: Context) {
+        indexFile(ctx).delete()
+    }
 
     private suspend fun syncNow(ctx: Context) {
         val token = token(ctx) ?: return
         val p = prefs(ctx)
-        var remote = list(token)
+        val ix = loadIndex(ctx)
+        val now = System.currentTimeMillis()
 
-        // Deleted here.
-        val gone = p.getStringSet("gone", emptySet()) ?: emptySet()
-        gone.forEach { name -> remote[name]?.let { delete(token, it.id) } }
-        if (gone.isNotEmpty()) p.edit().putStringSet("gone", emptySet()).apply()
-        remote = remote - gone
-
-        // New here.
-        val referenced = Store.watches.filter { !it.deleted }.flatMap { it.memos }.map { it.file }.toSet()
-        val dir = Store.memoDir(ctx)
-        val uploaded = mutableSetOf<String>()
-        referenced.filter { it !in remote }.forEach { name ->
-            val f = File(dir, name)
-            if (f.isFile && f.length() > 0) {
-                upload(token, f)
-                uploaded += name
+        // 1. What changed in Drive (everything, once a day or on a fresh index).
+        val full = ix.cursor.isBlank() || now - ix.fullAt > DAY
+        val (seen, newest) = list(token, if (full) null else ix.cursor)
+        if (full) {
+            ix.files.clear()
+            // Two phones can create the same title's file before either has seen the other's: keep the newest.
+            seen.groupBy { it.name }.values.filter { it.size > 1 }.forEach { dupes ->
+                dupes.sortedByDescending { maxOf(it.u, it.modified) }.drop(1).forEach { delete(token, it.id) }
             }
         }
+        seen.groupBy { it.name }.forEach { (name, rs) -> ix.files[name] = rs.maxBy { maxOf(it.u, it.modified) } }
+        if (newest > 0) ix.cursor = Instant.ofEpochMilli(newest - 5_000).toString() // a little overlap; re-reading is harmless
+        if (full) ix.fullAt = now
 
-        // Nobody's memo for a week (deleted on another phone, or a whole watch deleted): tidy up.
-        val now = System.currentTimeMillis()
-        remote.values.filter { it.name !in referenced && now - it.created > ORPHAN_MS }.forEach { delete(token, it.id) }
+        // 2. Pull: items newer in Drive than here.
+        val localT = Store.titles
+        val localW = Store.watches.associateBy { it.id }
+        val pull = seen.filter { isItem(it.name) }.distinctBy { it.name }.map { ix.files[it.name]!! }.filter { r ->
+            val local = when {
+                r.name.startsWith("title-") -> localT[r.name.removePrefix("title-").removeSuffix(".json")]?.updatedAt
+                else -> localW[r.name.removePrefix("watch-").removeSuffix(".json")]?.updatedAt
+            }
+            local == null || r.u < 0 || r.u > local
+        }
+        val texts = parallel(pull) { r -> r to downloadText(token, r.id) }
+        val titles = texts.filter { it.first.name.startsWith("title-") }.mapNotNull { runCatching { Title.fromJson(JSONObject(it.second)) }.getOrNull() }
+        val watches = texts.filter { it.first.name.startsWith("watch-") }.mapNotNull { runCatching { Watch.fromJson(JSONObject(it.second)) }.getOrNull() }
+        if (titles.isNotEmpty() || watches.isNotEmpty()) withContext(Dispatchers.Main) { Store.merge(titles, watches) }
 
-        inDrive = referenced.count { it in remote || it in uploaded }
-        lastSync = now
-        error = null
-        p.edit().putLong("lastSync", now).putInt("inDrive", inDrive).apply()
+        // 3. Push: items newer here than in Drive.
+        data class Out(val name: String, val json: String, val u: Long)
+        val out = Store.titles.values.filter { it.updatedAt > (ix.files[titleFile(it.id)]?.u ?: -1) }.map { Out(titleFile(it.id), it.toJson().toString(), it.updatedAt) } +
+            Store.watches.filter { it.updatedAt > (ix.files[watchFile(it.id)]?.u ?: -1) }.map { Out(watchFile(it.id), it.toJson().toString(), it.updatedAt) }
+        out.chunked(100).forEach { batch ->
+            parallel(batch) { o -> upload(token, o.name, o.json.toByteArray(), "application/json", ix.files[o.name]?.id, o.u) }.forEach { ix.files[it.name] = it }
+            saveIndex(ctx, ix)
+        }
+
+        // 4. Audio: forget what was deleted here, upload what's missing, clear week-old orphans.
+        val gone = p.getStringSet("gone", emptySet()) ?: emptySet()
+        gone.forEach { name -> ix.files.remove(name)?.let { delete(token, it.id) } }
+        if (gone.isNotEmpty()) p.edit().putStringSet("gone", emptySet()).apply()
+        val referenced = Store.watches.filter { !it.deleted }.flatMap { it.memos }.map { it.file }.toSet()
+        val dir = Store.memoDir(ctx)
+        referenced.filter { it !in ix.files }.forEach { name ->
+            val f = File(dir, name)
+            if (f.isFile && f.length() > 0) {
+                ix.files[name] = upload(token, name, f.readBytes(), if (f.extension == "ogg") "audio/ogg" else "audio/mp4", null, -1)
+            }
+        }
+        if (full) {
+            ix.files.values.filter { isAudio(it.name) && it.name !in referenced && now - it.created > ORPHAN_MS }.toList().forEach {
+                delete(token, it.id)
+                ix.files.remove(it.name)
+            }
+        }
+        saveIndex(ctx, ix)
+
+        val memos = referenced.count { it in ix.files }
+        withContext(Dispatchers.Main) {
+            inDrive = memos
+            lastSync = now
+            error = null
+        }
+        p.edit().putLong("lastSync", now).putInt("inDrive", memos).apply()
+    }
+
+    /** Runs [f] over [items], eight at a time. */
+    private suspend fun <A, B> parallel(items: List<A>, f: suspend (A) -> B): List<B> = kotlinx.coroutines.coroutineScope {
+        val gate = kotlinx.coroutines.sync.Semaphore(8)
+        items.map { a -> async { gate.withPermit { f(a) } } }.map { it.await() }
     }
 
     /** Downloads a memo recorded on another phone, for playing. */
@@ -237,7 +340,7 @@ object Drive {
                 val o = JSONObject(Http.get("$API/files?spaces=appDataFolder&q=$q&fields=files(id)", auth(token)))
                 val id = o.optJSONArray("files")?.optJSONObject(0)?.optString("id")?.takeIf { it.isNotBlank() }
                 if (id == null) {
-                    error = "That memo isn't in Drive yet: sync the phone it was recorded on"
+                    error = "That memo isn't in Drive yet: open Rivedi on the phone it was recorded on"
                     return@withContext false
                 }
                 val dest = Store.memoFile(ctx, m)
@@ -259,50 +362,95 @@ object Drive {
         }
     }
 
-    private fun list(token: String): Map<String, Remote> {
-        val out = HashMap<String, Remote>()
+    /** Files changed since [since] (RFC 3339), or all of them; and the newest modification time seen. */
+    private suspend fun list(token: String, since: String?): Pair<List<Remote>, Long> {
+        val out = ArrayList<Remote>()
+        var newest = 0L
         var page = ""
         do {
-            val url = "$API/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,createdTime)" +
+            val q = since?.let { "&q=" + URLEncoder.encode("modifiedTime > '$it'", "UTF-8") }.orEmpty()
+            val url = "$API/files?spaces=appDataFolder&pageSize=1000$q&fields=nextPageToken,files(id,name,createdTime,modifiedTime,appProperties)" +
                 if (page.isNotBlank()) "&pageToken=" + URLEncoder.encode(page, "UTF-8") else ""
-            val o = JSONObject(Http.get(url, auth(token)))
-            o.optJSONArray("files").mapObjects { f ->
-                val created = runCatching { Instant.parse(f.optString("createdTime")).toEpochMilli() }.getOrDefault(0L)
-                Remote(f.getString("id"), f.optString("name"), created)
-            }.forEach { out[it.name] = it }
+            val o = JSONObject(retrying { Http.get(url, auth(token)) })
+            o.optJSONArray("files").mapObjects { f -> remote(f) }.forEach {
+                out += it
+                newest = maxOf(newest, it.modified)
+            }
             page = o.optString("nextPageToken")
         } while (page.isNotBlank())
-        return out
+        return out to newest
     }
 
-    private fun delete(token: String, id: String) {
-        runCatching { Http.send("DELETE", "$API/files/$id", null, auth(token)) }
-            .onFailure { if (it !is HttpStatusException || it.code != 404) throw it }
-    }
+    private fun remote(f: JSONObject) = Remote(
+        f.getString("id"),
+        f.optString("name"),
+        runCatching { Instant.parse(f.optString("createdTime")).toEpochMilli() }.getOrDefault(0L),
+        runCatching { Instant.parse(f.optString("modifiedTime")).toEpochMilli() }.getOrDefault(0L),
+        f.optJSONObject("appProperties")?.optString("u")?.toLongOrNull() ?: -1,
+    )
 
-    /** One multipart request: the name and folder, then the audio. */
-    private fun upload(token: String, f: File) {
-        val boundary = "rivedi" + System.nanoTime()
-        val meta = JSONObject().put("name", f.name).put("parents", org.json.JSONArray().put("appDataFolder")).toString()
-        val mime = if (f.extension == "ogg") "audio/ogg" else "audio/mp4"
-        val head = "--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n--$boundary\r\nContent-Type: $mime\r\n\r\n"
-        val tail = "\r\n--$boundary--\r\n"
-        val c = open("$UPLOAD/files?uploadType=multipart&fields=id", token, "POST")
+    private suspend fun downloadText(token: String, id: String): String = retrying {
+        val c = open("$API/files/$id?alt=media", token)
         try {
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
-            c.setFixedLengthStreamingMode(head.toByteArray().size + f.length() + tail.toByteArray().size)
-            c.outputStream.use { out ->
-                out.write(head.toByteArray())
-                f.inputStream().use { it.copyTo(out) }
-                out.write(tail.toByteArray())
-            }
-            if (c.responseCode !in 200..299) {
-                throw HttpStatusException(c.responseCode, c.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty())
-            }
+            if (c.responseCode != 200) throw HttpStatusException(c.responseCode)
+            c.inputStream.bufferedReader().use { it.readText() }
         } finally {
             c.disconnect()
         }
+    }
+
+    private suspend fun delete(token: String, id: String) {
+        runCatching { retrying { Http.send("DELETE", "$API/files/$id", null, auth(token)) } }
+            .onFailure { if (it !is HttpStatusException || it.code != 404) throw it }
+    }
+
+    /**
+     * Creates [name] in the app folder, or replaces the content of [existing] (a PATCH, sent as POST with Google's
+     * method override since HttpURLConnection has no PATCH), tagging it with [u].
+     */
+    private suspend fun upload(token: String, name: String, bytes: ByteArray, mime: String, existing: String?, u: Long): Remote = retrying {
+        val boundary = "rivedi" + System.nanoTime()
+        val meta = JSONObject().put("name", name)
+        if (existing == null) meta.put("parents", org.json.JSONArray().put("appDataFolder"))
+        if (u >= 0) meta.put("appProperties", JSONObject().put("u", u.toString()))
+        val head = "--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n--$boundary\r\nContent-Type: $mime\r\n\r\n".toByteArray()
+        val tail = "\r\n--$boundary--\r\n".toByteArray()
+        val url = (if (existing == null) "$UPLOAD/files" else "$UPLOAD/files/$existing") +
+            "?uploadType=multipart&fields=id,name,createdTime,modifiedTime,appProperties"
+        val c = open(url, token, "POST")
+        try {
+            if (existing != null) c.setRequestProperty("X-HTTP-Method-Override", "PATCH")
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
+            c.setFixedLengthStreamingMode(head.size + bytes.size + tail.size)
+            c.outputStream.use { out ->
+                out.write(head)
+                out.write(bytes)
+                out.write(tail)
+            }
+            val ok = c.responseCode in 200..299
+            val text = (if (ok) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (!ok) throw HttpStatusException(c.responseCode, text)
+            remote(JSONObject(text))
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Drive answers 429/403 "rate limit" or 5xx under load: wait and try again, twice. */
+    private suspend fun <T> retrying(f: () -> T): T {
+        var wait = 1_000L
+        repeat(2) {
+            try {
+                return f()
+            } catch (e: HttpStatusException) {
+                val busy = e.code == 429 || e.code >= 500 || (e.code == 403 && "ateLimitExceeded" in e.body)
+                if (!busy) throw e
+                kotlinx.coroutines.delay(wait)
+                wait *= 3
+            }
+        }
+        return f()
     }
 
     private fun open(url: String, token: String, method: String = "GET"): HttpURLConnection =

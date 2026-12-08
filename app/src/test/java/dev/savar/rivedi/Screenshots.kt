@@ -136,7 +136,6 @@ class Screenshots {
         shot("watching_dark", ThemeMode.DARK, black = true) { WithNav { WatchingScreen() } }
     }
 
-    @Test fun syncPage() { Fixtures.seed(); shot("sync_light", ThemeMode.LIGHT) { WithNav { SyncScreen() } } }
 
     @Test fun update() {
         Fixtures.seed()
