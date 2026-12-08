@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.1] - 2026-12-08
+- The headline score moves off the corner of the watch card into a small pill under the date ("Engagement 7 ·
+  4 more"); tap it to see the other scores. Diary rows put it on the verdict line ("Good · 7") instead of a big
+  number at the end.
+
 ## [0.13.0] - 2026-12-08
 - A headline score next to your verdict: the first score in Settings → Scores (Engagement, unless you move
   another to the top). It shows big at the top right of each watch, at the end of diary rows, and, if you switch

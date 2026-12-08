@@ -21,7 +21,8 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    removed it in 0.10.0 so there is one sign-in and nothing to host: don't bring it back.)
 5. **No single rating.** The owner finds one number too lossy: verdict tiers + optional separate axes, by design.
    Since 0.13 the *first* score in Settings → Scores (Engagement by default) is the **headline**, shown beside the
-   verdict (watch card, diary rows, ranking, optional on the story card). It sits next to the tier, never replaces
+   verdict (a pill on the watch card that expands to the other scores, the verdict line of diary rows, the ranking,
+   optional on the story card). Keep it small: the owner rejected a big standalone number. It sits next to the tier, never replaces
    it; there is no computed average and no separate "overall" score (a user who wants one adds it and moves it up).
 6. **Material 3 (Expressive), minimal copy, same look as the siblings** (Group rows, Page large top bar, pure black).
 7. **Don't claim it works on a phone.** You can't run it. Ask for screenshots.

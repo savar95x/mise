@@ -2,6 +2,8 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Slider
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -440,15 +442,6 @@ fun WatchCard(
                     Text(w.tier?.label ?: date, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
-                // The headline score beside the verdict: the number, and which score it is under it.
-                val head = st.headline
-                val headValue = head?.let { w.scores[it.id] }
-                if (head != null && headValue != null) {
-                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp, end = 4.dp)) {
-                        Text(Scores.text(headValue), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = scheme.primary)
-                        Text(head.label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
-                    }
-                }
                 var menu by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More") }
@@ -470,24 +463,57 @@ fun WatchCard(
                             Text("Finished it")
                         }
                     }
-                    // Scores in your order: numbers first, names under them, three to a row, in one tonal block.
-                    // (The headline is already up top, so it isn't repeated here.)
-                    val ids = (st.axes.map { it.id }.filter { it in w.scores } + w.scores.keys.filter { k -> st.axes.none { it.id == k } })
-                        .filter { it != st.headline?.id }
+                    // Scores: one quiet pill with the headline ("Engagement 7 · 5 more"); tap it for the rest, three to
+                    // a row in a tonal block.
+                    val ids = st.axes.map { it.id }.filter { it in w.scores } + w.scores.keys.filter { k -> st.axes.none { it.id == k } }
                     if (ids.isNotEmpty()) {
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerHigh).padding(vertical = 14.dp, horizontal = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            ids.chunked(3).forEach { row ->
-                                Row {
-                                    row.forEach { id ->
-                                        Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(w.scores[id]?.let(Scores::text).orEmpty(), style = MaterialTheme.typography.titleLarge)
-                                            Text(st.axisLabel(id), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val head = st.headline?.takeIf { it.id in w.scores }
+                        val rest = ids.filter { it != head?.id }
+                        var all by remember(w.id) { mutableStateOf(false) }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(
+                                onClick = { all = !all },
+                                enabled = rest.isNotEmpty(),
+                                shape = RoundedCornerShape(50),
+                                color = scheme.secondaryContainer,
+                                contentColor = scheme.onSecondaryContainer,
+                            ) {
+                                Row(Modifier.heightIn(min = 36.dp).padding(start = 14.dp, end = if (rest.isEmpty()) 14.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (head != null) {
+                                        Text(head.label, style = MaterialTheme.typography.labelLarge)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(w.scores[head.id]?.let(Scores::text).orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        if (rest.isNotEmpty()) {
+                                            Text("  ·  ${rest.size} more", style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer.copy(alpha = 0.7f))
+                                        }
+                                    } else {
+                                        Text("Scores · ${rest.size}", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    if (rest.isNotEmpty()) {
+                                        Icon(
+                                            if (all) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                            if (all) "Hide scores" else "Show scores",
+                                            Modifier.padding(start = 2.dp).size(20.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            if (all && rest.isNotEmpty()) {
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerHigh).padding(vertical = 14.dp, horizontal = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    rest.chunked(3).forEach { row ->
+                                        Row {
+                                            row.forEach { id ->
+                                                Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Text(w.scores[id]?.let(Scores::text).orEmpty(), style = MaterialTheme.typography.titleLarge)
+                                                    Text(st.axisLabel(id), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                }
+                                            }
+                                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                                         }
                                     }
-                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                         }

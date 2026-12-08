@@ -235,12 +235,13 @@ fun DiaryRow(t: Title, w: Watch, showTier: Boolean = true, onClick: () -> Unit) 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (showTier) w.tier?.let { Text(it.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
-        }
-        // The headline score, at the row's end where it lines up with the others.
-        Store.settings.headlineOf(w)?.let { v ->
-            Spacer(Modifier.width(12.dp))
-            Text(Scores.text(v), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            // Verdict and headline score share one quiet line: "Good · 7".
+            val score = Store.settings.headlineOf(w)?.let(Scores::text)
+            val verdict = listOfNotNull(
+                w.tier?.label?.takeIf { showTier },
+                score?.let { if (showTier && w.tier != null) it else "${Store.settings.headline?.label} $it" },
+            ).joinToString(" · ")
+            if (verdict.isNotBlank()) Text(verdict, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
         if (w.memos.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))
