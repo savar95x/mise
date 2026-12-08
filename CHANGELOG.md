@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.2] - 2026-12-08
+- Smoother: the scores under the Engagement pill unfold from it (grow and fade in on Material's spring, the
+  arrow turns) instead of popping in, and folded older watches open the same way. More/Less on long text uses
+  the same spring.
+
 ## [0.13.1] - 2026-12-08
 - The headline score moves off the corner of the watch card into a small pill under the date ("Engagement 7 ·
   4 more"); tap it to see the other scores. Diary rows put it on the verdict line ("Good · 7") instead of a big

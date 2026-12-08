@@ -2,6 +2,13 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material3.LocalContentColor
@@ -426,7 +433,7 @@ fun WatchCard(
     val empty = !w.watching && w.tier == null && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() &&
         w.context.isEmpty() && w.memos.isEmpty() && w.wanted.isBlank() && w.energy.isBlank() && w.effort.isBlank() && w.bestWith.isBlank() && w.line.isBlank()
     Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.animateContentSize()) {
+        Column {
             Row(
                 Modifier.fillMaxWidth().clickable(enabled = !empty) { shown = !shown }.padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -454,7 +461,11 @@ fun WatchCard(
             }
             if (empty) {
                 TextButton(onClick = onEdit, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) { Text("Add your thoughts") }
-            } else if (shown) {
+            } else AnimatedVisibility(
+                visible = shown,
+                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Top) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            ) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     if (w.watching) {
                         FilledTonalButton(onClick = onFinish) {
@@ -470,7 +481,7 @@ fun WatchCard(
                         val head = st.headline?.takeIf { it.id in w.scores }
                         val rest = ids.filter { it != head?.id }
                         var all by remember(w.id) { mutableStateOf(false) }
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column {
                             Surface(
                                 onClick = { all = !all },
                                 enabled = rest.isNotEmpty(),
@@ -490,17 +501,26 @@ fun WatchCard(
                                         Text("Scores · ${rest.size}", style = MaterialTheme.typography.labelLarge)
                                     }
                                     if (rest.isNotEmpty()) {
+                                        // The chevron turns rather than swapping.
+                                        val turn by animateFloatAsState(if (all) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "chevron")
                                         Icon(
-                                            if (all) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                            Icons.Rounded.ExpandMore,
                                             if (all) "Hide scores" else "Show scores",
-                                            Modifier.padding(start = 2.dp).size(20.dp),
+                                            Modifier.padding(start = 2.dp).size(20.dp).graphicsLayer { rotationZ = turn },
                                         )
                                     }
                                 }
                             }
-                            if (all && rest.isNotEmpty()) {
+                            // Unfolds from the pill: grows down and fades in, on the theme's spring.
+                            AnimatedVisibility(
+                                visible = all && rest.isNotEmpty(),
+                                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Top) +
+                                    fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                                exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top) +
+                                    fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                            ) {
                                 Column(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerHigh).padding(vertical = 14.dp, horizontal = 8.dp),
+                                    Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerHigh).padding(vertical = 14.dp, horizontal = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     rest.chunked(3).forEach { row ->
@@ -707,7 +727,7 @@ fun ExpandableText(text: String, lines: Int, style: androidx.compose.ui.text.Tex
     var open by remember(text) { mutableStateOf(false) }
     var cut by remember(text) { mutableStateOf(false) }
     val toggle = Modifier.clickable(interactionSource = null, indication = null, enabled = cut || open) { open = !open }
-    Column(Modifier.animateContentSize()) {
+    Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         Text(
             text,
             style = style,
