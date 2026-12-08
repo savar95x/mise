@@ -2,6 +2,8 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -531,22 +533,37 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 /**
- * 1 to 10 in half points on a slider, with a tick you can feel at each half. Blank until you touch it (the track
- * stays faint and the value reads "–"); the × clears it again.
+ * 1 to 10 to one decimal. The slider for the rough place (a tick you can feel at each half and a firmer one at each
+ * whole number), − and + for the last tenth. Blank until you touch it (the track stays faint and the value reads
+ * "–"); × clears it.
  */
 @Composable
 private fun SlideRating(label: String, value: Float?, onChange: (Float?) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
+    fun set(v: Float) {
+        val snapped = Scores.snap(v)
+        val before = value
+        if (before == null || Math.round(snapped * 2) != Math.round(before * 2)) {
+            haptics.performHapticFeedback(if (snapped % 1f == 0f) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+        }
+        onChange(snapped)
+    }
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp).heightIn(min = 40.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            if (value != null) {
+                IconButton(onClick = { set(value - 0.1f) }, enabled = value > 1f, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Remove, "Less", Modifier.size(18.dp)) }
+            }
             Text(
                 value?.let(Scores::text) ?: "–",
                 style = MaterialTheme.typography.titleMedium,
                 color = if (value == null) scheme.onSurfaceVariant else scheme.primary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(36.dp),
             )
             if (value != null) {
+                IconButton(onClick = { set(value + 0.1f) }, enabled = value < 10f, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Add, "More", Modifier.size(18.dp)) }
                 IconButton(onClick = { onChange(null) }, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.Close, "Clear", Modifier.size(18.dp)) }
             } else {
                 Spacer(Modifier.width(40.dp))
@@ -554,13 +571,9 @@ private fun SlideRating(label: String, value: Float?, onChange: (Float?) -> Unit
         }
         Slider(
             value = value ?: 1f,
-            onValueChange = { v ->
-                val snapped = Scores.snap(v)
-                if (snapped != value) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onChange(snapped)
-            },
+            onValueChange = { v -> set(v) },
             valueRange = 1f..10f,
-            steps = 17,
+            steps = 89,
             colors = if (value == null) {
                 SliderDefaults.colors(
                     thumbColor = scheme.outline,
@@ -570,7 +583,7 @@ private fun SlideRating(label: String, value: Float?, onChange: (Float?) -> Unit
                     inactiveTickColor = Color.Transparent,
                 )
             } else {
-                // Halves are felt (haptics) rather than drawn: 19 dots on a track is noise.
+                // Tenths are felt and nudged, not drawn: 90 dots on a track is noise.
                 SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
             },
         )

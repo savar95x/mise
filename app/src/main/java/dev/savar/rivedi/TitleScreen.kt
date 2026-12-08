@@ -433,7 +433,7 @@ fun WatchCard(
     val empty = !w.watching && w.tier == null && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() &&
         w.context.isEmpty() && w.memos.isEmpty() && w.wanted.isBlank() && w.energy.isBlank() && w.effort.isBlank() && w.bestWith.isBlank() && w.line.isBlank()
     Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
-        Column {
+        Column(Modifier.animateContentSize()) {
             Row(
                 Modifier.fillMaxWidth().clickable(enabled = !empty) { shown = !shown }.padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -461,11 +461,7 @@ fun WatchCard(
             }
             if (empty) {
                 TextButton(onClick = onEdit, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) { Text("Add your thoughts") }
-            } else AnimatedVisibility(
-                visible = shown,
-                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Top) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
-            ) {
+            } else if (shown) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     if (w.watching) {
                         FilledTonalButton(onClick = onFinish) {
@@ -727,7 +723,7 @@ fun ExpandableText(text: String, lines: Int, style: androidx.compose.ui.text.Tex
     var open by remember(text) { mutableStateOf(false) }
     var cut by remember(text) { mutableStateOf(false) }
     val toggle = Modifier.clickable(interactionSource = null, indication = null, enabled = cut || open) { open = !open }
-    Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
+    Column(Modifier.animateContentSize()) {
         Text(
             text,
             style = style,

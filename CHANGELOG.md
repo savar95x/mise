@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.0] - 2026-12-09
+- Scores to one decimal: 7.8 now fits between a 7.5 and an 8. Drag the slider for the rough place (a light tick at
+  each half, a firmer one at each whole number), then − and + for the last tenth. Your half points stay as they are.
+- Diary views (the sort button, now Sort and view): List as before, Compact (a paper-diary line: the day, the
+  title, "Good · 7") and Posters (a wall of posters by month, the verdict under each). Works with By rating too.
+- The status bar takes the colour of the top bar when you scroll, instead of staying black above it.
+- Only the scores pill animates now; folding older watches and More/Less are back to how they were.
+
 ## [0.13.2] - 2026-12-08
 - Smoother: the scores under the Engagement pill unfold from it (grow and fade in on Material's spring, the
   arrow turns) instead of popping in, and folded older watches open the same way. More/Less on long text uses

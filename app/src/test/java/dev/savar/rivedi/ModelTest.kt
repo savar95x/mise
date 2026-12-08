@@ -201,7 +201,7 @@ class ModelTest {
         val w = Watch.fromJson(o)
         assertEquals(mapOf("screenplay" to 8.5f, "score" to 10f, "engagement" to 1f), w.scores)
         assertEquals("8.5", Scores.text(8.5f))
-        assertEquals("7", Scores.text(Scores.snap(7.2f)))
+        assertEquals("7.2", Scores.text(Scores.snap(7.24f))); assertEquals("8", Scores.text(Scores.snap(7.96f)))
         assertEquals(mapOf("screen" to "4K OLED TV", "sound" to "Surround", "light" to "Dark", "company" to "Alone"), w.context)
         // And the new shape round-trips as is.
         val again = Watch.fromJson(w.copy(wanted = "To think", effort = "Needs attention").toJson())

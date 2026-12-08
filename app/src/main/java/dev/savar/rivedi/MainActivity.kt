@@ -2,6 +2,8 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -169,6 +171,8 @@ fun RivediRoot(
                     Scaffold(
                         containerColor = MaterialTheme.colorScheme.surface,
                         snackbarHost = { SnackbarHost(snackbar) },
+                        // Each tab's top bar pads for the status bar itself (and colours it).
+                        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                         bottomBar = {
                             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                                 Tab.entries.forEach { t ->
@@ -199,7 +203,7 @@ fun RivediRoot(
                     containerColor = MaterialTheme.colorScheme.surface,
                     snackbarHost = { SnackbarHost(snackbar) },
                     // The title page draws its header under the status bar and pads itself.
-                    contentWindowInsets = if (r is Route.TitlePage) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+                    contentWindowInsets = if (r is Route.TitlePage) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                 ) { pad ->
                     Box(Modifier.fillMaxSize().padding(pad)) {
                         when (r) {

@@ -277,7 +277,8 @@ internal fun Page(
                 },
                 actions = actions,
                 scrollBehavior = scroll,
-                windowInsets = WindowInsets(0, 0, 0, 0), // the app's scaffold already pads for the status bar
+                // The bar reaches up behind the status bar, so its colour (black, or the scrolled tint) fills it too.
+                windowInsets = TopAppBarDefaults.windowInsets,
                 colors = if (black) {
                     TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
                 } else {

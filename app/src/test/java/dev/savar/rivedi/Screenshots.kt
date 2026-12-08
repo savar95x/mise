@@ -62,6 +62,16 @@ class Screenshots {
 
     @Test fun diaryDark() { Fixtures.seed(); shot("diary_dark", ThemeMode.DARK) { RivediRoot(preview = true) } }
 
+    @Test fun diaryViews() {
+        Fixtures.seed()
+        val prefs = ctx.getSharedPreferences("diary", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putString("view", "COMPACT").apply()
+        shot("diary_compact_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        prefs.edit().putString("view", "POSTERS").putString("sort", "RATING").apply()
+        shot("diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        prefs.edit().clear().apply()
+    }
+
     @Test fun diaryEmpty() {
         Images.offline = true
         Store.seed(emptyList(), emptyList())

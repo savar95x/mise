@@ -33,11 +33,14 @@ data class AxisDef(val id: String, val label: String, val on: Boolean = true, va
     }
 }
 
-/** Your scores: 1 to 10 in half points. */
+/** Your scores: 1 to 10 to one decimal (7.8 sits between Black Panther's 7.5 and Shutter Island's 8). */
 object Scores {
-    fun snap(v: Float): Float = (Math.round(v * 2) / 2f).coerceIn(1f, 10f)
-    /** 7 → "7", 7.5 → "7.5". */
-    fun text(v: Float): String = if (v % 1f == 0f) v.toInt().toString() else v.toString()
+    fun snap(v: Float): Float = (Math.round(v * 10) / 10f).coerceIn(1f, 10f)
+    /** 7 → "7", 7.8 → "7.8" (no locale commas, no float noise). */
+    fun text(v: Float): String {
+        val t = Math.round(v * 10)
+        return if (t % 10 == 0) (t / 10).toString() else "${t / 10}.${t % 10}"
+    }
 }
 
 object Axes {
@@ -208,7 +211,7 @@ data class Watch(
     val episodes: String = "", // shows: optional note, "Ep 1–4", "finale"
     val watching: Boolean = false, // shows: still in progress
     val tier: Tier? = null,
-    val scores: Map<String, Float> = emptyMap(), // AxisDef id → 1..10 in halves
+    val scores: Map<String, Float> = emptyMap(), // AxisDef id → 1..10, one decimal
     val context: Map<String, String> = emptyMap(), // Dimension id → option ("light" → "Dark")
     val wanted: String = "", // going in: what you wanted from it
     val energy: String = "", // going in: fresh / tired / distracted
@@ -248,7 +251,7 @@ data class Watch(
             episodes = o.optString("episodes").ifBlank { o.optString("season") }, // 0.1–0.2 called it "season"
             watching = o.optBoolean("watching"),
             tier = o.optString("tier").takeIf { it.isNotBlank() }?.let { n -> Tier.entries.firstOrNull { it.name == n } },
-            // Before 0.6 the keys were enum names; values are 1–10 in halves.
+            // Before 0.6 the keys were enum names; values are 1–10 (halves until 0.13, tenths since).
             scores = o.optJSONObject("scores")?.let { s ->
                 s.keys().asSequence().associate { k -> (Axes.LEGACY[k] ?: k) to Scores.snap(s.getDouble(k).toFloat()) }
             } ?: emptyMap(),
