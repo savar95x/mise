@@ -422,22 +422,16 @@ fun WatchCard(
                 Modifier.fillMaxWidth().clickable(enabled = !empty) { shown = !shown }.padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                    Text(
-                        if (w.watching) "Watching since " + (if (w.dated) Fmt.day(w.date) else Fmt.watched(w, long = false)) else Fmt.watched(w),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    val sub = listOfNotNull(
+                // The verdict leads; when, and whether it was a rewatch, sit under it in a quieter line.
+                Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val date = if (w.watching) "Watching since " + (if (w.dated) Fmt.day(w.date) else Fmt.watched(w, long = false)) else Fmt.watched(w)
+                    val meta = listOfNotNull(
+                        date.takeIf { w.tier != null },
                         Fmt.scope(w).takeIf { t.kind == Kind.TV && it.isNotBlank() },
                         "Rewatch".takeIf { Store.isRewatch(w) },
                     ).joinToString(" · ")
-                    if (w.tier != null || sub.isNotBlank()) {
-                        Row {
-                            w.tier?.let { Text(it.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = scheme.primary) }
-                            if (w.tier != null && sub.isNotBlank()) Text(" · ", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                            if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                        }
-                    }
+                    Text(w.tier?.label ?: date, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
                 var menu by remember { mutableStateOf(false) }
                 Box {
@@ -452,7 +446,7 @@ fun WatchCard(
             if (empty) {
                 TextButton(onClick = onEdit, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) { Text("Add your thoughts") }
             } else if (shown) {
-                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     if (w.watching) {
                         FilledTonalButton(onClick = onFinish) {
                             Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
@@ -460,19 +454,22 @@ fun WatchCard(
                             Text("Finished it")
                         }
                     }
-                    // Scores in your order, as a two-column table.
+                    // Scores in your order: numbers first, names under them, three to a row, in one tonal block.
                     val ids = st.axes.map { it.id }.filter { it in w.scores } + w.scores.keys.filter { k -> st.axes.none { it.id == k } }
                     if (ids.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ids.chunked(2).forEach { pair ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                                    pair.forEach { id ->
-                                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(st.axisLabel(id), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(w.scores[id]?.let(Scores::text).orEmpty(), style = MaterialTheme.typography.titleSmall)
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerHigh).padding(vertical = 14.dp, horizontal = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            ids.chunked(3).forEach { row ->
+                                Row {
+                                    row.forEach { id ->
+                                        Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(w.scores[id]?.let(Scores::text).orEmpty(), style = MaterialTheme.typography.titleLarge)
+                                            Text(st.axisLabel(id), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
-                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                         }
@@ -484,7 +481,7 @@ fun WatchCard(
                     if (goingIn.isNotBlank() || w.mood.isNotBlank()) {
                         Part("Going in") {
                             if (w.mood.isNotBlank()) ExpandableText(w.mood, lines = 2)
-                            if (goingIn.isNotBlank()) Text(goingIn, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                            if (goingIn.isNotBlank()) Text(goingIn, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         }
                     }
                     if (w.thoughts.isNotBlank() || w.memos.isNotEmpty()) {
@@ -520,7 +517,7 @@ fun WatchCard(
 @Composable
 private fun Part(label: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         content()
     }
 }
@@ -678,7 +675,7 @@ fun ExpandableText(text: String, lines: Int, style: androidx.compose.ui.text.Tex
         if (cut || open) {
             Text(
                 if (open) "Less" else "More",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = toggle.padding(top = 4.dp),
             )

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.2] - 2026-12-08
+- Watch cards with a clear order of importance: your verdict is the card's title, with the date (and Rewatch)
+  quieter under it; scores sit in one tonal block, big numbers over small names, three to a row; each section
+  has a coloured caption over regular text.
+- One app icon, the ticket. The icon picker is gone. Your launcher may drop the old home-screen shortcut once
+  after this update; add it again from the app drawer.
+
 ## [0.10.1] - 2026-12-08
 - Calmer watch cards: state of mind and thoughts show a few lines with a quiet "More" (no ripple on text), in
   the regular body size.

@@ -6,7 +6,7 @@ screen and optically centred (half-way between its outline's centre and its cent
   python3 docs/icon/make.py          # previews: icons.png (family + all choices)
   python3 docs/icon/make.py --write  # regenerate app/src/main/res drawables and mipmaps
 
-Needs rsvg-convert, ImageMagick and Pillow. Keep ICONS in sync with AppIcons.kt (same order).
+Needs rsvg-convert, ImageMagick and Pillow. Only the ticket ships (the icon picker was removed in 0.10.2).
 """
 import os, sys, re, xml.etree.ElementTree as ET
 sys.path.insert(0, os.path.dirname(__file__))
@@ -28,8 +28,6 @@ TICKET = ("M42,36 L74,36 Q80,36 80,42 L80,47 A7,7 0 0 0 80,61 L80,66 Q80,72 74,7
 ICONS = {
     # A kept ticket stub, tilted like one tucked into a journal, with a play in it.
     "ticket": ("Ticket", rot(stroke(TICKET) + tri(49, 54), -12)),
-    # One rounded stroke, open at the bottom, with the play's dot inside.
-    "play": ("Play", stroke("M44,74 Q36,79 36,70 L36,38 Q36,29 44,34 L72,50 Q79,54 72,58 L56,67") + dot(48, 54, 5)),
 }
 FIT_TARGET = {}
 

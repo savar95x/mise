@@ -183,15 +183,4 @@ class Screenshots {
         c.drawText(url.substringAfterLast('/').uppercase(), 250f, 640f, p)
         return b
     }
-
-    @Test fun appIcons() {
-        Fixtures.seed()
-        shot("app_icons", ThemeMode.DARK) {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                AppIcon.entries.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { row.forEach { IconTile(it, 96.dp) } }
-                }
-            }
-        }
-    }
 }
