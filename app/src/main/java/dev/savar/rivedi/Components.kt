@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -254,11 +255,13 @@ internal fun openUrl(ctx: Context, url: String) {
  * A screen with Material 3's large title bar: the title starts big and shrinks into the top bar as you scroll
  * (exit-until-collapsed), like Settings on Android 16 and the sibling apps. [onBack] adds a back arrow.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun Page(
     title: String,
     onBack: (() -> Unit)? = null,
+    /** A line under the big title (Material 3 Expressive's flexible large bar), "6 films in 2026". */
+    subtitle: String? = null,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -270,21 +273,35 @@ internal fun Page(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = scheme.surface,
         topBar = {
-            LargeTopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-                },
-                actions = actions,
-                scrollBehavior = scroll,
-                // The bar reaches up behind the status bar, so its colour (black, or the scrolled tint) fills it too.
-                windowInsets = TopAppBarDefaults.windowInsets,
-                colors = if (black) {
-                    TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
-            )
+            val colors = if (black) {
+                TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
+            } else {
+                TopAppBarDefaults.topAppBarColors()
+            }
+            val nav: @Composable () -> Unit = {
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+            }
+            if (subtitle != null) {
+                LargeFlexibleTopAppBar(
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    subtitle = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = nav,
+                    actions = actions,
+                    scrollBehavior = scroll,
+                    windowInsets = TopAppBarDefaults.windowInsets,
+                    colors = colors,
+                )
+            } else {
+                LargeTopAppBar(
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = nav,
+                    actions = actions,
+                    scrollBehavior = scroll,
+                    // The bar reaches up behind the status bar, so its colour (black, or the scrolled tint) fills it too.
+                    windowInsets = TopAppBarDefaults.windowInsets,
+                    colors = colors,
+                )
+            }
         },
         content = content,
     )

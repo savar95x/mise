@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.17.1] - 2026-12-10
+- The Diary goes back to plain: the latest-watch card is gone, and "6 films in 2026" is now the title bar's own
+  subtitle (Material 3's flexible large bar), so the list starts right under it.
+
 ## [0.17.0] - 2026-12-10
 - The Diary leads with your latest watch: a bigger card with its poster, when, your verdict and score, and where and
   with whom. The months below carry on as before; "6 films in 2026" stays above it.
