@@ -160,7 +160,7 @@ class Screenshots {
 
     @Test fun watchingPage() {
         Fixtures.seed()
-        Store.seed(Fixtures.titles, Fixtures.watches, Settings(presets = listOf(Preset("My room", mapOf("screen" to "Laptop", "sound" to "Speaker", "light" to "Dark", "company" to "Alone")))))
+        Store.seed(Fixtures.titles, Fixtures.watches, Settings(presets = listOf(Preset("My room", mapOf("screen" to "laptop", "sound" to "speaker", "light" to "dark", "company" to "alone")))))
         shot("watching_dark", ThemeMode.DARK, black = true) { WithNav { WatchingScreen() } }
     }
 

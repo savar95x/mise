@@ -2,7 +2,9 @@ package dev.savar.rivedi
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 data class Score(val source: String, val value: String)
@@ -33,14 +35,47 @@ data class AxisDef(val id: String, val label: String, val on: Boolean = true, va
     }
 }
 
-/** Your scores: 1 to 10 to one decimal (7.8 sits between Black Panther's 7.5 and Shutter Island's 8). */
+/**
+ * Your scores, kept as whole tenths: 77 is 7.7, 0..100 is 0.0..10.0. No floats in the data, and a score that isn't
+ * there is not rated (never 0 as a stand-in).
+ */
 object Scores {
-    fun snap(v: Float): Float = (Math.round(v * 10) / 10f).coerceIn(1f, 10f)
-    /** 7 → "7", 7.8 → "7.8" (no locale commas, no float noise). */
-    fun text(v: Float): String {
-        val t = Math.round(v * 10)
-        return if (t % 10 == 0) (t / 10).toString() else "${t / 10}.${t % 10}"
-    }
+    /** What the numbers mean. 1 = tenths, 0.0 to 10.0. Bump it if the scale ever changes; old watches keep theirs. */
+    const val SCALE_VERSION = 1
+    fun clamp(t: Int): Int = t.coerceIn(0, 100)
+    /** 7.7 (or 7.700001) → 77. Pre-0.16 data stored floats. */
+    fun fromDecimal(v: Double): Int = clamp(Math.round(v * 10).toInt())
+    /** Always one decimal: 80 → "8.0", 77 → "7.7" (no locale commas). */
+    fun text(t: Int): String = "${t / 10}.${t % 10}"
+}
+
+/**
+ * Stable keys for the fixed options (How you watched, Going in, What it asks), so a label can be reworded without
+ * orphaning old watches. Before 0.16 the label itself was saved; [key] turns those into keys on read. Options you
+ * add yourself are kept as you typed them (that text is their key).
+ */
+object Opts {
+    private val PAIRS = listOf(
+        "4k_oled_tv" to "4K OLED TV", "laptop" to "Laptop", "phone" to "Phone", "projector" to "Projector", "cinema" to "Cinema", "imax" to "IMAX",
+        "tv_speakers" to "TV speakers", "speaker" to "Speaker", "soundbar" to "Soundbar", "surround" to "Surround", "headphones" to "Headphones",
+        "earbuds" to "Earbuds", "laptop_speakers" to "Laptop speakers",
+        "dark" to "Dark", "dim_warm" to "Dim, warm", "lights_on" to "Lights on",
+        "alone" to "Alone", "partner" to "Partner", "friends" to "Friends", "family" to "Family", "crowd" to "A crowd",
+        "uninterrupted" to "Uninterrupted", "few_interruptions" to "A few interruptions", "people_around" to "People coming and going", "half_watching" to "Half-watching",
+        "my_room" to "My room", "friends_room" to "Friend's room", "living_room" to "Living room", "travelling" to "Travelling",
+        "something_easy" to "Something easy", "to_think" to "To think", "blown_away" to "To be blown away", "with_people" to "To watch with people", "comfort_rewatch" to "A comfort rewatch",
+        "fresh" to "Fresh", "tired" to "Tired", "distracted" to "Distracted",
+        "easy_watch" to "Easy watch", "needs_attention" to "Needs attention", "demanding" to "Demanding, worth it",
+        "one_person" to "One person", "a_group" to "A group", "a_cinema" to "A cinema",
+    )
+    private val LABELS = PAIRS.toMap()
+    private val KEYS = PAIRS.associate { (k, l) -> l to k }
+    /** What to show for a saved value. */
+    fun label(v: String): String = LABELS[v] ?: v
+    /** What to save for a value: a known label (old data, or typed again by hand) becomes its key. */
+    fun key(v: String): String = KEYS[v] ?: v
+    /** Every built-in key: for tests. */
+    internal val ALL: Set<String> get() = LABELS.keys
 }
 
 object Axes {
@@ -96,39 +131,40 @@ data class Preset(val name: String, val values: Map<String, String>) {
     companion object {
         fun fromJson(o: JSONObject) = Preset(
             o.optString("name"),
-            o.optJSONObject("values")?.let { v -> v.keys().asSequence().associateWith { v.getString(it) } } ?: emptyMap(),
+            o.optJSONObject("values")?.let { v -> v.keys().asSequence().associateWith { Opts.key(v.getString(it)) } } ?: emptyMap(),
         )
     }
 }
 
 object Watching {
     val DIMENSIONS = listOf(
-        Dimension("screen", "Screen", listOf("4K OLED TV", "Laptop", "Phone", "Projector", "Cinema", "IMAX")),
-        Dimension("sound", "Sound", listOf("TV speakers", "Speaker", "Soundbar", "Surround", "Headphones", "Earbuds", "Laptop speakers", "Cinema")),
-        Dimension("light", "Light", listOf("Dark", "Dim, warm", "Lights on")),
-        Dimension("company", "Company", listOf("Alone", "Partner", "Friends", "Family", "A crowd")),
-        Dimension("attention", "Attention", listOf("Uninterrupted", "A few interruptions", "People coming and going", "Half-watching")),
-        Dimension("place", "Place", listOf("My room", "Friend's room", "Living room", "Cinema", "Travelling")),
+        // Options are [Opts] keys; the screen shows [Opts.label].
+        Dimension("screen", "Screen", listOf("4k_oled_tv", "laptop", "phone", "projector", "cinema", "imax")),
+        Dimension("sound", "Sound", listOf("tv_speakers", "speaker", "soundbar", "surround", "headphones", "earbuds", "laptop_speakers", "cinema")),
+        Dimension("light", "Light", listOf("dark", "dim_warm", "lights_on")),
+        Dimension("company", "Company", listOf("alone", "partner", "friends", "family", "crowd")),
+        Dimension("attention", "Attention", listOf("uninterrupted", "few_interruptions", "people_around", "half_watching")),
+        Dimension("place", "Place", listOf("my_room", "friends_room", "living_room", "cinema", "travelling")),
     )
 
-    // Going in (you), and what the film asks (the film).
-    val WANTED = listOf("Something easy", "To think", "To be blown away", "To watch with people", "A comfort rewatch")
-    val ENERGY = listOf("Fresh", "Tired", "Distracted")
-    val EFFORT = listOf("Easy watch", "Needs attention", "Demanding, worth it")
-    val BEST_WITH = listOf("Alone", "One person", "A group", "A cinema")
+    // Going in (you), and what the film asks (the film). Keys, like the dimensions.
+    val WANTED = listOf("something_easy", "to_think", "blown_away", "with_people", "comfort_rewatch")
+    val ENERGY = listOf("fresh", "tired", "distracted")
+    val EFFORT = listOf("easy_watch", "needs_attention", "demanding")
+    val BEST_WITH = listOf("alone", "one_person", "a_group", "a_cinema")
 
     /** The old fixed chips (before 0.6) as dimension values. */
     internal fun fromLegacy(names: List<String>): Map<String, String> {
         val m = LinkedHashMap<String, String>()
         names.forEach { n ->
             when (n) {
-                "UHD", "HDR" -> m.putIfAbsent("screen", "4K OLED TV")
-                "SURROUND" -> m["sound"] = "Surround"
-                "HEADPHONES" -> m["sound"] = "Headphones"
-                "DARK" -> m["light"] = "Dark"
-                "CINEMA" -> { m["screen"] = "Cinema"; m["sound"] = "Cinema"; m["place"] = "Cinema" }
-                "ALONE" -> m["company"] = "Alone"
-                "COMPANY" -> m["company"] = "Friends"
+                "UHD", "HDR" -> m.putIfAbsent("screen", "4k_oled_tv")
+                "SURROUND" -> m["sound"] = "surround"
+                "HEADPHONES" -> m["sound"] = "headphones"
+                "DARK" -> m["light"] = "dark"
+                "CINEMA" -> { m["screen"] = "cinema"; m["sound"] = "cinema"; m["place"] = "cinema" }
+                "ALONE" -> m["company"] = "alone"
+                "COMPANY" -> m["company"] = "friends"
             }
         }
         return m
@@ -154,6 +190,11 @@ data class Title(
     val trailer: String = "", // YouTube video id
     val imdb: String = "", // IMDb id, for the rating from [Imdb]
     val released: String = "", // "2026-11-26", "2026-11" or "2026": India's release if known, else the US's, else the first
+    // For later analysis, never shown (0.16): Wikidata's country of origin (P495), original language (P364), and the
+    // director/creator ids behind [credit], so "by director" doesn't hinge on how a name is spelled.
+    val countries: List<String> = emptyList(),
+    val languages: List<String> = emptyList(),
+    val people: List<String> = emptyList(), // Wikidata ids, "Q25191"
     val detailsAt: Long = 0, // when details were last fetched; 0 = before 0.4.2, refresh once
     val detailsV: Int = 0, // which Wiki.DETAILS_V fetched them; older ones refresh once
     val updatedAt: Long = System.currentTimeMillis(),
@@ -168,7 +209,8 @@ data class Title(
         .putOpt("watchlistAt", watchlistAt).put("note", note)
         .put("scores", JSONArray(scores.map { JSONObject().put("source", it.source).put("value", it.value) }))
         .put("trailer", trailer).put("imdb", imdb).put("released", released).put("detailsAt", detailsAt).put("detailsV", detailsV)
-        .put("updatedAt", updatedAt).put("deleted", deleted)
+        .put("countries", JSONArray(countries)).put("languages", JSONArray(languages)).put("people", JSONArray(people))
+        .put("v", FORMAT).put("updatedAt", updatedAt).put("deleted", deleted)
 
     companion object {
         fun fromJson(o: JSONObject) = Title(
@@ -190,6 +232,9 @@ data class Title(
             trailer = o.optString("trailer"),
             imdb = o.optString("imdb"),
             released = o.optString("released"),
+            countries = o.optJSONArray("countries")?.strings() ?: emptyList(),
+            languages = o.optJSONArray("languages")?.strings() ?: emptyList(),
+            people = o.optJSONArray("people")?.strings() ?: emptyList(),
             detailsAt = o.optLong("detailsAt"),
             detailsV = o.optInt("detailsV"),
             updatedAt = o.optLong("updatedAt"),
@@ -197,6 +242,9 @@ data class Title(
         )
 
         fun customId() = "custom:" + UUID.randomUUID().toString()
+
+        /** The record format, written as "v" on every title and watch. 2 = 0.16 (tenths, keys, timestamps). */
+        const val FORMAT = 2
     }
 }
 
@@ -226,8 +274,9 @@ data class Watch(
     val episodes: String = "", // shows: optional note, "Ep 1–4", "finale"
     val watching: Boolean = false, // shows: still in progress
     val tier: Tier? = null,
-    val scores: Map<String, Float> = emptyMap(), // AxisDef id → 1..10, one decimal
-    val context: Map<String, String> = emptyMap(), // Dimension id → option ("light" → "Dark")
+    val scores: Map<String, Int> = emptyMap(), // AxisDef id → tenths, 0..100 (77 = 7.7); missing = not rated
+    val scoredAt: Map<String, Long> = emptyMap(), // AxisDef id → when that score was last set; missing for pre-0.16 scores
+    val context: Map<String, String> = emptyMap(), // Dimension id → option key ("light" → "dark"), see [Opts]
     val wanted: String = "", // going in: what you wanted from it
     val energy: String = "", // going in: fresh / tired / distracted
     val effort: String = "", // what the film asks: easy watch … demanding
@@ -236,6 +285,8 @@ data class Watch(
     val thoughts: String = "", // transcript + typing
     val line: String = "", // optional public line for the story card
     val memos: List<Memo> = emptyList(),
+    val backfill: Boolean = false, // logged from memory, well after watching ("isBackfill")
+    val scaleVersion: Int = Scores.SCALE_VERSION,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val deleted: Boolean = false,
@@ -249,7 +300,11 @@ data class Watch(
         .put("id", id).put("titleId", titleId).put("day", day).put("precision", precision.name)
         .put("seasons", JSONArray(seasons)).put("whole", whole).put("episodes", episodes).put("watching", watching)
         .putOpt("tier", tier?.name)
-        .put("scores", JSONObject().apply { scores.forEach { (k, v) -> put(k, v.toDouble()) } })
+        .put("scores10", JSONObject().apply { scores.forEach { (k, v) -> put(k, v) } })
+        // Decimals too, for a while (until 0.18): a phone still on 0.15 reads only these, and would take 77 for 10.
+        .put("scores", JSONObject().apply { scores.forEach { (k, v) -> put(k, v / 10.0) } })
+        .put("scoredAt", JSONObject().apply { scoredAt.forEach { (k, v) -> put(k, v) } })
+        .put("isBackfill", backfill).put("scaleVersion", scaleVersion).put("v", Title.FORMAT)
         .put("context", JSONObject(context as Map<*, *>)).put("wanted", wanted).put("energy", energy)
         .put("effort", effort).put("bestWith", bestWith).put("mood", mood).put("thoughts", thoughts).put("line", line)
         .put("memos", JSONArray(memos.map { it.toJson() })).put("createdAt", createdAt).put("updatedAt", updatedAt)
@@ -266,25 +321,46 @@ data class Watch(
             episodes = o.optString("episodes").ifBlank { o.optString("season") }, // 0.1–0.2 called it "season"
             watching = o.optBoolean("watching"),
             tier = o.optString("tier").takeIf { it.isNotBlank() }?.let { n -> Tier.entries.firstOrNull { it.name == n } },
-            // Before 0.6 the keys were enum names; values are 1–10 (halves until 0.13, tenths since).
-            scores = o.optJSONObject("scores")?.let { s ->
-                s.keys().asSequence().associate { k -> (Axes.LEGACY[k] ?: k) to Scores.snap(s.getDouble(k).toFloat()) }
-            } ?: emptyMap(),
-            context = o.optJSONObject("context")?.let { c -> c.keys().asSequence().associateWith { c.getString(it) } }
-                ?: Watching.fromLegacy(o.optJSONArray("setup")?.strings() ?: emptyList()),
-            wanted = o.optString("wanted"),
-            energy = o.optString("energy"),
-            effort = o.optString("effort"),
-            bestWith = o.optString("bestWith"),
+            // Since 0.16, whole tenths in "scores10". Before: decimals in "scores", 1–10 (halves until 0.13, tenths
+            // since), and before 0.6 the keys were enum names.
+            scores = o.optJSONObject("scores10")?.let { s -> s.keys().asSequence().associateWith { Scores.clamp(s.getInt(it)) } }
+                ?: o.optJSONObject("scores")?.let { s ->
+                    // The old scale started at 1, so anything under it was never a real score.
+                    s.keys().asSequence().filter { s.getDouble(it) >= 1.0 }.associate { k -> (Axes.LEGACY[k] ?: k) to Scores.fromDecimal(s.getDouble(k)) }
+                } ?: emptyMap(),
+            scoredAt = o.optJSONObject("scoredAt")?.let { s -> s.keys().asSequence().associateWith { s.getLong(it) } } ?: emptyMap(),
+            context = (o.optJSONObject("context")?.let { c -> c.keys().asSequence().associateWith { c.getString(it) } }
+                ?: Watching.fromLegacy(o.optJSONArray("setup")?.strings() ?: emptyList())).mapValues { Opts.key(it.value) },
+            wanted = Opts.key(o.optString("wanted")),
+            energy = Opts.key(o.optString("energy")),
+            effort = Opts.key(o.optString("effort")),
+            bestWith = Opts.key(o.optString("bestWith")),
             mood = o.optString("mood"),
             thoughts = o.optString("thoughts"),
             line = o.optString("line"),
             memos = o.optJSONArray("memos")?.let { a -> (0 until a.length()).map { Memo.fromJson(a.getJSONObject(it)) } }
                 ?: emptyList(),
+            backfill = if (o.has("isBackfill")) o.optBoolean("isBackfill") else
+                looksBackfilled(o.optLong("day", LocalDate.now().toEpochDay()), Precision.entries.firstOrNull { it.name == o.optString("precision") } ?: Precision.DAY, o.optLong("createdAt")),
+            scaleVersion = o.optInt("scaleVersion", Scores.SCALE_VERSION),
             createdAt = o.optLong("createdAt"),
             updatedAt = o.optLong("updatedAt"),
             deleted = o.optBoolean("deleted"),
         )
+
+        /** Days between watching and logging past which a log counts as from memory. */
+        const val BACKFILL_DAYS = 14
+
+        /**
+         * From memory: only the year (or nothing) is known, or it was logged more than [BACKFILL_DAYS] after the
+         * day. The log screen's "From memory" switch starts here; older watches (before 0.16) get it on read.
+         */
+        fun looksBackfilled(day: Long, precision: Precision, loggedAt: Long): Boolean {
+            if (precision != Precision.DAY) return true
+            if (loggedAt <= 0) return false
+            val logged = Instant.ofEpochMilli(loggedAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+            return logged - day > BACKFILL_DAYS
+        }
     }
 }
 

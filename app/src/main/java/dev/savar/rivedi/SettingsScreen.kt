@@ -132,6 +132,9 @@ fun SettingsScreen() {
             }
         }
     }
+    val analysis = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) scope.launch { Export.write(ctx, uri).onSuccess { nav.toast(it) }.onFailure { nav.toast("Export failed: ${it.message}") } }
+    }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch { Backup.import(ctx, uri).onSuccess { nav.toast(it) }.onFailure { nav.toast("Import failed: ${it.message}") } }
     }
@@ -256,6 +259,12 @@ fun SettingsScreen() {
                 item {
                     NavRow(Icons.Rounded.Restore, "Restore from backup", "Merges in; nothing is wiped") {
                         importer.launch(arrayOf("application/zip", "application/octet-stream"))
+                    }
+                }
+                item {
+                    // For a notebook: plain JSON, documented in docs/export-schema.md. Save it to Drive from the picker.
+                    NavRow(Icons.Rounded.DataObject, "Export for analysis", "Everything as one .json") {
+                        analysis.launch(Export.fileName())
                     }
                 }
             }

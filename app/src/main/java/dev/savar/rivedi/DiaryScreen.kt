@@ -286,7 +286,7 @@ private fun DiaryOptions(sort: DiarySort, view: DiaryView, onDismiss: () -> Unit
  * recent. Watches without a verdict come last.
  */
 internal fun groupByRating(list: List<Watch>, headline: String?): List<Pair<String, List<Watch>>> {
-    fun score(w: Watch) = headline?.let { w.scores[it] } ?: -1f
+    fun score(w: Watch) = headline?.let { w.scores[it] } ?: -1
     return list.groupBy { it.tier }
         .toList()
         .sortedBy { (tier, _) -> tier?.ordinal ?: Int.MAX_VALUE }

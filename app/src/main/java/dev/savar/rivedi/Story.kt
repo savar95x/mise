@@ -117,7 +117,7 @@ object Story {
                 Precision.UNKNOWN -> ""
             },
             dateYear = watch.date.year,
-            how = if (opt.how) Store.settings.dimensions.mapNotNull { d -> watch.context[d.id]?.let { d.label to it } } else emptyList(),
+            how = if (opt.how) Store.settings.dimensions.mapNotNull { d -> watch.context[d.id]?.let { d.label to Opts.label(it) } } else emptyList(),
             tier = watch.tier.takeIf { opt.tier },
             score = Store.settings.headlineOf(watch)?.takeIf { opt.score }?.let(Scores::text),
             scoreLabel = Store.settings.headline?.label.orEmpty(),

@@ -29,9 +29,9 @@ object Fixtures {
 
     val watchInterstellar = Watch(
         id = "w1", titleId = interstellar.id, day = day(0), tier = Tier.ALL_TIME,
-        scores = mapOf("overall" to 9.4f, "engagement" to 9f, "memorable" to 10f, "direction" to 9.5f, "score" to 10f),
-        context = mapOf("screen" to "4K OLED TV", "sound" to "Headphones", "light" to "Dark", "company" to "Alone", "attention" to "Uninterrupted"),
-        wanted = "To be blown away", energy = "Tired", effort = "Demanding, worth it", bestWith = "A cinema",
+        scores = mapOf("overall" to 94, "engagement" to 90, "memorable" to 100, "direction" to 95, "score" to 100),
+        context = mapOf("screen" to "4k_oled_tv", "sound" to "headphones", "light" to "dark", "company" to "alone", "attention" to "uninterrupted"),
+        wanted = "blown_away", energy = "tired", effort = "demanding", bestWith = "a_cinema",
         mood = "Wiped out after placement prep, wanted something enormous",
         thoughts = "Third time and the docking scene still wrecks me. The organ does half the work. People who say the love speech ruins it are watching for the plot, not the film.",
         line = "Still the docking scene.",
@@ -42,14 +42,14 @@ object Fixtures {
     val watches = listOf(
         Watch(id = "w0", titleId = interstellar.id, day = day(400), tier = Tier.ALL_TIME, createdAt = 1),
         watchInterstellar,
-        Watch(id = "w2", titleId = sinners.id, day = day(3), tier = Tier.GREAT, context = mapOf("screen" to "Cinema", "sound" to "Cinema", "company" to "Friends"), line = "Go in loud.", thoughts = "Loud, sweaty, alive.", createdAt = 2),
+        Watch(id = "w2", titleId = sinners.id, day = day(3), tier = Tier.GREAT, context = mapOf("screen" to "cinema", "sound" to "cinema", "company" to "friends"), scores = mapOf("overall" to 88), line = "Go in loud.", thoughts = "Loud, sweaty, alive.", createdAt = 2),
         Watch(id = "w3", titleId = arcane.id, day = day(9), seasons = listOf(2), tier = Tier.ALL_TIME, createdAt = 4),
         Watch(id = "w3a", titleId = arcane.id, day = day(30), seasons = listOf(1), tier = Tier.GREAT, createdAt = 3),
         Watch(id = "w6", titleId = andor.id, day = day(5), seasons = listOf(2), episodes = "Ep 1–6", watching = true, createdAt = 7),
         Watch(id = "w7", titleId = poets.id, day = java.time.LocalDate.of(2019, 1, 1).toEpochDay(), precision = Precision.YEAR, tier = Tier.GREAT, createdAt = 8),
         Watch(id = "w8", titleId = darkKnight.id, day = 0, precision = Precision.UNKNOWN, createdAt = 9),
-        Watch(id = "w4", titleId = dunkirk.id, day = day(40), tier = Tier.GREAT, createdAt = 5),
-        Watch(id = "w5", titleId = shutter.id, day = day(44), tier = Tier.GOOD, createdAt = 6),
+        Watch(id = "w4", titleId = dunkirk.id, day = day(40), tier = Tier.GREAT, scores = mapOf("overall" to 85), createdAt = 5),
+        Watch(id = "w5", titleId = shutter.id, day = day(44), tier = Tier.GOOD, scores = mapOf("overall" to 80), createdAt = 6),
     )
 
     fun seed() {

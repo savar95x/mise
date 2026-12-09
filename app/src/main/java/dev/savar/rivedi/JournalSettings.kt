@@ -116,7 +116,7 @@ fun WatchingScreen() {
                                 Column(Modifier.weight(1f)) {
                                     Text(p.name, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        st.dimensions.mapNotNull { p.values[it.id] }.joinToString(" · "),
+                                        st.dimensions.mapNotNull { p.values[it.id]?.let(Opts::label) }.joinToString(" · "),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -142,10 +142,10 @@ fun WatchingScreen() {
                             InputChip(
                                 selected = false,
                                 onClick = { },
-                                label = { Text(o) },
+                                label = { Text(Opts.label(o)) },
                                 trailingIcon = {
                                     Icon(
-                                        Icons.Rounded.Close, "Remove $o",
+                                        Icons.Rounded.Close, "Remove ${Opts.label(o)}",
                                         Modifier.size(18.dp).clickable {
                                             Store.updateSettings(ctx) { s -> s.copy(options = s.options + (d.id to (d.options - o))) }
                                         },
@@ -163,7 +163,8 @@ fun WatchingScreen() {
         }
     }
     adding?.let { d ->
-        TextDialog("Add to ${d.label}", d.label, "", onDismiss = { adding = null }) { v ->
+        TextDialog("Add to ${d.label}", d.label, "", onDismiss = { adding = null }) { typed ->
+            val v = Opts.key(typed.trim())
             Store.updateSettings(ctx) { s -> s.copy(options = s.options + (d.id to (d.options.filter { it != v } + v))) }
             adding = null
         }

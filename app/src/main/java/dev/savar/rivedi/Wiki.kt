@@ -111,9 +111,9 @@ object Wiki {
         val facts = parseEntity(entity)
         val extra = Extras.parse(entity)
         val labels = if (facts.refs.isEmpty()) emptyMap() else labels(facts.refs)
+        val people = (if (hit.kind == Kind.TV) facts.creators.ifEmpty { facts.directors } else facts.directors).distinct().take(3)
         val wiki = entity.optJSONObject("sitelinks")?.optJSONObject("enwiki")?.optString("title")?.takeIf { it.isNotBlank() } ?: hit.wiki
         val page = runCatching { page(wiki) }.getOrNull()
-        val people = (if (hit.kind == Kind.TV) facts.creators.ifEmpty { facts.directors } else facts.directors).mapNotNull { labels[it] }
         return Title(
             id = hit.id,
             kind = hit.kind,
@@ -122,7 +122,10 @@ object Wiki {
             qid = hit.qid,
             wiki = wiki,
             poster = page?.second?.takeIf { it.isNotBlank() } ?: hit.poster,
-            credit = people.distinct().take(3).joinToString(", "),
+            credit = people.mapNotNull { labels[it] }.joinToString(", "),
+            people = people,
+            countries = facts.countries.mapNotNull { labels[it] }.distinct(),
+            languages = facts.languages.mapNotNull { labels[it] }.distinct(),
             runtime = facts.runtime,
             seasons = facts.seasons,
             genres = facts.genres.mapNotNull { labels[it]?.let(::cleanGenre) }.filter { it.isNotBlank() }.distinct().take(3),
@@ -150,8 +153,10 @@ object Wiki {
         val genres: List<String>,
         val runtime: Int?,
         val seasons: Int?,
+        val countries: List<String> = emptyList(),
+        val languages: List<String> = emptyList(),
     ) {
-        val refs get() = (directors + creators + genres).distinct()
+        val refs get() = (directors + creators + genres + countries + languages).distinct()
     }
 
     internal fun parseEntity(e: JSONObject): Facts {
@@ -186,6 +191,8 @@ object Wiki {
             genres = ids("P136"),
             runtime = runtime,
             seasons = seasons?.takeIf { it > 0 },
+            countries = ids("P495"),
+            languages = ids("P364"),
         )
     }
 
@@ -207,7 +214,20 @@ object Wiki {
             .trim().replaceFirstChar { it.uppercase() }
 
     /** Bumped when [details] starts fetching something new, so saved titles refresh once. */
-    const val DETAILS_V = 4
+    const val DETAILS_V = 5 // 5: countries, languages and people ids (0.16)
+
+    /**
+     * The Wikidata id for what you pasted to link a title you added by hand: a Q-id, a Wikidata link, or an IMDb id
+     * or link (found through Wikidata's P345). Null when there's no match.
+     */
+    fun resolveId(input: String): String? {
+        val s = input.trim()
+        Regex("""\bQ\d+\b""").find(s)?.let { return it.value }
+        val tt = Regex("""\btt\d{5,}\b""").find(s)?.value ?: return null
+        val o = JSONObject(Http.get("$WD?action=query&format=json&list=search&srlimit=1&srsearch=" + enc("haswbstatement:P345=$tt")))
+        return o.optJSONObject("query")?.optJSONArray("search")?.optJSONObject(0)?.optString("title")?.takeIf { it.startsWith("Q") }
+    }
+
     /**
      * The article's lead section (kept, never shown whole: it can give the plot away) and its lead image. The page
      * shows only [premise], one sentence of set-up.

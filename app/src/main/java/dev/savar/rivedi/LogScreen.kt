@@ -37,6 +37,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
@@ -130,6 +131,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val settings = Store.settings
     var savePreset by remember { mutableStateOf(false) }
     var addOption by remember { mutableStateOf<Dimension?>(null) }
+    // "From memory" follows the date (a year, or more than two weeks ago) until you flip it yourself.
+    var backfillSet by remember { mutableStateOf(existing != null) }
     val dirty = draft != (existing ?: Watch(id = draft.id, titleId = titleId, day = draft.day, createdAt = draft.createdAt, updatedAt = draft.updatedAt)) ||
         recordedHere.isNotEmpty() || removed.isNotEmpty()
 
@@ -272,6 +275,15 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                     }
                 }
                 item { NavRow(Icons.Rounded.CalendarMonth, if (draft.watching) "Started" else "Watched", Fmt.watched(draft)) { datePicker = true } }
+                if (!draft.watching) {
+                    item {
+                        // Kept apart in analysis: scores given from memory aren't the same as scores given that night.
+                        SwitchRow("From memory", draft.backfill, icon = Icons.Rounded.History, summary = "Watched well before logging it") { on ->
+                            backfillSet = true
+                            draft = draft.copy(backfill = on)
+                        }
+                    }
+                }
                 if (t.kind == Kind.TV) {
                     item {
                         Pad {
@@ -340,7 +352,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 Section("Scores") {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         axes.filter { it.id in opened }.forEach { a ->
-                            SlideRating(a.label, draft.scores[a.id], hint = Axes.HINTS[a.id]) { v ->
+                            // Your other films on this same score, built once per score while the screen is open.
+                            val ladder = remember(a.id) { Ladder.of(a.id, Store.watches, Store.titles, except = draft.id) }
+                            SlideRating(a.label, draft.scores[a.id], hint = Axes.HINTS[a.id], ladder = ladder) { v ->
                                 draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
                             }
                         }
@@ -505,7 +519,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     if (datePicker) {
         WhenSheet(draft, onDismiss = { datePicker = false }) { day, precision ->
-            draft = draft.copy(day = day, precision = precision)
+            draft = draft.copy(day = day, precision = precision).let {
+                if (backfillSet) it else it.copy(backfill = Watch.looksBackfilled(day, precision, System.currentTimeMillis()))
+            }
             datePicker = false
         }
     }
@@ -516,7 +532,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         }
     }
     addOption?.let { d ->
-        TextDialog("Add to ${d.label}", d.label, "", onDismiss = { addOption = null }) { v ->
+        TextDialog("Add to ${d.label}", d.label, "", onDismiss = { addOption = null }) { typed ->
+            val v = Opts.key(typed.trim())
             Store.updateSettings(ctx) { st ->
                 val cur = st.dimensions.first { it.id == d.id }.options
                 st.copy(options = st.options + (d.id to (cur.filter { it != v } + v)))
@@ -545,21 +562,27 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 /**
- * 1 to 10 to one decimal. The slider for the rough place (a tick you can feel at each half and a firmer one at each
- * whole number), − and + for the last tenth. Blank until you touch it (the track stays faint and the value reads
- * "–"); × clears it.
+ * 0.0 to 10.0, kept in tenths. The slider snaps to halves for the rough place; − and + move a tenth. Haptics: a
+ * light tick per tenth, firmer at each half, firmest at each whole number. Blank until you touch it (the track stays
+ * faint and the value reads "–"); × clears it. Under it, the films you rated nearest on this same score, so a 7.8
+ * means the same thing next month as it does today.
  */
 @Composable
-private fun SlideRating(label: String, value: Float?, hint: String? = null, onChange: (Float?) -> Unit) {
+private fun SlideRating(label: String, value: Int?, hint: String? = null, ladder: Ladder? = null, onChange: (Int?) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
-    fun set(v: Float) {
-        val snapped = Scores.snap(v)
-        val before = value
-        if (before == null || Math.round(snapped * 2) != Math.round(before * 2)) {
-            haptics.performHapticFeedback(if (snapped % 1f == 0f) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+    fun set(t: Int) {
+        val v = Scores.clamp(t)
+        if (v != value) {
+            haptics.performHapticFeedback(
+                when {
+                    v % 10 == 0 -> HapticFeedbackType.LongPress
+                    v % 5 == 0 -> HapticFeedbackType.SegmentTick
+                    else -> HapticFeedbackType.SegmentFrequentTick
+                },
+            )
         }
-        onChange(snapped)
+        onChange(v)
     }
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp).heightIn(min = 40.dp)) {
@@ -568,27 +591,29 @@ private fun SlideRating(label: String, value: Float?, hint: String? = null, onCh
                 if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
             if (value != null) {
-                IconButton(onClick = { set(value - 0.1f) }, enabled = value > 1f, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Remove, "Less", Modifier.size(18.dp)) }
+                IconButton(onClick = { set(value - 1) }, enabled = value > 0, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Remove, "Less", Modifier.size(18.dp)) }
             }
             Text(
                 value?.let(Scores::text) ?: "–",
                 style = MaterialTheme.typography.titleMedium,
                 color = if (value == null) scheme.onSurfaceVariant else scheme.primary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.width(36.dp),
+                maxLines = 1,
+                modifier = Modifier.width(44.dp),
             )
             if (value != null) {
-                IconButton(onClick = { set(value + 0.1f) }, enabled = value < 10f, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Add, "More", Modifier.size(18.dp)) }
+                IconButton(onClick = { set(value + 1) }, enabled = value < 100, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Add, "More", Modifier.size(18.dp)) }
                 IconButton(onClick = { onChange(null) }, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.Close, "Clear", Modifier.size(18.dp)) }
             } else {
                 Spacer(Modifier.width(40.dp))
             }
         }
         Slider(
-            value = value ?: 1f,
-            onValueChange = { v -> set(v) },
-            valueRange = 1f..10f,
-            steps = 89,
+            // Halves: 0, 0.5 … 10 is 21 stops. A value nudged to a tenth sits between two of them until dragged.
+            value = (value ?: 0).toFloat(),
+            onValueChange = { v -> set(Math.round(v / 5f) * 5) },
+            valueRange = 0f..100f,
+            steps = 19,
             colors = if (value == null) {
                 SliderDefaults.colors(
                     thumbColor = scheme.outline,
@@ -598,10 +623,20 @@ private fun SlideRating(label: String, value: Float?, hint: String? = null, onCh
                     inactiveTickColor = Color.Transparent,
                 )
             } else {
-                // Tenths are felt and nudged, not drawn: 90 dots on a track is noise.
                 SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
             },
         )
+        val near = if (value != null && ladder != null) ladder.near(value) else emptyList()
+        if (near.isNotEmpty()) {
+            Text(
+                near.joinToString("  ·  ") { "${it.name} ${Scores.text(it.score)}" },
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
     }
 }
 
@@ -613,7 +648,7 @@ private fun Pick(label: String, options: List<String>, value: String, onAdd: (()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // A value no longer in the list (renamed or removed) still shows, so it can be seen and cleared.
             (options + listOfNotNull(value.takeIf { it.isNotBlank() && it !in options })).forEach { o ->
-                Chip(value == o, { onPick(if (value == o) "" else o) }) { Text(o) }
+                Chip(value == o, { onPick(if (value == o) "" else o) }) { Text(Opts.label(o)) }
             }
             if (onAdd != null) {
                 AssistChip(onClick = onAdd, label = { Icon(Icons.Rounded.Add, "Add your own", Modifier.size(18.dp)) })

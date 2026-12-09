@@ -87,6 +87,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -140,6 +141,8 @@ fun TitleScreen(id: String) {
     var story by remember { mutableStateOf<Watch?>(null) }
     var deleteWatch by remember { mutableStateOf<Watch?>(null) }
     var deleteTitle by remember { mutableStateOf(false) }
+    var link by remember { mutableStateOf(false) }
+    val linkScope = rememberCoroutineScope()
 
     // Just logged: offer the story card once the page has settled in.
     LaunchedEffect(nav.storyFor) {
@@ -170,7 +173,7 @@ fun TitleScreen(id: String) {
         }
     }
     LazyColumn(Modifier.fillMaxSize(), state = list, userScrollEnabled = scrollable) {
-        item { Hero(t, onDelete = { deleteTitle = true }) }
+        item { Hero(t, onDelete = { deleteTitle = true }, onLink = { link = true }) }
 
         // Log (and Story, once you've watched it) as one pair; the quieter extras as three round buttons below.
         item {
@@ -267,6 +270,27 @@ fun TitleScreen(id: String) {
             dismissButton = { TextButton(onClick = { deleteTitle = false }) { Text("Cancel") } },
         )
     }
+    if (link) {
+        TextDialog("Link to Wikidata", "Wikidata or IMDb link or id", "Q13417189 or tt0816692", onDismiss = { link = false }) { input ->
+            link = false
+            linkScope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val q = Wiki.resolveId(input)
+                        if (q != null) Wiki.refresh(t.copy(qid = q)) else null
+                    }
+                }
+                r.onSuccess { n ->
+                    val tt = Regex("""\btt\d{5,}\b""").find(input)?.value
+                    when {
+                        n != null -> { Store.putTitle(n); nav.toast("Linked") }
+                        tt != null -> { Store.putTitle(t.copy(imdb = tt)); nav.toast("Saved the IMDb id") }
+                        else -> nav.toast("Not found on Wikidata")
+                    }
+                }.onFailure { nav.toast(describeLookup(it)) }
+            }
+        }
+    }
 }
 
 private val refreshedThisRun = mutableSetOf<String>()
@@ -286,7 +310,7 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
  * critics' scores in one even strip. Nothing about the story: no plot, no premise, no tagline.
  */
 @Composable
-private fun Hero(t: Title, onDelete: () -> Unit) {
+private fun Hero(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -327,6 +351,14 @@ private fun Hero(t: Title, onDelete: () -> Unit) {
                                             .onFailure { nav.toast(describeLookup(it)) }
                                     }
                                 },
+                            )
+                        }
+                        if (t.qid.isBlank()) {
+                            // Added by hand: link it, so it gets details and the ids later analysis groups by.
+                            DropdownMenuItem(
+                                text = { Text("Link to Wikidata") },
+                                leadingIcon = { Icon(Icons.Rounded.Link, null) },
+                                onClick = { menu = false; onLink() },
                             )
                         }
                         if (t.wiki.isNotBlank()) {
@@ -548,8 +580,8 @@ fun WatchCard(
                         }
                     }
                     val goingIn = listOfNotNull(
-                        w.wanted.takeIf { it.isNotBlank() }?.let { "Wanted ${it.replaceFirstChar { c -> c.lowercase() }}" },
-                        w.energy.takeIf { it.isNotBlank() },
+                        w.wanted.takeIf { it.isNotBlank() }?.let { "Wanted ${Opts.label(it).replaceFirstChar { c -> c.lowercase() }}" },
+                        w.energy.takeIf { it.isNotBlank() }?.let(Opts::label),
                     ).joinToString(" · ")
                     if (goingIn.isNotBlank() || w.mood.isNotBlank()) {
                         Part("Going in") {
@@ -566,15 +598,15 @@ fun WatchCard(
                             }
                         }
                     }
-                    val how = st.dimensions.mapNotNull { w.context[it.id] }
+                    val how = st.dimensions.mapNotNull { w.context[it.id]?.let(Opts::label) }
                     if (how.isNotEmpty()) Part("How you watched") { Text(how.joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
                     val asks = listOfNotNull(
-                        w.effort.takeIf { it.isNotBlank() },
+                        w.effort.takeIf { it.isNotBlank() }?.let(Opts::label),
                         w.bestWith.takeIf { it.isNotBlank() }?.let {
                             when (it) {
-                                "Alone" -> "Best alone"
-                                "A cinema" -> "Best in a cinema"
-                                else -> "Best with " + it.replaceFirstChar { c -> c.lowercase() }
+                                "alone" -> "Best alone"
+                                "a_cinema" -> "Best in a cinema"
+                                else -> "Best with " + Opts.label(it).replaceFirstChar { c -> c.lowercase() }
                             }
                         },
                     )

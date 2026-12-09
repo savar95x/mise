@@ -199,13 +199,15 @@ class ModelTest {
             """{"id":"w","titleId":"t","scores":{"STORY":8.5,"SOUND":10,"ENGAGEMENT":0},"setup":["UHD","SURROUND","DARK","ALONE"]}""",
         )
         val w = Watch.fromJson(o)
-        assertEquals(mapOf("screenplay" to 8.5f, "score" to 10f, "engagement" to 1f), w.scores)
-        assertEquals("8.5", Scores.text(8.5f))
-        assertEquals("7.2", Scores.text(Scores.snap(7.24f))); assertEquals("8", Scores.text(Scores.snap(7.96f)))
-        assertEquals(mapOf("screen" to "4K OLED TV", "sound" to "Surround", "light" to "Dark", "company" to "Alone"), w.context)
+        // 0 was below the old 1–10 scale: not a score.
+        assertEquals(mapOf("screenplay" to 85, "score" to 100), w.scores)
+        assertEquals("8.5", Scores.text(85))
+        assertEquals("8.0", Scores.text(80)); assertEquals("0.5", Scores.text(5)); assertEquals("10.0", Scores.text(100))
+        assertEquals(72, Scores.fromDecimal(7.24)); assertEquals(78, Scores.fromDecimal(7.8000001))
+        assertEquals(mapOf("screen" to "4k_oled_tv", "sound" to "surround", "light" to "dark", "company" to "alone"), w.context)
         // And the new shape round-trips as is.
-        val again = Watch.fromJson(w.copy(wanted = "To think", effort = "Needs attention").toJson())
-        assertEquals(w.copy(wanted = "To think", effort = "Needs attention"), again)
+        val again = Watch.fromJson(w.copy(wanted = "to_think", effort = "needs_attention").toJson())
+        assertEquals(w.copy(wanted = "to_think", effort = "needs_attention"), again)
     }
 
     @Test fun axesKeepOrderAndPickUpNewOnes() {
@@ -223,8 +225,142 @@ class ModelTest {
     }
 
     @Test fun presetsRoundTrip() {
-        val p = Preset("My room", mapOf("screen" to "Laptop", "sound" to "Speaker", "light" to "Dark"))
+        val p = Preset("My room", mapOf("screen" to "laptop", "sound" to "speaker", "light" to "dark"))
         assertEquals(p, Preset.fromJson(p.toJson()))
+        // Saved before 0.16 with labels: read back as keys; your own options stay as typed.
+        val old = JSONObject("""{"name":"Den","values":{"screen":"Laptop","light":"Dim, warm","place":"Grandma's"}}""")
+        assertEquals(mapOf("screen" to "laptop", "light" to "dim_warm", "place" to "Grandma's"), Preset.fromJson(old).values)
+    }
+
+    // ---------- 0.16: the data format (the JSON stand-in for a Room migration test) ----------
+
+    /** A watch exactly as 0.15 wrote it: decimal scores, labels for options, no timestamps or flags. */
+    private val v015 = """{"id":"w15","titleId":"wd:Q1","day":20428,"precision":"DAY","seasons":[],"whole":false,"episodes":"",
+        "watching":false,"tier":"GREAT","scores":{"overall":7.7,"engagement":9,"memorable":8.5},
+        "context":{"screen":"4K OLED TV","light":"Dim, warm","company":"Partner","place":"Grandma's"},
+        "wanted":"To be blown away","energy":"Tired","effort":"Demanding, worth it","bestWith":"A cinema","mood":"m",
+        "thoughts":"t","line":"l","memos":[{"file":"a.ogg","durationMs":5,"createdAt":6}],
+        "createdAt":1765000000000,"updatedAt":1765000000001,"deleted":false}"""
+
+    @Test fun watchFrom015Migrates() {
+        val w = Watch.fromJson(JSONObject(v015))
+        assertEquals(mapOf("overall" to 77, "engagement" to 90, "memorable" to 85), w.scores)
+        assertEquals(emptyMap<String, Long>(), w.scoredAt) // no made-up rating times
+        assertEquals(mapOf("screen" to "4k_oled_tv", "light" to "dim_warm", "company" to "partner", "place" to "Grandma's"), w.context)
+        assertEquals(listOf("blown_away", "tired", "demanding", "a_cinema"), listOf(w.wanted, w.energy, w.effort, w.bestWith))
+        assertEquals(Tier.GREAT, w.tier)
+        assertEquals(1, w.scaleVersion)
+        assertEquals(listOf(Memo("a.ogg", 5, 6)), w.memos)
+        assertEquals(1765000000001, w.updatedAt) // reading never touches updatedAt, so nothing re-uploads
+        // Labels show as before.
+        assertEquals("Dim, warm", Opts.label(w.context.getValue("light")))
+        assertEquals("Grandma's", Opts.label(w.context.getValue("place")))
+    }
+
+    @Test fun halvesFrom013Migrate() {
+        val w = Watch.fromJson(JSONObject("""{"id":"w","titleId":"t","scores":{"engagement":7.5,"visuals":10}}"""))
+        assertEquals(mapOf("engagement" to 75, "visuals" to 100), w.scores)
+    }
+
+    @Test fun newFormatRoundTripsAndOldReadersStaySafe() {
+        val w = Watch.fromJson(JSONObject(v015)).copy(scoredAt = mapOf("overall" to 1_765_100_000_000), backfill = true)
+        val o = w.toJson()
+        assertEquals(2, o.getInt("v"))
+        assertEquals(77, o.getJSONObject("scores10").getInt("overall"))
+        // What a 0.15 phone reads: still decimals, so it never takes 77 for a score.
+        assertEquals(7.7, o.getJSONObject("scores").getDouble("overall"), 1e-9)
+        assertEquals(w, Watch.fromJson(o))
+        // scores10 wins over the decimals when both are there.
+        o.getJSONObject("scores").put("overall", 3.0)
+        assertEquals(77, Watch.fromJson(o).scores["overall"])
+    }
+
+    @Test fun backfillInferredForOldWatches() {
+        val day = java.time.LocalDate.of(2026, 1, 1).toEpochDay()
+        val noon = { d: Long -> java.time.LocalDate.ofEpochDay(d).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
+        assertEquals(false, Watch.looksBackfilled(day, Precision.DAY, noon(day + 14)))
+        assertEquals(true, Watch.looksBackfilled(day, Precision.DAY, noon(day + 15)))
+        assertEquals(true, Watch.looksBackfilled(day, Precision.YEAR, noon(day)))
+        assertEquals(true, Watch.looksBackfilled(0, Precision.UNKNOWN, 0))
+        assertEquals(false, Watch.looksBackfilled(day, Precision.DAY, 0))
+        // Read: inferred when absent, kept when present.
+        val o = JSONObject("""{"id":"w","titleId":"t","day":$day,"precision":"DAY","createdAt":${noon(day + 400)}}""")
+        assertEquals(true, Watch.fromJson(o).backfill)
+        assertEquals(false, Watch.fromJson(o.put("isBackfill", false)).backfill)
+    }
+
+    @Test fun scoreTimesFollowChanges() {
+        val a = Watch(id = "w", titleId = "t", scores = mapOf("overall" to 70, "engagement" to 80), scoredAt = mapOf("overall" to 5))
+        // New watch: everything is now.
+        assertEquals(mapOf("overall" to 9L, "engagement" to 9L), Store.stamp(null, a, 9))
+        // Memorable added days later, Overall nudged, Engagement left alone (and it had no time: stays without).
+        val b = a.copy(scores = mapOf("overall" to 72, "engagement" to 80, "memorable" to 90))
+        assertEquals(mapOf("overall" to 20L, "memorable" to 20L), Store.stamp(a, b, 20))
+        // Untouched keeps its time; cleared drops it.
+        val c = a.copy(scores = mapOf("overall" to 70))
+        assertEquals(mapOf("overall" to 5L), Store.stamp(a, c, 30))
+    }
+
+    @Test fun titleKeepsIdsAndAnalysisFields() {
+        val t = Fixtures.interstellar.copy(countries = listOf("United States", "United Kingdom"), languages = listOf("English"), people = listOf("Q25191"))
+        val o = t.toJson()
+        assertEquals(2, o.getInt("v"))
+        assertEquals(t, Title.fromJson(o))
+        // 0.15 titles (no such fields) read as empty.
+        o.remove("countries"); o.remove("languages"); o.remove("people")
+        assertEquals(t.copy(countries = emptyList(), languages = emptyList(), people = emptyList()), Title.fromJson(o))
+    }
+
+    @Test fun optionKeysAreStable() {
+        // Every built-in option is a key with a label, and keys never collide with a different label.
+        val all = Watching.DIMENSIONS.flatMap { it.options } + Watching.WANTED + Watching.ENERGY + Watching.EFFORT + Watching.BEST_WITH
+        all.forEach { k -> assertTrue("$k has no label", k in Opts.ALL); assertEquals(k, Opts.key(Opts.label(k))) }
+        // Frozen: these are in people's data now. Rewording a label is fine; changing a key is not.
+        assertEquals("4K OLED TV", Opts.label("4k_oled_tv")); assertEquals("Half-watching", Opts.label("half_watching"))
+    }
+
+    @Test fun ladderFindsNearest() {
+        val l = Ladder(listOf(
+            Ladder.Rung("Black Panther", 75, 1), Ladder.Rung("Shutter Island", 80, 2), Ladder.Rung("Dunkirk", 85, 3),
+            Ladder.Rung("Old", 40, 4), Ladder.Rung("Interstellar", 94, 5),
+        ))
+        assertEquals(listOf("Black Panther", "Shutter Island", "Dunkirk"), l.near(78).map { it.name })
+        assertEquals(listOf("Old", "Black Panther", "Shutter Island"), l.near(0).map { it.name })
+        assertEquals(listOf("Shutter Island", "Dunkirk", "Interstellar"), l.near(100).map { it.name })
+        assertEquals(2, l.near(80, 2).size)
+        assertEquals(emptyList<Ladder.Rung>(), Ladder(emptyList()).near(50))
+        // From the journal: one per film (its latest watch), not the one being edited.
+        val ws = listOf(
+            Watch(id = "a", titleId = Fixtures.dunkirk.id, day = 1, scores = mapOf("overall" to 60)),
+            Watch(id = "b", titleId = Fixtures.dunkirk.id, day = 2, scores = mapOf("overall" to 85)),
+            Watch(id = "c", titleId = Fixtures.shutter.id, day = 3, scores = mapOf("overall" to 80)),
+            Watch(id = "d", titleId = Fixtures.sinners.id, day = 3, scores = mapOf("engagement" to 80)),
+        )
+        val j = Ladder.of("overall", ws, Fixtures.titles.associateBy { it.id }, except = "c")
+        assertEquals(listOf(Ladder.Rung("Dunkirk", 85, 2)), j.near(80))
+    }
+
+    @Test fun exportShape() {
+        val ws = Fixtures.watches + Watch(id = "gone", titleId = Fixtures.dunkirk.id, deleted = true)
+        val o = Export.json(Fixtures.titles, ws, Settings(), 0, "0.16.0")
+        assertEquals("rivedi-export", o.getString("schema"))
+        assertEquals(1, o.getInt("schemaVersion"))
+        val watches = o.getJSONArray("watches")
+        assertEquals(Fixtures.watches.size, watches.length())
+        val all = (0 until watches.length()).map { watches.getJSONObject(it) }
+        val w1 = all.first { it.getString("id") == "w1" }
+        assertEquals(94, w1.getInt("overall")); assertEquals(100, w1.getInt("memorable"))
+        assertTrue(w1.isNull("overallRatedAt"))
+        assertEquals("ALL_TIME", w1.getString("tier"))
+        assertEquals("dark", w1.getJSONObject("context").getString("light"))
+        // Interstellar: w0 (400 days ago) is the first watch, w1 the rewatch.
+        assertEquals(2, w1.getInt("watchNumber")); assertTrue(w1.getBoolean("isRewatch"))
+        assertEquals(1, all.first { it.getString("id") == "w0" }.getInt("watchNumber"))
+        val dk = all.first { it.getString("id") == "w8" }
+        assertTrue(dk.isNull("watchedAt")); assertEquals("UNKNOWN", dk.getString("datePrecision"))
+        assertEquals("2019", all.first { it.getString("id") == "w7" }.getString("watchedAt"))
+        val t = o.getJSONArray("titles").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.first { it.getString("id") == Fixtures.interstellar.id }
+        assertEquals("tt0816692", t.getString("imdbId")); assertEquals("Q13417189", t.getString("wikidataQid"))
     }
 
     @Test fun resamplesTo16kMono() {
@@ -282,10 +418,10 @@ class ModelTest {
     @Test fun rankingByVerdictThenHeadline() {
         val d = java.time.LocalDate.of(2026, 12, 1).toEpochDay()
         val ws = listOf(
-            Watch(id = "a", titleId = "a", day = d, tier = Tier.GOOD, scores = mapOf("engagement" to 9f)),
-            Watch(id = "b", titleId = "b", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 7f)),
-            Watch(id = "c", titleId = "c", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 9.5f)),
-            Watch(id = "d", titleId = "d", day = d, scores = mapOf("engagement" to 10f)),
+            Watch(id = "a", titleId = "a", day = d, tier = Tier.GOOD, scores = mapOf("engagement" to 90)),
+            Watch(id = "b", titleId = "b", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 70)),
+            Watch(id = "c", titleId = "c", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 95)),
+            Watch(id = "d", titleId = "d", day = d, scores = mapOf("engagement" to 100)),
             Watch(id = "e", titleId = "e", day = d, tier = Tier.GOOD),
         )
         val g = groupByRating(ws, "engagement")

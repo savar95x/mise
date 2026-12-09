@@ -29,7 +29,7 @@ data class Settings(
     val activeAxes: List<AxisDef> get() = axes.filter { it.on }
     /** The headline score: the first one in your list (Engagement unless you move another up). */
     val headline: AxisDef? get() = activeAxes.firstOrNull()
-    fun headlineOf(w: Watch): Float? = headline?.let { w.scores[it.id] }
+    fun headlineOf(w: Watch): Int? = headline?.let { w.scores[it.id] }
     fun axisLabel(id: String): String = axes.firstOrNull { it.id == id }?.label
         ?: Axes.BUILT_IN.firstOrNull { it.id == id }?.label ?: "Score"
 }
@@ -66,7 +66,7 @@ object Store {
             axes = Axes.merge(runCatching { JSONArray(p.getString("axes", "[]")).mapObjects(AxisDef::fromJson) }.getOrDefault(emptyList())),
             options = runCatching {
                 val o = JSONObject(p.getString("options", "{}") ?: "{}")
-                o.keys().asSequence().associateWith { o.getJSONArray(it).strings() }
+                o.keys().asSequence().associateWith { o.getJSONArray(it).strings().map(Opts::key) }
             }.getOrDefault(emptyMap()),
             presets = runCatching { JSONArray(p.getString("presets", "[]")).mapObjects(Preset::fromJson) }.getOrDefault(emptyList()),
         )
@@ -195,7 +195,7 @@ object Store {
 
     fun saveWatch(w: Watch) {
         val now = System.currentTimeMillis()
-        val saved = w.copy(updatedAt = now)
+        val saved = w.copy(updatedAt = now, scoredAt = stamp(watches.firstOrNull { it.id == w.id }, w, now))
         watches = watches.filter { it.id != w.id } + saved
         // Logged it: it's watched, so it leaves the watchlist.
         titles[w.titleId]?.takeIf { it.onWatchlist }?.let {
@@ -203,6 +203,16 @@ object Store {
         }
         changed()
     }
+
+    /**
+     * When each score was given: a score that's new or changed since the saved copy gets [now]; one left alone keeps
+     * its time; a cleared one loses it. Memorable is meant to come days later, so its time is worth having.
+     */
+    internal fun stamp(before: Watch?, after: Watch, now: Long): Map<String, Long> =
+        after.scores.keys.mapNotNull { k ->
+            val t = if (before != null && before.scores[k] == after.scores[k]) before.scoredAt[k] else now
+            t?.let { k to it }
+        }.toMap()
 
     fun deleteWatch(id: String) {
         val ctx = app

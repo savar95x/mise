@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.16.0] - 2026-12-10
+Getting the journal ready for analysis later. Nothing is lost: every older log reads in and keeps its scores.
+- Scores run 0.0 to 10.0 and always show one decimal (8.0). The slider snaps to halves; − and + move a tenth, with a
+  light tick per tenth and a firmer one at halves and whole numbers.
+- Under each slider, the films you rated closest on that same score ("Black Panther 7.5 · Shutter Island 8.0"), so
+  a 7.8 means the same thing next month.
+- Each score remembers when you gave it, so Memorable a few days later is told apart from the night-of scores.
+- "From memory" switch when logging: on by itself for a year-only date or one more than two weeks back. Older
+  logs got it by the same rule.
+- Export for analysis (Settings): one plain JSON of everything, saved wherever you pick (Drive included). The
+  format is in docs/export-schema.md.
+- Titles you added by hand can be linked to Wikidata (paste a Wikidata or IMDb link from ⋮).
+- Under the hood: scores are stored as whole tenths, options as fixed keys instead of their labels, and titles keep
+  country, language and director ids for later. Drive files move to the new format as you edit them.
+
 ## [0.15.2] - 2026-12-09
 - "How has it stayed?" is now a "Rate how it's stayed ›" link under the scores pill: it reads as a way to the
   edit screen, not as an option to select.

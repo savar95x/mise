@@ -55,7 +55,6 @@ object Fmt {
         }
     }
 
-    fun score(v: Float): String = if (v % 1f == 0f) v.toInt().toString() else "%.1f".format(v)
 
     /** "2014 · Christopher Nolan · 2h 49m" or "2021 · Christian Linke, Alex Yee · 2 seasons". */
     fun meta(t: Title): String = listOfNotNull(
