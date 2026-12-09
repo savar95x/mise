@@ -153,7 +153,7 @@ fun SettingsScreen() {
                         ThemePrefs.pureBlack,
                         enabled = isAppDark(),
                         icon = Icons.Rounded.Contrast,
-                        summary = "For AMOLED screens, in dark theme",
+                        summary = "For AMOLED screens",
                     ) { ThemePrefs.setPureBlack(ctx, it) }
                 }
                 item {
@@ -163,10 +163,10 @@ fun SettingsScreen() {
 
             Group("Journal") {
                 item {
-                    NavRow(Icons.Rounded.Tune, "Scores", s.activeAxes.let { a -> if (a.isEmpty()) "None" else a.take(3).joinToString(", ") { it.label } + if (a.size > 3) " +${a.size - 3}" else "" }) { nav.open(Route.ScoresPage) }
+                    NavRow(Icons.Rounded.Tune, "Scores", s.activeAxes.let { a -> if (a.isEmpty()) "None" else "${a.first().label} first · ${a.size} on" }) { nav.open(Route.ScoresPage) }
                 }
                 item {
-                    NavRow(Icons.Rounded.Weekend, "How you watch", if (s.presets.isEmpty()) "Options and saved setups" else "${s.presets.size} saved ${if (s.presets.size == 1) "setup" else "setups"}") {
+                    NavRow(Icons.Rounded.Weekend, "How you watch", if (s.presets.isEmpty()) "Options and setups" else "${s.presets.size} saved ${if (s.presets.size == 1) "setup" else "setups"}") {
                         nav.open(Route.WatchingPage)
                     }
                 }
@@ -185,10 +185,10 @@ fun SettingsScreen() {
                         Icons.Rounded.Star,
                         if (Imdb.busy) "Downloading…" else "Update now",
                         when {
-                            Imdb.busy -> "IMDb's ratings file, several MB"
+                            Imdb.busy -> "Several MB"
                             Imdb.error != null -> "Last try failed: ${Imdb.error}"
                             Imdb.updatedAt == 0L -> "Not downloaded yet"
-                            else -> "Updated ${Fmt.ago(Imdb.updatedAt)} · refreshes weekly"
+                            else -> "Updated ${Fmt.ago(Imdb.updatedAt)}"
                         },
                     ) { if (!Imdb.busy) Imdb.refreshIfDue(ctx, now = true) }
                 }
@@ -197,7 +197,7 @@ fun SettingsScreen() {
                         "Use mobile data",
                         Imdb.mobileData,
                         icon = Icons.Rounded.SignalCellularAlt,
-                        summary = if (Imdb.mobileData) "Weekly updates on any network" else "Weekly updates only on Wi-Fi",
+                        summary = if (Imdb.mobileData) "Any network" else "Wi-Fi only",
                     ) { Imdb.setMobileData(ctx, it) }
                 }
             }
@@ -210,8 +210,8 @@ fun SettingsScreen() {
                         icon = Icons.Rounded.CloudSync,
                         summary = when {
                             driveMessage != null -> driveMessage
-                            !Drive.on -> "Off · your journal and voice memos stay on this phone"
-                            Drive.needsConsent -> "Paused · Google wants you to approve again"
+                            !Drive.on -> "Off · everything stays on this phone"
+                            Drive.needsConsent -> "Paused · approve again"
                             Drive.busy -> "Syncing…"
                             Drive.error != null -> Drive.error
                             Drive.lastSync == 0L -> listOf(Drive.email, "starting").filter { it.isNotBlank() }.joinToString(" · ")
@@ -237,7 +237,7 @@ fun SettingsScreen() {
                 }
                 if (Drive.on && Drive.needsConsent) {
                     item {
-                        NavRow(Icons.Rounded.Refresh, "Reconnect Google Drive", "One tap; anything since then syncs right after") {
+                        NavRow(Icons.Rounded.Refresh, "Reconnect Google Drive", "Then everything since syncs") {
                             driveScope.launch {
                                 when (val step = Drive.connect(ctx)) {
                                     is Drive.Step.Consent -> consent.launch(IntentSenderRequest.Builder(step.intent.intentSender).build())
@@ -249,12 +249,12 @@ fun SettingsScreen() {
                     }
                 }
                 item {
-                    NavRow(Icons.Rounded.Backup, "Back up everything", "One .zip with your journal and every voice memo") {
+                    NavRow(Icons.Rounded.Backup, "Back up everything", "Journal and memos in one .zip") {
                         exporter.launch(Backup.fileName())
                     }
                 }
                 item {
-                    NavRow(Icons.Rounded.Restore, "Restore from backup", "Merges in: newer edits win, nothing is wiped") {
+                    NavRow(Icons.Rounded.Restore, "Restore from backup", "Merges in; nothing is wiped") {
                         importer.launch(arrayOf("application/zip", "application/octet-stream"))
                     }
                 }
@@ -271,12 +271,12 @@ fun SettingsScreen() {
                         "Rivedi $version",
                         when (u) {
                             is Updater.State.Available -> "Update available: ${u.release.version}"
-                            is Updater.State.Ready -> "${u.release.version} downloaded, tap to install"
+                            is Updater.State.Ready -> "${u.release.version} ready · tap to install"
                             is Updater.State.Downloading -> "Downloading ${u.release.version}… ${(u.progress * 100).toInt()}%"
                             is Updater.State.Installing -> "Installing ${u.release.version}…"
                             is Updater.State.Failed -> "Update failed: ${u.message}"
-                            Updater.State.UpToDate -> Updater.checkError?.let { "Couldn't check: $it" } ?: "Up to date · checked ${Fmt.ago(Updater.lastCheck)}"
-                            Updater.State.Idle -> Updater.checkError?.let { "Couldn't check: $it · tap to retry" } ?: "Tap to check for updates"
+                            Updater.State.UpToDate -> Updater.checkError?.let { "Couldn't check: $it" } ?: "Up to date"
+                            Updater.State.Idle -> Updater.checkError?.let { "Couldn't check · tap to retry" } ?: "Tap to check for updates"
                         },
                     ) {
                         when (u) {

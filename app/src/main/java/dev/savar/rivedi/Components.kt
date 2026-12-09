@@ -143,7 +143,7 @@ internal fun NavRow(icon: ImageVector, title: String, value: String, onClick: ()
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = { RowIcon(icon) },
         headlineContent = { Text(title) },
-        supportingContent = { Text(value, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -180,7 +180,7 @@ internal fun SwitchRow(
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = content)
             if (summary != null) {
-                Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(12.dp))

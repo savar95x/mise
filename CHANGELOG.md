@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.1] - 2026-12-09
+- Logging and editing put Verdict and Scores first, then Talk about it and Thoughts, so a long review never
+  pushes the quick ratings out of reach.
+- The scores pill always shows a name and a number: Overall when you gave one, else the first score you did
+  ("Engagement 9 · 2 more"), never a bare count that reads like a rating.
+- "How has it stayed?" is a small chip beside the pill now, and opens the edit with Memorable already out.
+- Settings rows fit on one line, with shorter descriptions.
+
 ## [0.15.0] - 2026-12-09
 - Overall is the headline score now, first in the list and rated by you (never averaged). Engagement stays, as
   how gripped you were while watching, and there's a new Memorable: how much the film has stayed with you a few

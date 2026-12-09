@@ -476,10 +476,16 @@ fun WatchCard(
                     // a row in a tonal block.
                     val ids = st.axes.map { it.id }.filter { it in w.scores } + w.scores.keys.filter { k -> st.axes.none { it.id == k } }
                     if (ids.isNotEmpty()) {
-                        val head = st.headline?.takeIf { it.id in w.scores }
+                        // The first score you gave, in your order (Overall, when you rated it), so the pill always
+                        // reads as a name and a number, never as a count.
+                        val head = st.axes.firstOrNull { it.id in w.scores } ?: ids.firstOrNull()?.let { id -> AxisDef(id, st.axisLabel(id)) }
                         val rest = ids.filter { it != head?.id }
                         var all by remember(w.id) { mutableStateOf(false) }
+                        // Memorable is asked a few days after: a small chip beside the pill once the film has settled.
+                        val days = if (w.dated) java.time.temporal.ChronoUnit.DAYS.between(w.date, java.time.LocalDate.now()) else -1
+                        val nudge = !w.watching && "memorable" !in w.scores && st.activeAxes.any { it.id == "memorable" } && days in 2..60
                         Column {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
                                 onClick = { all = !all },
                                 enabled = rest.isNotEmpty(),
@@ -495,8 +501,6 @@ fun WatchCard(
                                         if (rest.isNotEmpty()) {
                                             Text("  ·  ${rest.size} more", style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer.copy(alpha = 0.7f))
                                         }
-                                    } else {
-                                        Text("Scores · ${rest.size}", style = MaterialTheme.typography.labelLarge)
                                     }
                                     if (rest.isNotEmpty()) {
                                         // The chevron turns rather than swapping.
@@ -508,6 +512,14 @@ fun WatchCard(
                                         )
                                     }
                                 }
+                            }
+                            if (nudge) {
+                                AssistChip(
+                                    onClick = onEdit,
+                                    label = { Text("How has it stayed?", maxLines = 1) },
+                                    leadingIcon = { Icon(Icons.Rounded.Psychology, null, Modifier.size(18.dp)) },
+                                )
+                            }
                             }
                             // Unfolds from the pill: grows down and fades in, on the theme's spring.
                             AnimatedVisibility(
@@ -535,15 +547,6 @@ fun WatchCard(
                                 }
                             }
                         }
-                    }
-                    // Memorable is asked a few days after: nudge once the film has had time to settle.
-                    val days = if (w.dated) java.time.temporal.ChronoUnit.DAYS.between(w.date, java.time.LocalDate.now()) else -1
-                    if (!w.watching && "memorable" !in w.scores && st.activeAxes.any { it.id == "memorable" } && days in 2..60) {
-                        AssistChip(
-                            onClick = onEdit,
-                            label = { Text("A few days on: how has it stayed with you?") },
-                            leadingIcon = { Icon(Icons.Rounded.Psychology, null, Modifier.size(18.dp)) },
-                        )
                     }
                     val goingIn = listOfNotNull(
                         w.wanted.takeIf { it.isNotBlank() }?.let { "Wanted ${it.replaceFirstChar { c -> c.lowercase() }}" },

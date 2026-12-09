@@ -313,6 +313,49 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
 
+            // Quick judgements first, so a long review never pushes them out of reach.
+            Section("Verdict") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Tier.entries.forEach { tier ->
+                        Chip(draft.tier == tier, { draft = draft.copy(tier = if (draft.tier == tier) null else tier) }) { Text(tier.label) }
+                    }
+                }
+            }
+
+            // Scores: the first one (Engagement) is always out; the rest are chips you tap to rate.
+            val axes = settings.activeAxes + settings.axes.filter { !it.on && it.id in draft.scores }
+            if (axes.isNotEmpty()) {
+                // Open from the start: whatever you've rated, the headline, and Engagement (asked while it's fresh).
+                // Memorable waits for a few days later.
+                // Coming back days later (the card's "How has it stayed?"), Memorable is open too.
+                val later = existing != null && draft.dated && java.time.temporal.ChronoUnit.DAYS.between(draft.date, LocalDate.now()) >= 2
+                var opened by remember {
+                    mutableStateOf(
+                        draft.scores.keys + axes.first().id + listOfNotNull(
+                            axes.firstOrNull { it.id == "engagement" }?.id,
+                            axes.firstOrNull { it.id == "memorable" && later }?.id,
+                        ),
+                    )
+                }
+                Section("Scores") {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        axes.filter { it.id in opened }.forEach { a ->
+                            SlideRating(a.label, draft.scores[a.id], hint = Axes.HINTS[a.id]) { v ->
+                                draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
+                            }
+                        }
+                        val more = axes.filter { it.id !in opened }
+                        if (more.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                more.forEach { a ->
+                                    AssistChip(onClick = { opened = opened + a.id }, label = { Text(a.label) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Talk about it.
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp).animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -393,39 +436,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
-
-            Section("Verdict") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Tier.entries.forEach { tier ->
-                        Chip(draft.tier == tier, { draft = draft.copy(tier = if (draft.tier == tier) null else tier) }) { Text(tier.label) }
-                    }
-                }
-            }
-
-            // Scores: the first one (Engagement) is always out; the rest are chips you tap to rate.
-            val axes = settings.activeAxes + settings.axes.filter { !it.on && it.id in draft.scores }
-            if (axes.isNotEmpty()) {
-                // Open from the start: whatever you've rated, the headline, and Engagement (asked while it's fresh).
-                // Memorable waits for a few days later.
-                var opened by remember { mutableStateOf(draft.scores.keys + axes.first().id + listOfNotNull(axes.firstOrNull { it.id == "engagement" }?.id)) }
-                Section("Scores") {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        axes.filter { it.id in opened }.forEach { a ->
-                            SlideRating(a.label, draft.scores[a.id], hint = Axes.HINTS[a.id]) { v ->
-                                draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
-                            }
-                        }
-                        val more = axes.filter { it.id !in opened }
-                        if (more.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                more.forEach { a ->
-                                    AssistChip(onClick = { opened = opened + a.id }, label = { Text(a.label) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
-                                }
-                            }
-                        }
-                    }
-                }
-            }
 
             // Going in: you, before the film.
             Section("Going in") {
