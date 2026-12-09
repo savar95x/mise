@@ -128,7 +128,7 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                     }
                     items(groups, key = { "r:" + it.first }) { (label, list) -> DiaryGroup(label, list, view, showTier = false) }
                 } else {
-                    item { YearCard() }
+                    item(key = "year") { YearLine() }
                     if (watching.isNotEmpty()) item(key = "watching") { DiaryGroup("Watching", watching, view) }
                     items(groups, key = { it.first }) { (label, list) -> DiaryGroup(label, list, view) }
                 }
@@ -295,32 +295,28 @@ internal fun groupByRating(list: List<Watch>, headline: String?): List<Pair<Stri
         }
 }
 
-/** This year at a glance. */
+/**
+ * This year in one quiet line under the title ("6 films · 1 all-time in 2026"): the entries are the point, so the
+ * count stays small, and parts that are zero are left out. The stats screen will hang off this later.
+ */
 @Composable
-private fun YearCard() {
+private fun YearLine() {
     val year = LocalDate.now().year
     val films = Store.countThisYear(Kind.MOVIE, year)
     val shows = Store.countThisYear(Kind.TV, year)
-    val allTime = Store.diary().count { it.date.year == year && it.tier == Tier.ALL_TIME }
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
-            Text("$year so far", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Stat(films, if (films == 1) "film" else "films", Modifier.weight(1f))
-                Stat(shows, if (shows == 1) "show" else "shows", Modifier.weight(1f))
-                Stat(allTime, "all-time", Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Stat(n: Int, label: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(n.toString(), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-    }
+    val allTime = Store.diary().count { it.precision != Precision.UNKNOWN && it.date.year == year && it.tier == Tier.ALL_TIME }
+    val parts = listOfNotNull(
+        "$films ${if (films == 1) "film" else "films"}".takeIf { films > 0 },
+        "$shows ${if (shows == 1) "show" else "shows"}".takeIf { shows > 0 },
+        "$allTime all-time".takeIf { allTime > 0 },
+    )
+    if (parts.isEmpty()) return
+    Text(
+        parts.joinToString(" · ") + " in $year",
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp),
+    )
 }
 
 @Composable

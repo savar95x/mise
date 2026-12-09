@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.16.5] - 2026-12-10
+- The year card at the top of the Diary is now one quiet line under the title ("6 films in 2026"), leaving out
+  anything that's zero, so your entries start higher.
+
 ## [0.16.4] - 2026-12-10
 - Adding to the watchlist stays open: tap as many titles as you like (a tick and a buzz for each, tap again to undo),
   then Done. Your search stays, so Dune and Part Two are two taps.
