@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.16.3] - 2026-12-10
+- "How you watched" on story cards is one plain line now, just where and with whom ("On a laptop, alone", "In IMAX
+  with friends"). Sound, light and interruptions stay in your journal.
+
 ## [0.16.2] - 2026-12-10
 - Story cards show your score as just the number ("7.1"), without the score's name beside it. The ticket's field reads RATING.
 

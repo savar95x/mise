@@ -340,6 +340,15 @@ class ModelTest {
         assertEquals(listOf(Ladder.Rung("Dunkirk", 85, 2)), j.near(80))
     }
 
+    @Test fun storyHowLine() {
+        assertEquals("On a laptop, alone", Story.howLine(listOf("screen" to "laptop", "company" to "alone")))
+        assertEquals("In IMAX with friends", Story.howLine(listOf("screen" to "imax", "company" to "friends")))
+        assertEquals("In a cinema", Story.howLine(listOf("screen" to "cinema", "company" to "crowd")))
+        assertEquals("With family", Story.howLine(listOf("company" to "family")))
+        assertEquals("On Grandma's TV with my partner", Story.howLine(listOf("screen" to "Grandma's TV", "company" to "partner")))
+        assertEquals("", Story.howLine(emptyList()))
+    }
+
     @Test fun exportShape() {
         val ws = Fixtures.watches + Watch(id = "gone", titleId = Fixtures.dunkirk.id, deleted = true)
         val o = Export.json(Fixtures.titles, ws, Settings(), 0, "0.16.0")
