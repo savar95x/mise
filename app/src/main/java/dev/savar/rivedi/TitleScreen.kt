@@ -2,6 +2,8 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material3.AssistChip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeOut
@@ -533,6 +535,15 @@ fun WatchCard(
                                 }
                             }
                         }
+                    }
+                    // Memorable is asked a few days after: nudge once the film has had time to settle.
+                    val days = if (w.dated) java.time.temporal.ChronoUnit.DAYS.between(w.date, java.time.LocalDate.now()) else -1
+                    if (!w.watching && "memorable" !in w.scores && st.activeAxes.any { it.id == "memorable" } && days in 2..60) {
+                        AssistChip(
+                            onClick = onEdit,
+                            label = { Text("A few days on: how has it stayed with you?") },
+                            leadingIcon = { Icon(Icons.Rounded.Psychology, null, Modifier.size(18.dp)) },
+                        )
                     }
                     val goingIn = listOfNotNull(
                         w.wanted.takeIf { it.isNotBlank() }?.let { "Wanted ${it.replaceFirstChar { c -> c.lowercase() }}" },

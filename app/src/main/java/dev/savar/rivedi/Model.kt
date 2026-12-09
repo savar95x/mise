@@ -45,7 +45,9 @@ object Scores {
 
 object Axes {
     val BUILT_IN = listOf(
+        AxisDef("overall", "Overall"),
         AxisDef("engagement", "Engagement"),
+        AxisDef("memorable", "Memorable"),
         AxisDef("direction", "Direction"),
         AxisDef("screenplay", "Screenplay"),
         AxisDef("performances", "Performances"),
@@ -63,11 +65,24 @@ object Axes {
         "SOUND" to "score", "VISUALS" to "visuals", "ENGAGEMENT" to "engagement",
     )
 
-    /** Saved order and switches, plus any built-in added since (off), plus your own. */
+    /** A line under the slider when you log, for the scores whose question isn't obvious from the name. */
+    val HINTS = mapOf(
+        "overall" to "Your rating of the film",
+        "engagement" to "While watching: how gripped you were",
+        "memorable" to "A few days later: how much it has stayed with you",
+    )
+
+    /**
+     * Saved order and switches, plus any built-in added since (off), plus your own. Overall and Memorable (0.15)
+     * arrive on, in their places: Overall first (the headline), Memorable right after Engagement.
+     */
     fun merge(saved: List<AxisDef>): List<AxisDef> {
         if (saved.isEmpty()) return BUILT_IN
         val ids = saved.map { it.id }.toSet()
-        return saved + BUILT_IN.filter { it.id !in ids }.map { it.copy(on = false) }
+        val out = (saved + BUILT_IN.filter { it.id !in ids && it.id != "overall" && it.id != "memorable" }.map { it.copy(on = false) }).toMutableList()
+        if ("memorable" !in ids) out.add(out.indexOfFirst { it.id == "engagement" } + 1, BUILT_IN.first { it.id == "memorable" })
+        if ("overall" !in ids) out.add(0, BUILT_IN.first { it.id == "overall" })
+        return out
     }
 }
 

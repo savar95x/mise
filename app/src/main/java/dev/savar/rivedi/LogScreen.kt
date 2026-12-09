@@ -405,11 +405,13 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // Scores: the first one (Engagement) is always out; the rest are chips you tap to rate.
             val axes = settings.activeAxes + settings.axes.filter { !it.on && it.id in draft.scores }
             if (axes.isNotEmpty()) {
-                var opened by remember { mutableStateOf(draft.scores.keys + axes.first().id) }
+                // Open from the start: whatever you've rated, the headline, and Engagement (asked while it's fresh).
+                // Memorable waits for a few days later.
+                var opened by remember { mutableStateOf(draft.scores.keys + axes.first().id + listOfNotNull(axes.firstOrNull { it.id == "engagement" }?.id)) }
                 Section("Scores") {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         axes.filter { it.id in opened }.forEach { a ->
-                            SlideRating(a.label, draft.scores[a.id]) { v ->
+                            SlideRating(a.label, draft.scores[a.id], hint = Axes.HINTS[a.id]) { v ->
                                 draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
                             }
                         }
@@ -538,7 +540,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
  * "–"); × clears it.
  */
 @Composable
-private fun SlideRating(label: String, value: Float?, onChange: (Float?) -> Unit) {
+private fun SlideRating(label: String, value: Float?, hint: String? = null, onChange: (Float?) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
     fun set(v: Float) {
@@ -551,7 +553,10 @@ private fun SlideRating(label: String, value: Float?, onChange: (Float?) -> Unit
     }
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp).heightIn(min = 40.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+                if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
             if (value != null) {
                 IconButton(onClick = { set(value - 0.1f) }, enabled = value > 1f, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Remove, "Less", Modifier.size(18.dp)) }
             }

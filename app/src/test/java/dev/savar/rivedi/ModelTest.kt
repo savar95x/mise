@@ -209,13 +209,17 @@ class ModelTest {
     }
 
     @Test fun axesKeepOrderAndPickUpNewOnes() {
-        assertEquals("engagement", Axes.BUILT_IN.first().id)
+        assertEquals(listOf("overall", "engagement", "memorable"), Axes.BUILT_IN.take(3).map { it.id })
+        // Saved before 0.15: Overall arrives first and on, Memorable on right after Engagement, the rest at the end, off.
         val saved = listOf(AxisDef("visuals", "Visuals"), AxisDef("c:1", "Moral", custom = true), AxisDef("engagement", "Engagement", on = false))
         val m = Axes.merge(saved)
-        assertEquals(listOf("visuals", "c:1", "engagement"), m.take(3).map { it.id })
+        assertEquals(listOf("overall", "visuals", "c:1", "engagement", "memorable"), m.take(5).map { it.id })
+        assertTrue(m[0].on && m[4].on)
         assertEquals(Axes.BUILT_IN.size + 1, m.size)
-        assertTrue(m.drop(3).none { it.on })
+        assertTrue(m.drop(5).none { it.on })
         assertEquals(AxisDef("c:1", "Moral", custom = true), AxisDef.fromJson(saved[1].toJson()))
+        // Saved since: left alone.
+        assertEquals(m, Axes.merge(m))
     }
 
     @Test fun presetsRoundTrip() {

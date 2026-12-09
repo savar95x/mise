@@ -29,7 +29,7 @@ object Fixtures {
 
     val watchInterstellar = Watch(
         id = "w1", titleId = interstellar.id, day = day(0), tier = Tier.ALL_TIME,
-        scores = mapOf("engagement" to 9f, "direction" to 9.5f, "score" to 10f),
+        scores = mapOf("overall" to 9.4f, "engagement" to 9f, "memorable" to 10f, "direction" to 9.5f, "score" to 10f),
         context = mapOf("screen" to "4K OLED TV", "sound" to "Headphones", "light" to "Dark", "company" to "Alone", "attention" to "Uninterrupted"),
         wanted = "To be blown away", energy = "Tired", effort = "Demanding, worth it", bestWith = "A cinema",
         mood = "Wiped out after placement prep, wanted something enormous",

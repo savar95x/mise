@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.0] - 2026-12-09
+- Overall is the headline score now, first in the list and rated by you (never averaged). Engagement stays, as
+  how gripped you were while watching, and there's a new Memorable: how much the film has stayed with you a few
+  days later. Each has a short line under it when you log.
+- A few days after a watch (2 to 60), its card asks "how has it stayed with you?"; tap to add Memorable.
+- Your custom order is kept: Overall goes to the top and Memorable sits after Engagement. Move them in
+  Settings → Scores if you like.
+
 ## [0.14.0] - 2026-12-09
 - Scores to one decimal: 7.8 now fits between a 7.5 and an 8. Drag the slider for the rough place (a light tick at
   each half, a firmer one at each whole number), then − and + for the last tenth. Your half points stay as they are.
