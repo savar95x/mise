@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.16.2] - 2026-12-10
+- Story cards show your score as just the number ("7.1"), without the score's name beside it. The ticket's field reads RATING.
+
 ## [0.16.1] - 2026-12-10
 - Coming back to a title page (after editing a watch, say) keeps your place instead of jumping to the top.
 

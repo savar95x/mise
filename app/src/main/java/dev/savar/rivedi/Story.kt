@@ -155,7 +155,7 @@ object Story {
             y += 14f
             y += text(c, meta, f.regular, 36f, withAlpha(CREAM, 0.7f), 90f, y, W - 180, 1, Layout.Alignment.ALIGN_CENTER)
         }
-        listOfNotNull(x.tier?.label, x.score?.let { if (x.tier == null) "${x.scoreLabel} $it" else it }).joinToString("  ·  ").takeIf { it.isNotBlank() }?.let { pillText ->
+        listOfNotNull(x.tier?.label, x.score) // just the number: no score name beside it.joinToString("  ·  ").takeIf { it.isNotBlank() }?.let { pillText ->
             y += 40f
             val p = paint(f.medium, 32f, CORAL)
             val tw = p.measureText(pillText)
@@ -261,7 +261,7 @@ object Story {
 
         // The stub: a little grid of fields, like a real ticket.
         val fields = buildList {
-            x.score?.let { add(x.scoreLabel.uppercase(Locale.ENGLISH) to "$it / 10") }
+            x.score?.let { add("RATING" to "$it / 10") }
             if (x.date.isNotBlank()) add("DATE" to x.date)
             if (x.number > 0) add("NO." to "${x.kind} ${x.number} of ${x.dateYear}")
             x.how.forEach { (label, v) ->
@@ -369,7 +369,7 @@ object Story {
         val lx = outer.left
         val lw = fw.toInt()
         var y = outer.bottom + 88f
-        listOfNotNull(x.tier?.label?.uppercase(Locale.ENGLISH), x.score?.let { if (x.tier == null) "${x.scoreLabel.uppercase(Locale.ENGLISH)} $it" else it })
+        listOfNotNull(x.tier?.label?.uppercase(Locale.ENGLISH), x.score)
             .joinToString("  ·  ").takeIf { it.isNotBlank() }?.let {
                 c.drawText(it, lx, y, paint(f.bold, 24f, CORAL_DEEP).apply { letterSpacing = 0.3f })
                 y += 26f
