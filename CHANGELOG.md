@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.4] - 2026-12-10
+- Adding to the watchlist stays open: tap as many titles as you like (a tick and a buzz for each, tap again to undo),
+  then Done. Your search stays, so Dune and Part Two are two taps.
+- Quick taps down the list all land, even while the first is still being fetched.
+- No banner after adding, and banners elsewhere sit above the Log / Add button instead of over it.
+- Search keeps its results in place while it looks (a thin bar instead of a spinner that pushed everything down),
+  "Add by hand" only appears once the search has actually come back, and the keyboard's search key skips the wait.
+
 ## [0.16.3] - 2026-12-10
 - "How you watched" on story cards is one plain line now, just where and with whom ("On a laptop, alone", "In IMAX
   with friends"). Sound, light and interruptions stay in your journal.

@@ -45,6 +45,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -84,45 +89,69 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
     var hits by remember { mutableStateOf<List<Wiki.Hit>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var opening by remember { mutableStateOf<String?>(null) }
+    // Titles being fetched right now: several at once, so quick taps down a list all land.
+    val opening = remember { mutableStateListOf<String>() }
+    // The query the current hits answer, so "Add by hand" only shows once a search has really come back.
+    var answered by remember { mutableStateOf<String?>(null) }
     var manual by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val nav = LocalNav.current
-    // "Add past watches": title id → the watch added in this sheet (tap again to take it back).
+    // Past watches and the watchlist stay open to add several in a row: title id → what this sheet added (the
+    // watch's id, or the title's for the watchlist); tap again to take it back.
     val added = remember { mutableStateMapOf<String, String>() }
     val past = purpose == SearchFor.PAST
+    val many = purpose != SearchFor.LOG
+    val haptics = LocalHapticFeedback.current
     fun close() {
         if (past && added.isNotEmpty()) nav.toast("Added ${added.size} past ${if (added.size == 1) "watch" else "watches"}")
         onDismiss()
     }
 
-    LaunchedEffect(query) {
+    // Enter on the keyboard searches now instead of after the pause.
+    var now by remember { mutableIntStateOf(0) }
+    var seen by remember { mutableIntStateOf(0) }
+    LaunchedEffect(query, now) {
         val q = query.trim()
-        if (q.length < 2) { hits = emptyList(); error = null; return@LaunchedEffect }
-        delay(350)
+        if (q.length < 2) { hits = emptyList(); error = null; answered = null; searching = false; return@LaunchedEffect }
+        val instant = now != seen
+        seen = now
+        if (!instant) delay(350)
         searching = true
         val r = withContext(Dispatchers.IO) { runCatching { Wiki.search(q) } }
         searching = false
         r.onSuccess { hits = it; error = null }.onFailure { error = describeLookup(it) }
+        answered = q
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    fun pick(h: Wiki.Hit) {
-        if (opening != null) return
-        if (past) {
-            added[h.id]?.let { Store.deleteWatch(it); added.remove(h.id); return }
-            if (Store.watchesOf(h.id).isNotEmpty()) return // already in the diary
+    /** Adds in this sheet (past watches, watchlist); the log hands the title back instead. */
+    fun take(t: Title) {
+        when (purpose) {
+            SearchFor.PAST -> added[t.id] = addPast(t)
+            SearchFor.WATCHLIST -> { Store.setWatchlist(t.id, true); added[t.id] = t.id }
+            SearchFor.LOG -> onPicked(t)
         }
+        if (many) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+    }
+
+    fun pick(h: Wiki.Hit) {
+        if (h.id in opening || (!many && opening.isNotEmpty())) return
+        added[h.id]?.let {
+            if (past) Store.deleteWatch(it) else Store.setWatchlist(h.id, false)
+            added.remove(h.id)
+            return
+        }
+        if (past && Store.watchesOf(h.id).isNotEmpty()) return // already in the diary
+        if (purpose == SearchFor.WATCHLIST && Store.title(h.id)?.onWatchlist == true) return // already there
         val known = Store.title(h.id)
-        opening = h.id
+        opening += h.id
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { Wiki.details(h) } }
             // Offline or a hiccup: keep what the search gave us; "Refresh details" can fill the rest in later.
             val t = r.getOrNull() ?: known ?: Title(h.id, h.kind, h.name, h.year, qid = h.qid, wiki = h.wiki, poster = h.poster)
             Store.putTitle(t)
-            opening = null
-            val saved = Store.title(t.id) ?: t
-            if (past) added[saved.id] = addPast(saved) else onPicked(saved)
+            opening -= h.id
+            take(Store.title(t.id) ?: t)
         }
     }
 
@@ -138,15 +167,15 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
                         },
                         style = MaterialTheme.typography.titleLarge,
                     )
-                    if (past) {
+                    if (many) {
                         Text(
-                            "Tap everything you've seen. Dates and thoughts can come later.",
+                            if (past) "Tap everything you've seen. Dates and thoughts can come later." else "Tap to add as many as you like.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                if (past) {
+                if (many) {
                     androidx.compose.material3.Button(onClick = { close() }) {
                         Text(if (added.isEmpty()) "Done" else "Done · ${added.size}")
                     }
@@ -163,12 +192,12 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
                     if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Clear") }
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { }),
+                keyboardActions = KeyboardActions(onSearch = { now++ }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
             )
-            Spacer(Modifier.height(8.dp))
-            if (searching) {
-                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+            // A thin bar in a fixed slot while searching: the results stay put instead of jumping under a spinner.
+            Box(Modifier.fillMaxWidth().height(8.dp).padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
+                if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
                 error?.let { e ->
@@ -178,12 +207,14 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
                     val mark = when {
                         h.id in added -> Mark.ADDED
                         past && Store.watchesOf(h.id).isNotEmpty() -> Mark.WATCHED
-                        !past && Store.title(h.id) != null -> Mark.WATCHED
+                        purpose == SearchFor.WATCHLIST && Store.title(h.id)?.onWatchlist == true -> Mark.WATCHED
+                        purpose == SearchFor.LOG && Store.title(h.id) != null -> Mark.WATCHED
                         else -> Mark.NONE
                     }
-                    HitRow(h, busy = opening == h.id, mark = mark) { pick(h) }
+                    HitRow(h, busy = h.id in opening, mark = mark) { pick(h) }
                 }
-                if (query.isNotBlank()) {
+                // Only once a search has come back (or failed): "Not on Wikipedia" is wrong while it's still looking.
+                if (query.trim().length >= 2 && !searching && answered == query.trim()) {
                     item {
                         HorizontalDivider(Modifier.padding(vertical = 8.dp))
                         ListItem(
@@ -203,7 +234,7 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
         ManualTitleDialog(query.trim(), onDismiss = { manual = false }) { t ->
             manual = false
             Store.putTitle(t)
-            if (past) added[t.id] = addPast(t) else onPicked(t)
+            take(Store.title(t.id) ?: t)
         }
     }
 }

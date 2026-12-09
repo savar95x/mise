@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -178,7 +179,8 @@ fun RivediRoot(
                 saved.SaveableStateProvider("tabs") {
                     Scaffold(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        snackbarHost = { SnackbarHost(snackbar) },
+                        // Above the tabs' floating Log / Add button, never over it.
+                        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 80.dp)) },
                         // Each tab's top bar pads for the status bar itself (and colours it).
                         contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                         bottomBar = {
@@ -234,11 +236,8 @@ fun RivediRoot(
                 search = null
                 when (purpose) {
                     SearchFor.LOG -> nav.open(Route.Log(title.id))
-                    SearchFor.WATCHLIST -> {
-                        Store.setWatchlist(title.id, true)
-                        nav.toast("Added ${title.name} to your watchlist")
-                    }
-                    SearchFor.PAST -> Unit // the sheet adds them itself and stays open
+                    // These add inside the sheet and stay open for the next one.
+                    SearchFor.WATCHLIST, SearchFor.PAST -> Unit
                 }
             }
         }
