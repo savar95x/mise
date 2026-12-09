@@ -69,7 +69,7 @@ object Axes {
     val HINTS = mapOf(
         "overall" to "Your rating of the film",
         "engagement" to "While watching: how gripped you were",
-        "memorable" to "A few days later: how much it has stayed with you",
+        "memorable" to "Days later: has it stayed with you?",
     )
 
     /**
