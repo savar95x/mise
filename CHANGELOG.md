@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.16.6] - 2026-12-10
+- The Diary's header takes the colour of your latest watch: its poster, blurred, glows behind the title (as on a
+  title page) and fades as you scroll.
+
 ## [0.16.5] - 2026-12-10
 - The year card at the top of the Diary is now one quiet line under the title ("6 films in 2026"), leaving out
   anything that's zero, so your entries start higher.

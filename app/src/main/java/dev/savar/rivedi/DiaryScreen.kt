@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -98,6 +99,20 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
             actions = {
                 IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort and view") }
                 IconButton(onClick = onPast) { Icon(Icons.Rounded.History, "Add past watches") }
+            },
+            // Your latest watch's poster, blurred, behind the title: the page takes the colour of what you last saw.
+            backdrop = diary.firstOrNull()?.let { Store.title(it.titleId) }?.takeIf { it.poster.isNotBlank() }?.let { latest ->
+                {
+                    val surface = MaterialTheme.colorScheme.surface
+                    Box(Modifier.fillMaxSize()) {
+                        PosterGlow(latest, Modifier.matchParentSize())
+                        Box(
+                            Modifier.matchParentSize().background(
+                                Brush.verticalGradient(0f to surface.copy(alpha = 0.35f), 0.45f to surface.copy(alpha = 0.15f), 1f to surface),
+                            ),
+                        )
+                    }
+                }
             },
         ) { pad ->
             LazyColumn(

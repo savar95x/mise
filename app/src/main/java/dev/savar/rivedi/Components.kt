@@ -18,6 +18,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -260,16 +263,34 @@ internal fun Page(
     title: String,
     onBack: (() -> Unit)? = null,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    /**
+     * Drawn behind the title bar and the top of the page (the Diary's poster glow). It rides up with the bar as it
+     * collapses and fades out, so the collapsed bar is plain again.
+     */
+    backdrop: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scheme = MaterialTheme.colorScheme
     val black = isAppDark() && ThemePrefs.pureBlack
+    Box(Modifier.fillMaxSize().background(scheme.surface)) {
+    if (backdrop != null) {
+        Box(
+            Modifier.fillMaxWidth().height(360.dp).graphicsLayer {
+                translationY = scroll.state.heightOffset
+                alpha = 1f - scroll.state.collapsedFraction
+            },
+        ) { backdrop() }
+    }
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = scheme.surface,
+        containerColor = if (backdrop != null) Color.Transparent else scheme.surface,
         topBar = {
+            // Over a backdrop the bar is clear; its own fill fades in as it collapses (smoothly, rather than M3's
+            // switch on the first pixel), so content never shows through the collapsed bar.
+            val fill = if (black) scheme.surface else scheme.surfaceContainer
+            Box(if (backdrop == null) Modifier else Modifier.drawBehind { drawRect(fill, alpha = scroll.state.collapsedFraction) }) {
             LargeTopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
@@ -279,15 +300,18 @@ internal fun Page(
                 scrollBehavior = scroll,
                 // The bar reaches up behind the status bar, so its colour (black, or the scrolled tint) fills it too.
                 windowInsets = TopAppBarDefaults.windowInsets,
-                colors = if (black) {
-                    TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
+                colors = when {
+                    // Clear over the glow until it has collapsed.
+                    backdrop != null -> TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+                    black -> TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
+                    else -> TopAppBarDefaults.topAppBarColors()
                 },
             )
+            }
         },
         content = content,
     )
+    }
 }
 
 /** Big page title used at the top of each tab. */
