@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.17.3] - 2026-12-10
+- The Diary is back to its original look: the big "2026 so far" card with films, shows and all-time, under the
+  plain large title.
+- Log and Add fold more smoothly: the label fades out first and the button closes around the icon, instead of the
+  label being cut off as it shrinks. Small scroll jitters no longer flip it.
+
 ## [0.17.2] - 2026-12-10
 - Log and Add fold down to just their icon while you scroll down, and open again when you scroll back up (like
   Gmail's Compose), so they cover less of the list.

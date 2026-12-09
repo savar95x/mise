@@ -323,19 +323,50 @@ internal fun PageTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Gmail's shrinking button: an extended FAB that folds to its icon while you scroll down the list and opens again
- * when you scroll back up. Put [connection] on a container around the list (it only watches, never consumes).
+ * Gmail's shrinking button: folds to its icon while you scroll down the list and opens again when you scroll back
+ * up. Put [connection] on a container around the list (it only watches, never consumes). Small jitters are
+ * ignored: it takes a deliberate 24 dp of travel either way to switch.
  */
-internal class FabState {
+internal class FabState(private val threshold: Float) {
     var expanded by mutableStateOf(true)
+    private var travel = 0f
     val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-            if (available.y < -2f) expanded = false else if (available.y > 2f) expanded = true
+            val dy = available.y
+            if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
+            if ((dy < 0) != (travel < 0)) travel = 0f
+            travel += dy
+            if (travel < -threshold) expanded = false else if (travel > threshold) expanded = true
             return androidx.compose.ui.geometry.Offset.Zero
         }
     }
 }
 
 @Composable
-internal fun rememberFabState(): FabState = remember { FabState() }
+internal fun rememberFabState(): FabState {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
+    return remember { FabState(px) }
+}
 
+/**
+ * The extended FAB, folding the way it should: the label fades out first and the button closes up around the icon
+ * on the theme's spring (M3's own clips the label as it shrinks, which reads as "Lo…"). Opening reverses it.
+ */
+@Composable
+internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val motion = MaterialTheme.motionScheme
+    androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = modifier) {
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, if (expanded) null else text)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = expanded,
+                enter = androidx.compose.animation.expandHorizontally(motion.defaultSpatialSpec(), expandFrom = Alignment.Start) +
+                    androidx.compose.animation.fadeIn(motion.slowEffectsSpec()),
+                exit = androidx.compose.animation.shrinkHorizontally(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Start) +
+                    androidx.compose.animation.fadeOut(motion.fastEffectsSpec()),
+            ) {
+                Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
+            }
+        }
+    }
+}

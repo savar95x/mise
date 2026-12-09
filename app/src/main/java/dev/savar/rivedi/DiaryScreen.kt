@@ -58,7 +58,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
@@ -99,7 +98,6 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page(
             "Diary",
-            subtitle = yearSummary(),
             actions = {
                 IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort and view") }
                 IconButton(onClick = onPast) { Icon(Icons.Rounded.History, "Add past watches") }
@@ -133,17 +131,18 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                     }
                     items(groups, key = { "r:" + it.first }) { (label, list) -> DiaryGroup(label, list, view, showTier = false) }
                 } else {
+                    item { YearCard() }
                     if (watching.isNotEmpty()) item(key = "watching") { DiaryGroup("Watching", watching, view) }
                     items(groups, key = { it.first }) { (label, list) -> DiaryGroup(label, list, view) }
                 }
             }
         }
         if (diary.isNotEmpty()) {
-            ExtendedFloatingActionButton(
+            FoldingFab(
                 expanded = fab.expanded,
+                icon = Icons.Rounded.Edit,
+                text = "Log",
                 onClick = onLog,
-                icon = { Icon(Icons.Rounded.Edit, null) },
-                text = { Text("Log") },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
@@ -300,18 +299,32 @@ internal fun groupByRating(list: List<Watch>, headline: String?): List<Pair<Stri
         }
 }
 
-/** This year in a few words for the title bar ("6 films · 1 all-time in 2026"), leaving out whatever is zero. */
-private fun yearSummary(): String? {
+/** This year at a glance. */
+@Composable
+private fun YearCard() {
     val year = LocalDate.now().year
     val films = Store.countThisYear(Kind.MOVIE, year)
     val shows = Store.countThisYear(Kind.TV, year)
-    val allTime = Store.diary().count { it.precision != Precision.UNKNOWN && it.date.year == year && it.tier == Tier.ALL_TIME }
-    val parts = listOfNotNull(
-        "$films ${if (films == 1) "film" else "films"}".takeIf { films > 0 },
-        "$shows ${if (shows == 1) "show" else "shows"}".takeIf { shows > 0 },
-        "$allTime all-time".takeIf { allTime > 0 },
-    )
-    return if (parts.isEmpty()) null else parts.joinToString(" · ") + " in $year"
+    val allTime = Store.diary().count { it.date.year == year && it.tier == Tier.ALL_TIME }
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
+            Text("$year so far", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Stat(films, if (films == 1) "film" else "films", Modifier.weight(1f))
+                Stat(shows, if (shows == 1) "show" else "shows", Modifier.weight(1f))
+                Stat(allTime, "all-time", Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stat(n: Int, label: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(n.toString(), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
 }
 
 @Composable

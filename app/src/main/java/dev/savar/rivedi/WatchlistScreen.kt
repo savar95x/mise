@@ -209,11 +209,11 @@ fun WatchlistScreen(onAdd: () -> Unit) {
             }
         }
         if (all.isNotEmpty()) {
-            ExtendedFloatingActionButton(
+            FoldingFab(
                 expanded = fab.expanded,
+                icon = Icons.Rounded.Add,
+                text = "Add",
                 onClick = onAdd,
-                icon = { Icon(Icons.Rounded.Add, null) },
-                text = { Text("Add") },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
