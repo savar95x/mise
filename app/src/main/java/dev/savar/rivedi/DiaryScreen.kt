@@ -58,7 +58,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -89,8 +89,10 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val done = diary.filter { !it.watching }
     val years = remember(done) { done.filter { it.precision != Precision.UNKNOWN }.map { it.date.year }.distinct().sortedDescending() }
     val headline = Store.settings.headline
-    val groups = remember(done, sort, year, headline) {
-        if (sort == DiarySort.DATE) groupDiary(done)
+    // Date order leads with your latest watch, larger; the months below carry on without it.
+    val latest = done.firstOrNull()?.takeIf { sort == DiarySort.DATE && view == DiaryView.LIST }
+    val groups = remember(done, sort, year, headline, latest) {
+        if (sort == DiarySort.DATE) groupDiary(if (latest != null) done - latest else done)
         else groupByRating(done.filter { year == null || (it.precision != Precision.UNKNOWN && it.date.year == year) }, headline?.id)
     }
     Box(Modifier.fillMaxSize()) {
@@ -99,20 +101,6 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
             actions = {
                 IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort and view") }
                 IconButton(onClick = onPast) { Icon(Icons.Rounded.History, "Add past watches") }
-            },
-            // Your latest watch's poster, blurred, behind the title: a faint tint of what you last saw (0.16.6 was too loud).
-            backdrop = diary.firstOrNull()?.let { Store.title(it.titleId) }?.takeIf { it.poster.isNotBlank() }?.let { latest ->
-                {
-                    val surface = MaterialTheme.colorScheme.surface
-                    Box(Modifier.fillMaxSize()) {
-                        PosterGlow(latest, Modifier.matchParentSize())
-                        Box(
-                            Modifier.matchParentSize().background(
-                                Brush.verticalGradient(0f to surface.copy(alpha = 0.6f), 0.4f to surface.copy(alpha = 0.55f), 1f to surface),
-                            ),
-                        )
-                    }
-                }
             },
         ) { pad ->
             LazyColumn(
@@ -144,6 +132,7 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                     items(groups, key = { "r:" + it.first }) { (label, list) -> DiaryGroup(label, list, view, showTier = false) }
                 } else {
                     item(key = "year") { YearLine() }
+                    latest?.let { w -> Store.title(w.titleId)?.let { t -> item(key = "latest") { LatestCard(t, w) { nav.open(Route.TitlePage(t.id)) } } } }
                     if (watching.isNotEmpty()) item(key = "watching") { DiaryGroup("Watching", watching, view) }
                     items(groups, key = { it.first }) { (label, list) -> DiaryGroup(label, list, view) }
                 }
@@ -163,6 +152,45 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
             sort = so
             view = v
             prefs.edit().putString("sort", so.name).putString("view", v.name).apply()
+        }
+    }
+}
+
+/**
+ * Your latest watch, given room: a bigger poster, when, the verdict and score, and where and with whom. Same
+ * tonal card as the rows below, so it leads without shouting.
+ */
+@Composable
+private fun LatestCard(t: Title, w: Watch, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(onClick = onClick, color = scheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Poster(t, 84.dp, corner = 12.dp, showName = false)
+            Spacer(Modifier.width(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    listOfNotNull("Last watched", Fmt.day(w.date).takeIf { w.dated }).joinToString(" · ").uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 1.2.sp,
+                    color = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(t.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val verdict = verdictLine(w, showTier = true)
+                if (verdict.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(verdict, style = MaterialTheme.typography.titleSmall, color = scheme.primary)
+                }
+                val how = Story.howLine(listOf("screen", "company").mapNotNull { d -> w.context[d]?.let { d to it } })
+                if (how.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(how, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+            }
+            if (w.memos.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Rounded.Mic, "Voice memo", tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }

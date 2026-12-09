@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.17.0] - 2026-12-10
+- The Diary leads with your latest watch: a bigger card with its poster, when, your verdict and score, and where and
+  with whom. The months below carry on as before; "6 films in 2026" stays above it.
+- The poster glow behind the Diary title is gone.
+
 ## [0.16.7] - 2026-12-10
 - The Diary's poster glow is much fainter and shorter: a tint behind the title, not a wash.
 
