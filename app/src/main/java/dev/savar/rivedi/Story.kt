@@ -155,7 +155,7 @@ object Story {
             y += 14f
             y += text(c, meta, f.regular, 36f, withAlpha(CREAM, 0.7f), 90f, y, W - 180, 1, Layout.Alignment.ALIGN_CENTER)
         }
-        listOfNotNull(x.tier?.label, x.score) // just the number: no score name beside it.joinToString("  ·  ").takeIf { it.isNotBlank() }?.let { pillText ->
+        listOfNotNull(x.tier?.label, x.score).joinToString("  ·  ").takeIf { it.isNotBlank() }?.let { pillText ->
             y += 40f
             val p = paint(f.medium, 32f, CORAL)
             val tw = p.measureText(pillText)
