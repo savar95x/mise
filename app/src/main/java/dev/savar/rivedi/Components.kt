@@ -276,7 +276,7 @@ internal fun Page(
     Box(Modifier.fillMaxSize().background(scheme.surface)) {
     if (backdrop != null) {
         Box(
-            Modifier.fillMaxWidth().height(360.dp).graphicsLayer {
+            Modifier.fillMaxWidth().height(280.dp).graphicsLayer {
                 translationY = scroll.state.heightOffset
                 alpha = 1f - scroll.state.collapsedFraction
             },

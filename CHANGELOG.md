@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.16.7] - 2026-12-10
+- The Diary's poster glow is much fainter and shorter: a tint behind the title, not a wash.
+
 ## [0.16.6] - 2026-12-10
 - The Diary's header takes the colour of your latest watch: its poster, blurred, glows behind the title (as on a
   title page) and fades as you scroll.

@@ -100,7 +100,7 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                 IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort and view") }
                 IconButton(onClick = onPast) { Icon(Icons.Rounded.History, "Add past watches") }
             },
-            // Your latest watch's poster, blurred, behind the title: the page takes the colour of what you last saw.
+            // Your latest watch's poster, blurred, behind the title: a faint tint of what you last saw (0.16.6 was too loud).
             backdrop = diary.firstOrNull()?.let { Store.title(it.titleId) }?.takeIf { it.poster.isNotBlank() }?.let { latest ->
                 {
                     val surface = MaterialTheme.colorScheme.surface
@@ -108,7 +108,7 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                         PosterGlow(latest, Modifier.matchParentSize())
                         Box(
                             Modifier.matchParentSize().background(
-                                Brush.verticalGradient(0f to surface.copy(alpha = 0.35f), 0.45f to surface.copy(alpha = 0.15f), 1f to surface),
+                                Brush.verticalGradient(0f to surface.copy(alpha = 0.6f), 0.4f to surface.copy(alpha = 0.55f), 1f to surface),
                             ),
                         )
                     }
