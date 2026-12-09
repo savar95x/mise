@@ -259,7 +259,7 @@ object Story {
         })
         y += 58f
 
-        // The stub: a little grid of fields, like a real ticket.
+        // The stub: a little grid of fields, like a real ticket (the score as RATING, no score name).
         val fields = buildList {
             x.score?.let { add("RATING" to "$it / 10") }
             if (x.date.isNotBlank()) add("DATE" to x.date)
