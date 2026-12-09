@@ -59,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -151,7 +152,9 @@ fun WatchlistScreen(onAdd: () -> Unit) {
     val view = WatchlistPrefs.view
     val cols = view.columns
     val groups = sections(all.filter { filter == null || it.kind == filter }, WatchlistPrefs.sort)
-    Box(Modifier.fillMaxSize()) {
+    // The button folds to its icon while you scroll down, like Gmail's Compose.
+    val fab = rememberFabState()
+    Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page("Watchlist") { pad ->
             LazyVerticalGrid(
                 columns = GridCells.Fixed(cols),
@@ -207,6 +210,7 @@ fun WatchlistScreen(onAdd: () -> Unit) {
         }
         if (all.isNotEmpty()) {
             ExtendedFloatingActionButton(
+                expanded = fab.expanded,
                 onClick = onAdd,
                 icon = { Icon(Icons.Rounded.Add, null) },
                 text = { Text("Add") },

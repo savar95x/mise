@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -93,7 +94,9 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
         if (sort == DiarySort.DATE) groupDiary(done)
         else groupByRating(done.filter { year == null || (it.precision != Precision.UNKNOWN && it.date.year == year) }, headline?.id)
     }
-    Box(Modifier.fillMaxSize()) {
+    // The button folds to its icon while you scroll down, like Gmail's Compose.
+    val fab = rememberFabState()
+    Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page(
             "Diary",
             subtitle = yearSummary(),
@@ -137,6 +140,7 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
         }
         if (diary.isNotEmpty()) {
             ExtendedFloatingActionButton(
+                expanded = fab.expanded,
                 onClick = onLog,
                 icon = { Icon(Icons.Rounded.Edit, null) },
                 text = { Text("Log") },

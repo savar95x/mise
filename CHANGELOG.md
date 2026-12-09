@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.17.2] - 2026-12-10
+- Log and Add fold down to just their icon while you scroll down, and open again when you scroll back up (like
+  Gmail's Compose), so they cover less of the list.
+
 ## [0.17.1] - 2026-12-10
 - The Diary goes back to plain: the latest-watch card is gone, and "6 films in 2026" is now the title bar's own
   subtitle (Material 3's flexible large bar), so the list starts right under it.

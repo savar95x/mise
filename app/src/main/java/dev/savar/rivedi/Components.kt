@@ -58,6 +58,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -317,3 +321,21 @@ internal fun PageTitle(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
     )
 }
+
+/**
+ * Gmail's shrinking button: an extended FAB that folds to its icon while you scroll down the list and opens again
+ * when you scroll back up. Put [connection] on a container around the list (it only watches, never consumes).
+ */
+internal class FabState {
+    var expanded by mutableStateOf(true)
+    val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (available.y < -2f) expanded = false else if (available.y > 2f) expanded = true
+            return androidx.compose.ui.geometry.Offset.Zero
+        }
+    }
+}
+
+@Composable
+internal fun rememberFabState(): FabState = remember { FabState() }
+
