@@ -2,8 +2,6 @@
 
 package dev.savar.rivedi
 
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material3.AssistChip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeOut
@@ -481,7 +479,7 @@ fun WatchCard(
                         val head = st.axes.firstOrNull { it.id in w.scores } ?: ids.firstOrNull()?.let { id -> AxisDef(id, st.axisLabel(id)) }
                         val rest = ids.filter { it != head?.id }
                         var all by remember(w.id) { mutableStateOf(false) }
-                        // Memorable is asked a few days after: a small chip beside the pill once the film has settled.
+                        // Memorable is asked a few days after: a "Rate how it's stayed" link under the pill once the film has settled.
                         val days = if (w.dated) java.time.temporal.ChronoUnit.DAYS.between(w.date, java.time.LocalDate.now()) else -1
                         val nudge = !w.watching && "memorable" !in w.scores && st.activeAxes.any { it.id == "memorable" } && days in 2..60
                         Column {
@@ -513,13 +511,14 @@ fun WatchCard(
                                     }
                                 }
                             }
-                            if (nudge) {
-                                AssistChip(
-                                    onClick = onEdit,
-                                    label = { Text("How has it stayed?", maxLines = 1) },
-                                    leadingIcon = { Icon(Icons.Rounded.Psychology, null, Modifier.size(18.dp)) },
-                                )
                             }
+                            if (nudge) {
+                                // An action, not an option: a text button with a forward arrow (an outlined chip read
+                                // like a filter). Shifted left so its text lines up with the pill and the card's text.
+                                TextButton(onClick = onEdit, Modifier.padding(top = 4.dp).offset(x = (-12).dp)) {
+                                    Text("Rate how it's stayed", maxLines = 1)
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp))
+                                }
                             }
                             // Unfolds from the pill: grows down and fades in, on the theme's spring.
                             AnimatedVisibility(

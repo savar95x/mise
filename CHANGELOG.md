@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.15.2] - 2026-12-09
+- "How has it stayed?" is now a "Rate how it's stayed ›" link under the scores pill: it reads as a way to the
+  edit screen, not as an option to select.
+
 ## [0.15.1] - 2026-12-09
 - Logging and editing put Verdict and Scores first, then Talk about it and Thoughts, so a long review never
   pushes the quick ratings out of reach.
