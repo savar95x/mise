@@ -46,6 +46,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -156,6 +157,13 @@ fun RivediRoot(
         // The tabs keep their scroll position while a page is open.
         val saved = rememberSaveableStateHolder()
         val top = stack.lastOrNull()
+        // Each page keeps its saved state (scroll position above all) while it's in the stack, so coming back from
+        // Edit lands where you were. Popped pages forget theirs, so opening a title again starts at the top.
+        val kept = remember { mutableSetOf<String>() }
+        LaunchedEffect(stack.toList()) {
+            val live = stack.map { it.toString() }.toSet()
+            (kept - live).forEach { saved.removeState(it); kept.remove(it) }
+        }
         AnimatedContent(
             top,
             transitionSpec = {
@@ -206,11 +214,15 @@ fun RivediRoot(
                     contentWindowInsets = if (r is Route.TitlePage) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                 ) { pad ->
                     Box(Modifier.fillMaxSize().padding(pad)) {
-                        when (r) {
-                            is Route.TitlePage -> TitleScreen(r.id)
-                            is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
-                            Route.ScoresPage -> ScoresScreen()
-                            Route.WatchingPage -> WatchingScreen()
+                        val key = r.toString()
+                        kept += key
+                        saved.SaveableStateProvider(key) {
+                            when (r) {
+                                is Route.TitlePage -> TitleScreen(r.id)
+                                is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
+                                Route.ScoresPage -> ScoresScreen()
+                                Route.WatchingPage -> WatchingScreen()
+                            }
                         }
                     }
                 }

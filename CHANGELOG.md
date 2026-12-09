@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.16.1] - 2026-12-10
+- Coming back to a title page (after editing a watch, say) keeps your place instead of jumping to the top.
+
 ## [0.16.0] - 2026-12-10
 Getting the journal ready for analysis later. Nothing is lost: every older log reads in and keeps its scores.
 - Scores run 0.0 to 10.0 and always show one decimal (8.0). The slider snaps to halves; − and + move a tenth, with a
