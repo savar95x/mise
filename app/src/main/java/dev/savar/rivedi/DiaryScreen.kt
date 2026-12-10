@@ -363,10 +363,11 @@ private fun calendarItems(ix: Indexer, ws: List<Watch>, onDay: (List<Watch>) -> 
         val weeks = (lead + month.lengthOfMonth() + 6) / 7
         (0 until weeks).forEach { week ->
             ix.item("cal:$month:$week") {
-                Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Shorter than a poster (the top of it shows), so a few months fit on a screen.
+                Row(Modifier.padding(bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     (0 until 7).forEach { col ->
                         val n = week * 7 + col - lead + 1
-                        Box(Modifier.weight(1f).aspectRatio(2f / 3f)) {
+                        Box(Modifier.weight(1f).aspectRatio(0.82f)) {
                             if (n in 1..month.lengthOfMonth()) DayCell(month.atDay(n), byDay[month.atDay(n)].orEmpty(), today, onDay)
                         }
                     }
