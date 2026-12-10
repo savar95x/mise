@@ -244,26 +244,6 @@ internal fun sortName(name: String): String = fold(name.replace(Regex("^(the|a|a
 // ---------------------------------------------------------------------------------------------------------------
 // Remembered UI state
 
-/** Folded sections, per screen, kept across launches. */
-class Folds(private val name: String) {
-    var set by mutableStateOf<Set<String>>(emptySet())
-        private set
-    private var loaded = false
-
-    fun load(ctx: Context) {
-        if (loaded) return
-        loaded = true
-        set = ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).getStringSet(name, emptySet()).orEmpty().toSet()
-    }
-
-    fun toggle(ctx: Context, key: String) {
-        set = if (key in set) set - key else set + key
-        ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).edit().putStringSet(name, set).apply()
-    }
-
-    operator fun contains(key: String) = key in set
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Components
 
@@ -519,9 +499,10 @@ internal fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: 
     }
 }
 
-/** Layouts as a row of icon segments: icons only, so four fit without cutting a word in half. */
+/** Layouts as segments: icon and name when three or fewer fit, icons alone beyond that so no word is cut short. */
 @Composable
 internal fun <T> ViewChoice(options: List<T>, selected: T, label: (T) -> String, icon: (T) -> ImageVector, onSelect: (T) -> Unit) {
+    val named = options.size <= 3
     Column {
         SheetLabel("View")
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -530,8 +511,8 @@ internal fun <T> ViewChoice(options: List<T>, selected: T, label: (T) -> String,
                     selected = v == selected,
                     onClick = { onSelect(v) },
                     shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                    icon = {},
-                ) { Icon(icon(v), label(v), Modifier.size(20.dp)) }
+                    icon = { if (named) Icon(icon(v), null, Modifier.size(18.dp)) },
+                ) { if (named) Text(label(v), maxLines = 1) else Icon(icon(v), label(v), Modifier.size(20.dp)) }
             }
         }
     }
@@ -659,9 +640,26 @@ internal class Indexer(val scope: LazyListScope, val marks: Marks = Marks()) {
 
     fun mark(label: String) = marks.add(count, label)
 
-    fun <T> grid(items: List<T>, columns: Int, key: (T) -> Any, gap: androidx.compose.ui.unit.Dp = 12.dp, cell: @Composable (T, Modifier) -> Unit) {
-        scope.gridRows(items, columns, key, gap, cell)
-        count += (items.size + columns - 1) / columns
+    /** [gap] between rows, [hgap] between columns; [mark] labels each row (by its first item) for the scrollbar. */
+    fun <T> grid(
+        items: List<T>,
+        columns: Int,
+        key: (T) -> Any,
+        gap: androidx.compose.ui.unit.Dp = 12.dp,
+        hgap: androidx.compose.ui.unit.Dp = gap,
+        mark: ((T) -> String?)? = null,
+        cell: @Composable (T, Modifier) -> Unit,
+    ) {
+        items.chunked(columns).forEach { row ->
+            mark?.invoke(row.first())?.let { marks.add(count, it) }
+            scope.item(key = "row:" + key(row.first())) {
+                Row(Modifier.fillMaxWidth().padding(bottom = gap), horizontalArrangement = Arrangement.spacedBy(hgap)) {
+                    row.forEach { cell(it, Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            count++
+        }
     }
 
     fun <T> rows(items: List<T>, key: (T) -> Any, row: @Composable (T) -> Unit) {

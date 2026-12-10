@@ -550,40 +550,6 @@ class ModelTest {
         assertTrue(TimeFit.MID.fits(f) && !TimeFit.LONG.fits(f) && !TimeFit.EPISODE.fits(f))
     }
 
-    @Test fun watchlistGroups() {
-        val ts = listOf(
-            Title(id = "a", kind = Kind.MOVIE, name = "Alpha", year = 1952, runtime = 90, genres = listOf("Drama")),
-            Title(id = "b", kind = Kind.MOVIE, name = "Beta", year = 2017, runtime = 170, genres = listOf("Crime film", "Drama")),
-            Title(id = "c", kind = Kind.TV, name = "Gamma", year = 2014, genres = listOf("Crime")),
-            Title(id = "d", kind = Kind.MOVIE, name = "Delta", year = 2015),
-        )
-        assertEquals(listOf("Crime", "Drama", "No genre"), sections(ts, ListSort.TITLE, group = ListGroup.GENRE).map { it.first })
-        assertEquals(listOf("Films", "Shows"), sections(ts, ListSort.TITLE, group = ListGroup.KIND).map { it.first })
-        assertEquals(listOf("Under 2h", "2–3h", "Shows", "Length unknown"), sections(ts, ListSort.TITLE, group = ListGroup.LENGTH).map { it.first })
-        assertEquals(listOf("1950s", "2010s"), sections(ts, ListSort.YEAR_OLD, group = ListGroup.DECADE).map { it.first })
-        assertEquals(listOf("Beta", "Delta", "Gamma"), sections(ts, ListSort.TITLE, group = ListGroup.DECADE).first().second.map { it.name })
-    }
-
-    @Test fun libraryShelves() {
-        val d = java.time.LocalDate.of(2026, 12, 1).toEpochDay()
-        val titles = listOf("a", "b", "c").associateWith { Title(id = it, kind = Kind.MOVIE, name = it.uppercase()) }
-        val ws = listOf(
-            Watch(id = "1", titleId = "a", day = d - 400, tier = Tier.GOOD, scores = mapOf("overall" to 70)),
-            Watch(id = "2", titleId = "a", day = d, tier = Tier.ALL_TIME, scores = mapOf("overall" to 95)),
-            Watch(id = "3", titleId = "b", day = d - 10, tier = Tier.ALL_TIME, scores = mapOf("overall" to 90)),
-            Watch(id = "4", titleId = "c", day = d - 5),
-        )
-        val s = shelves(ws, titles::get)
-        val a = s.first { it.title.id == "a" }
-        assertEquals(2, a.times)
-        assertEquals(Tier.ALL_TIME, a.tier) // the latest verdict
-        assertEquals(95, a.score("overall"))
-        val g = shelfSections(s, ShelfSort.RATING, ShelfGroup.VERDICT, "overall")
-        assertEquals(listOf("All-time", "No verdict"), g.map { it.first })
-        assertEquals(listOf("A", "B"), g[0].second.map { it.title.name })
-        assertEquals(listOf("A", "B", "C"), shelfSections(s, ShelfSort.TITLE, ShelfGroup.NONE, null).map { it.first })
-    }
-
     @Test fun scrubberMarks() {
         val m = Marks()
         m.add(3, "Dec 2026"); m.add(10, "Nov 2026"); m.add(20, "2019")
@@ -628,7 +594,8 @@ class ModelTest {
         }
         val (diary, a) = time("diary") { Store.diary() }
         val (rw, b) = time("rewatches") { Store.rewatchIds() }
-        val (keys, c) = time("facet keys") { diaryFacetKeys(diary, Store::title) { it.id in rw } }
+        val (keys, c) = time("facet keys") { diaryFacetKeys(diary, Store::title) }
+        assertTrue(rw.isNotEmpty())
         val (hay, d) = time("search index") { diary.associate { it.id to haystack(diaryText(it, Store.title(it.titleId))) } }
         val keyOf: (Watch, String) -> Collection<String> = { w, f -> keys[w.id]?.get(f).orEmpty() }
         val picks = mapOf("genre" to setOf("Crime"), "tier" to setOf("GREAT"))
@@ -636,9 +603,8 @@ class ModelTest {
         val (hits, f) = time("keystroke") { val q = Query("third act"); diary.narrow(picks, keyOf).filter { q.hits(hay[it.id]!!) } }
         assertTrue(hits.isNotEmpty())
         val (_, g) = time("diary groups") { groupDiary(diary) }
-        val shelves = shelves(diary, Store::title)
-        val (_, h) = time("library sections") { shelfSections(shelves, ShelfSort.RATING, ShelfGroup.GENRE, "overall") }
-        val (_, i) = time("watchlist sections") { sections(Store.watchlist(), ListSort.TITLE, group = ListGroup.GENRE) }
+        val (_, h) = time("ranking") { groupByRating(diary, "overall") }
+        val (_, i) = time("watchlist sections") { sections(Store.watchlist(), ListSort.YEAR_NEW) }
         // Generous for a shared CI runner; a phone is in the same league as one.
         assertTrue("per keystroke took ${f}ms", f < 150)
         // Built off the main thread (DiaryScreen), so only a loose bound: it mustn't take long enough to notice.
@@ -664,5 +630,20 @@ class ModelTest {
         val t = Title(id = "x", kind = Kind.MOVIE, name = "X", genres = listOf("Comedy drama", "Drama", "Flashback"))
         assertEquals(listOf("Comedy", "Drama"), Genres.of(t))
         assertTrue(Genres.ALL.containsAll(listOf("Comedy", "Drama", "Sci-fi")))
+    }
+
+    @Test fun rankingByVerdictThenHeadline() {
+        val d = java.time.LocalDate.of(2026, 12, 1).toEpochDay()
+        val ws = listOf(
+            Watch(id = "a", titleId = "a", day = d, tier = Tier.GOOD, scores = mapOf("engagement" to 90)),
+            Watch(id = "b", titleId = "b", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 70)),
+            Watch(id = "c", titleId = "c", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 95)),
+            Watch(id = "d", titleId = "d", day = d, scores = mapOf("engagement" to 100)),
+            Watch(id = "e", titleId = "e", day = d, tier = Tier.GOOD),
+        )
+        val g = groupByRating(ws, "engagement")
+        assertEquals(listOf("All-time", "Good", "No verdict"), g.map { it.first })
+        assertEquals(listOf("c", "b"), g[0].second.map { it.id })
+        assertEquals(listOf("a", "e"), g[1].second.map { it.id })
     }
 }

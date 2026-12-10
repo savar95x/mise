@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.21.0] - 2026-12-10
+The look you had before 0.19, with what makes a long journal easy to get around.
+- **The Diary and the Watchlist look as they did in 0.18:** the year card, entries in their rounded groups, the
+  poster wall, the rating order, the Watchlist's tiles and headings. The Collection view and folding sections are
+  gone.
+- **Kept from the last two updates:** the search bar with its filter button (only the filters you've turned on show
+  on screen), headings that stay at the top as you scroll, and the scrollbar's bubble ("Oct 2025", and A to Z when
+  the Watchlist is sorted by title).
+- **The calendar scrolls through every month** you watched something, newest first, instead of one month at a
+  time. A day with one watch opens it; a busier day lists them.
+- Kept small fixes: shows' runs read "2025 – now", films and shows share the same line under their posters, plain
+  genres, and the dice for "What to watch".
+
 ## [0.20.0] - 2026-12-10
 Simpler, and one place to look back.
 - **The Library is part of the Diary now.** One Diary, two ways to see it: **Timeline** (every watch on its day,

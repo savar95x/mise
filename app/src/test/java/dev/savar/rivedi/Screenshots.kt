@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
@@ -71,8 +73,8 @@ class Screenshots {
 
     @Test fun diaryPostersRating() {
         Fixtures.seed()
-        DiaryPrefs.reset(); DiaryPrefs.set(ctx, mode = DiaryMode.COLLECTION)
-        shot("diary_collection_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        DiaryPrefs.reset(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS)
+        shot("diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
         DiaryPrefs.reset()
     }
 
@@ -101,11 +103,27 @@ class Screenshots {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryOldest() { big(); DiaryPrefs.set(ctx, DiarySort.OLDEST); shot("big_diary_oldest_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS); shot("big_diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
     fun bigDiaryCalendar() { big(); DiaryPrefs.set(ctx, view = DiaryView.CALENDAR); shot("big_diary_calendar_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h900dp-xxhdpi")
+    fun bigDiaryCalendarScrolled() {
+        // Further down the calendar: a month heading held at the top, earlier months below it.
+        big(); DiaryPrefs.set(ctx, view = DiaryView.CALENDAR)
+        ThemePrefs.force(ThemeMode.DARK, false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.15f) }
+        compose.mainClock.advanceTimeBy(2_000)
+        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(out, "big_diary_calendar_scrolled_dark.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        done()
+    }
 
     @Test fun bigDiaryFiltered() {
         big()
@@ -124,28 +142,19 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigWatchlist() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID, ListGroup.ADDED)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID)
         shot("big_watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
-    fun bigWatchlistGenres() {
-        big(); WatchlistPrefs.set(ctx, ListSort.TITLE, ListView.DENSE, ListGroup.GENRE)
-        WatchlistPrefs.folds.toggle(ctx, "GENRE:Thriller")
-        shot("big_watchlist_dense_genre_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.folds.toggle(ctx, "GENRE:Thriller"); done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigWatchlistTitles() {
-        big(); WatchlistPrefs.set(ctx, ListSort.TITLE, ListView.LIST, ListGroup.NONE)
+        big(); WatchlistPrefs.set(ctx, ListSort.TITLE, ListView.LIST)
         shot("big_watchlist_list_az_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     @Test fun bigWatchlistFiltered() {
-        big(); WatchlistPrefs.set(ctx, ListSort.YEAR_OLD, ListView.GRID, ListGroup.DECADE)
+        big(); WatchlistPrefs.set(ctx, ListSort.YEAR_OLD, ListView.GRID)
         WatchlistPrefs.picks = mapOf("length" to setOf("MID"), "genre" to setOf("Crime"))
         shot("big_watchlist_filtered_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
@@ -155,13 +164,13 @@ class Screenshots {
     fun bigFilterSheet() {
         big()
         val diary = Store.diary()
-        val keys = diaryFacetKeys(diary, Store::title) { false }
+        val keys = diaryFacetKeys(diary, Store::title)
         val picks = mapOf("genre" to setOf("Drama"))
         val facets = diaryFacets(diary, picks) { w: Watch, f: String -> keys[w.id]?.get(f).orEmpty() }
         shot("big_filter_sheet_dark", ThemeMode.DARK) {
             FilterSheet(facets, picks, {}, 12, "watches", {}) {
-                ChoiceRow("Order", DiarySort.entries, DiarySort.DATE, { it.label }) {}
-                ViewChoice(DiaryView.entries, DiaryView.LIST, { it.label }, { it.icon }) {}
+                ChoiceRow("Sort by", DiarySort.entries, DiarySort.DATE, { it.label }) {}
+                ViewChoice(DiaryView.entries - DiaryView.CALENDAR, DiaryView.LIST, { it.label }, { it.icon }) {}
             }
         }
         done()
@@ -170,22 +179,6 @@ class Screenshots {
     @Test fun bigWhatToWatch() {
         big()
         shot("big_what_to_watch_dark", ThemeMode.DARK) { WithNav { WhatToWatch(Store.watchlist()) {} } }; done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
-    fun bigLibrary() {
-        big(); LibraryPrefs.set(ctx, ShelfSort.RATING, ShelfGroup.VERDICT, ShelfView.GRID); DiaryPrefs.set(ctx, mode = DiaryMode.COLLECTION)
-        shot("big_collection_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
-    fun bigLibraryList() {
-        big(); LibraryPrefs.set(ctx, ShelfSort.LATEST, ShelfGroup.WATCHED, ShelfView.LIST); DiaryPrefs.set(ctx, mode = DiaryMode.COLLECTION)
-        DiaryPrefs.picks = mapOf("genre" to setOf("Drama"))
-        shot("big_collection_list_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }
-        LibraryPrefs.set(ctx, ShelfSort.RATING, ShelfGroup.VERDICT, ShelfView.GRID); done()
     }
 
     @Test fun diaryEmpty() {
@@ -197,16 +190,16 @@ class Screenshots {
     @Test fun watchlist() {
         Fixtures.seed()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID, ListGroup.ADDED)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID)
         shot("watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
     }
 
     @Test fun watchlistList() {
         Fixtures.seed()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
-        WatchlistPrefs.set(ctx, ListSort.YEAR_NEW, ListView.LIST, ListGroup.DECADE)
+        WatchlistPrefs.set(ctx, ListSort.YEAR_NEW, ListView.LIST)
         shot("watchlist_list_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID, ListGroup.ADDED)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID)
     }
 
     @Test fun titlePage() {

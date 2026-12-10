@@ -3,6 +3,7 @@
 package dev.savar.rivedi
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,20 +77,14 @@ enum class ListSort(val label: String) {
     SHORTEST("Shortest first"),
 }
 
-/** How the watchlist is laid out: rows, or posters two, three or four across. Names are saved: never rename one. */
+/** How the watchlist is laid out: like a gallery (small or large tiles) or a file manager (rows). Names are saved. */
 enum class ListView(val label: String, val columns: Int, val icon: ImageVector) {
-    LIST("List", 1, Icons.AutoMirrored.Rounded.ViewList),
+    GRID("Grid", 3, Icons.Rounded.Apps),
     LARGE("Large", 2, Icons.Rounded.GridView),
-    GRID("Grid", 3, Icons.Rounded.ViewModule),
-    DENSE("Dense", 4, Icons.Rounded.Apps),
+    LIST("List", 1, Icons.AutoMirrored.Rounded.ViewList),
 }
 
-/** Sections the watchlist can be cut into, each one foldable. Names are saved: never rename one. */
-enum class ListGroup(val label: String) {
-    NONE("None"), ADDED("Date added"), GENRE("Genre"), DECADE("Decade"), KIND("Type"), LENGTH("Length"),
-}
-
-/** The watchlist's search, filters, sort, grouping and view: sort, grouping and view kept across launches. */
+/** The watchlist's search and filters (kept while the app is open), sort and view (kept across launches). */
 object WatchlistPrefs {
     var query by mutableStateOf("")
     var picks by mutableStateOf<Picks>(emptyMap())
@@ -97,36 +92,22 @@ object WatchlistPrefs {
         private set
     var view by mutableStateOf(ListView.GRID)
         private set
-    var group by mutableStateOf(ListGroup.ADDED)
-        private set
-    val folds = Folds("watchlist")
     private var loaded = false
 
     fun load(ctx: Context) {
-        folds.load(ctx)
         if (loaded) return
         loaded = true
         val p = ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
         sort = ListSort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: ListSort.ADDED_NEW
         view = ListView.entries.firstOrNull { it.name == p.getString("view", null) } ?: ListView.GRID
-        group = ListGroup.entries.firstOrNull { it.name == p.getString("group", null) } ?: defaultGroup(sort)
     }
 
-    fun set(ctx: Context, sort: ListSort = this.sort, view: ListView = this.view, group: ListGroup = this.group) {
+    fun set(ctx: Context, sort: ListSort = this.sort, view: ListView = this.view) {
         loaded = true
         this.sort = sort
         this.view = view
-        this.group = group
-        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit()
-            .putString("sort", sort.name).putString("view", view.name).putString("group", group.name).apply()
+        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("sort", sort.name).putString("view", view.name).apply()
     }
-}
-
-/** The sections each order brought before grouping was its own choice (0.19): months for dates, decades for years. */
-internal fun defaultGroup(sort: ListSort): ListGroup = when (sort) {
-    ListSort.ADDED_NEW, ListSort.ADDED_OLD -> ListGroup.ADDED
-    ListSort.YEAR_NEW, ListSort.YEAR_OLD -> ListGroup.DECADE
-    else -> ListGroup.NONE
 }
 
 /** Everything a watchlist title can be filtered by. */
@@ -142,12 +123,12 @@ internal fun titleKeys(t: Title, facet: String): Collection<String> = when (face
 internal fun titleText(t: Title): List<String> = listOf(t.name, t.credit) + t.genres + listOfNotNull(t.year?.toString())
 
 /**
- * Pinned titles first (most recently pinned on top), then the rest sorted, cut into [group]'s sections. With no
- * grouping the rest is one unheaded section.
+ * Pinned titles first (most recently pinned on top), then the rest sorted and cut into headed sections where the
+ * order has natural groups (months added, decades).
  */
-internal fun sections(all: List<Title>, sort: ListSort, today: LocalDate = LocalDate.now(), group: ListGroup = defaultGroup(sort)): List<Pair<String?, List<Title>>> {
+internal fun sections(all: List<Title>, sort: ListSort, today: LocalDate = LocalDate.now()): List<Pair<String?, List<Title>>> {
     val pinned = all.filter { it.pinnedAt != null }.sortedByDescending { it.pinnedAt }
-    val rest = grouped(all.filter { it.pinnedAt == null }, sort, group, today)
+    val rest = grouped(all.filter { it.pinnedAt == null }, sort, today)
     if (pinned.isEmpty()) return rest
     // An unheaded rest would read as part of the pinned group.
     return listOf("Pinned" to pinned) + rest.map { (h, list) -> (h ?: "Everything else") to list }
@@ -166,30 +147,21 @@ internal fun sorted(titles: List<Title>, sort: ListSort): List<Title> {
     }
 }
 
-private fun grouped(titles: List<Title>, sort: ListSort, group: ListGroup, today: LocalDate): List<Pair<String?, List<Title>>> {
+private fun grouped(titles: List<Title>, sort: ListSort, today: LocalDate): List<Pair<String?, List<Title>>> {
     if (titles.isEmpty()) return emptyList()
     val list = sorted(titles, sort)
-    return when (group) {
-        ListGroup.NONE -> listOf(null to list)
-        // Months in the order you added (newest first unless sorted oldest first).
-        ListGroup.ADDED -> {
-            val old = sort == ListSort.ADDED_OLD
-            list.groupBy { monthHeading(it.watchlistAt, today) }.toList()
-                .sortedBy { (_, ts) -> ts.maxOf { it.watchlistAt ?: 0 }.let { if (old) it else -it } }
-        }
-        ListGroup.DECADE -> {
-            val old = sort == ListSort.YEAR_OLD
-            list.groupBy { decade(it.year) ?: "Year unknown" }.toList()
-                .sortedBy { (k, _) -> k.removeSuffix("s").toIntOrNull()?.let { if (old) it else -it } ?: Int.MAX_VALUE }
-        }
-        // Each title under its first genre, so it appears once: the biggest genres first.
-        ListGroup.GENRE -> list.groupBy { Genres.of(it).firstOrNull() ?: "No genre" }.toList()
-            .sortedWith(compareBy<Pair<String, List<Title>>> { it.first == "No genre" }.thenByDescending { it.second.size }.thenBy { it.first })
-        ListGroup.KIND -> list.groupBy { it.kind }.toList().sortedBy { it.first.ordinal }.map { (k, ts) -> k.plural to ts }
-        ListGroup.LENGTH -> list.groupBy { Length.of(it) }.toList()
-            .sortedBy { (l, _) -> l?.ordinal?.let { if (l == Length.UNKNOWN) 9 else it } ?: 5 }
-            .map { (l, ts) -> (l?.label ?: "Shows") to ts }
+    val key: ((Title) -> String)? = when (sort) {
+        ListSort.ADDED_NEW, ListSort.ADDED_OLD -> { t -> monthHeading(t.watchlistAt, today) }
+        ListSort.YEAR_NEW, ListSort.YEAR_OLD -> { t -> decade(t.year) ?: "Year unknown" }
+        else -> null
     }
+    if (key == null) return listOf(null to list)
+    val out = mutableListOf<Pair<String?, MutableList<Title>>>()
+    list.forEach { t ->
+        val k = key(t)
+        if (out.lastOrNull()?.first == k) out.last().second += t else out += k to mutableListOf(t)
+    }
+    return out
 }
 
 /** Before 2001: not a real date (very old data or tests stored an order, not a time). */
@@ -218,10 +190,8 @@ fun WatchlistScreen(onAdd: () -> Unit) {
     var picker by remember { mutableStateOf(false) }
     val view = WatchlistPrefs.view
     val sort = WatchlistPrefs.sort
-    val group = WatchlistPrefs.group
     val picks = WatchlistPrefs.picks
     val query = WatchlistPrefs.query
-    val folds = WatchlistPrefs.folds
     val hay = remember(all) { all.associate { it.id to haystack(titleText(it)) } }
     val shown = remember(all, picks, query) {
         val q = Query(query)
@@ -234,13 +204,9 @@ fun WatchlistScreen(onAdd: () -> Unit) {
             facetOf("length", "Length", all, picks, ::titleKeys, { k -> Length.entries.firstOrNull { it.name == k }?.label ?: k }, compareBy<Facet.Option> { o -> Length.entries.indexOfFirst { it.name == o.key } }),
         )
     }
-    val groups = remember(shown, sort, group) {
-        sections(shown, sort, group = group).flatMap { (h, ts) ->
-            // Sorted by title with no sections: a letter heading for each initial, so the scrollbar jumps A to Z.
-            if (h == null && sort == ListSort.TITLE) ts.groupBy { initial(it.name) }.toList() else listOf(h to ts)
-        }
-    }
+    val groups = remember(shown, sort) { sections(shown, sort) }
     val filtering = picks.active().isNotEmpty() || query.isNotBlank()
+    // The button folds to its icon while you scroll down, like Gmail's Compose.
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page(
@@ -278,21 +244,23 @@ fun WatchlistScreen(onAdd: () -> Unit) {
                     }
                     ix.item("active") { ActiveFilters(facets, picks) { WatchlistPrefs.picks = it } }
                     if (filtering) ix.item("result") { ResultLine(shown.size, all.size, "titles") }
-                    // A lone section ("This month 54") goes unheaded: a heading over everything says nothing.
-                    val lone = groups.size == 1 && groups[0].first != "Pinned"
+                    val gap = if (view == ListView.LIST) 4.dp else 16.dp
                     groups.forEach { (heading, titles) ->
-                        val key = "${group.name}:$heading"
-                        val folded = heading != null && !lone && key in folds
-                        if (heading != null && !lone) {
-                            ix.header("h:$key", heading) {
-                                SectionHeader(heading, titles.size, folded = folded, onToggle = { folds.toggle(ctx, key) })
+                        if (heading != null) {
+                            ix.header("h:$heading", heading) {
+                                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 4.dp, top = 12.dp, bottom = 10.dp)) {
+                                    Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                }
                             }
                         } else {
-                            ix.item("pad:$key") { Spacer(Modifier.height(8.dp)) }
+                            ix.item("pad:$heading") { Spacer(Modifier.height(8.dp)) }
                         }
-                        if (!folded) {
-                            if (view == ListView.LIST) ix.rows(titles, { it.id }) { t -> WatchlistItem(t, view, Modifier) }
-                            else ix.grid(titles, view.columns, { it.id }, gap = if (view == ListView.DENSE) 8.dp else 12.dp) { t, m -> WatchlistItem(t, view, m) }
+                        // Sorted by title, each row marks its first letter, so the scrollbar's bubble reads A to Z.
+                        val letter: ((Title) -> String?)? = if (heading == null && sort == ListSort.TITLE) { t -> initial(t.name) } else null
+                        if (view == ListView.LIST) {
+                            ix.grid(titles, 1, { it.id }, gap = gap, mark = letter) { t, m -> WatchlistItem(t, view, m) }
+                        } else {
+                            ix.grid(titles, view.columns, { it.id }, gap = gap, hgap = 12.dp, mark = letter) { t, m -> WatchlistItem(t, view, m) }
                         }
                     }
                 }
@@ -312,7 +280,6 @@ fun WatchlistScreen(onAdd: () -> Unit) {
     if (options) {
         FilterSheet(facets, picks, { WatchlistPrefs.picks = it }, shown.size, if (shown.size == 1) "title" else "titles", { options = false }) {
             ChoiceRow("Sort by", ListSort.entries, sort, { it.label }) { WatchlistPrefs.set(ctx, sort = it) }
-            ChoiceRow("Sections", ListGroup.entries, group, { it.label }) { WatchlistPrefs.set(ctx, group = it) }
             ViewChoice(ListView.entries, view, { it.label }, { it.icon }) { WatchlistPrefs.set(ctx, view = it) }
         }
     }
@@ -345,17 +312,16 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier) {
     }
 }
 
-/** A poster with its title and the year line under it; denser views use smaller type. */
+/** A poster tile with its title and the year line under it. The ripple stays inside the rounded shape. */
 @Composable
 private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val dense = view == ListView.DENSE
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        CellPoster(t, corner = if (dense) 8.dp else 12.dp, badge = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned") }) else null)
+        CellPoster(t, corner = 12.dp, badge = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned") }) else null)
         Spacer(Modifier.height(6.dp))
         Text(
             t.name,
-            style = when (view) { ListView.LARGE -> MaterialTheme.typography.titleSmall; ListView.DENSE -> MaterialTheme.typography.labelMedium; else -> MaterialTheme.typography.labelLarge },
-            maxLines = if (dense) 1 else 2,
+            style = if (view == ListView.LARGE) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         YearLine(t, Modifier.padding(top = 2.dp, bottom = 4.dp))
