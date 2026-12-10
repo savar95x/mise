@@ -76,6 +76,17 @@ object Fmt {
         }
     }
 
+    /**
+     * The one fact on a compact row: a film's year; a show's seasons ("4 seasons"), or, when that isn't known,
+     * "Running" for a show still on air and its run once it has ended.
+     */
+    fun compactFacts(t: Title): String = when {
+        t.kind != Kind.TV -> t.year?.toString().orEmpty()
+        (t.seasons ?: 0) > 0 -> "${t.seasons} season" + if (t.seasons == 1) "" else "s"
+        t.ongoing -> "Running"
+        else -> years(t).orEmpty()
+    }
+
     /** "2014 · Christopher Nolan · 2h 49m" or "2021 – 24 · Christian Linke, Alex Yee · 2 seasons": the same shape for both. */
     fun meta(t: Title, short: Boolean = false): String = listOfNotNull(
         years(t, short),

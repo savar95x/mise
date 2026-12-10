@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.24.0] - 2026-12-10
+- **A title opens on its poster**: the poster fills the top of the page and fades into it, with the title set on
+  the fade, instead of a small centred poster.
+- The Diary opens in **Compact** (your watches by day, no posters: you know what you watched) and the Watchlist in
+  **List** (with posters: they remind you what a film is). Every view is still there.
+- Compact rows line up properly: the day column is a fixed block with everything centred, so a watch with only a
+  year shows "2019" and one with no date shows a dash, both centred, same height as the rest.
+- Shows in the Watchlist's Compact view show their seasons ("4 seasons"), or "Running" when that isn't known.
+
 ## [0.23.0] - 2026-12-10
 The Diary for the watches that mattered, the Watchlist for the pile.
 - **Lists group like Android's own** (notifications, Settings): entries in a section join into one block, big

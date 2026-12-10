@@ -148,6 +148,14 @@ class Screenshots {
         done()
     }
 
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigTitle() {
+        big()
+        shot("big_title_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigSeen.first().id)) }
+        done()
+    }
+
     @Test fun bigWhatToWatch() {
         big()
         shot("big_what_to_watch_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.WhatToWatch) }

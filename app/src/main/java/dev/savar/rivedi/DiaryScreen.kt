@@ -90,7 +90,7 @@ object DiaryPrefs {
     var picks by mutableStateOf<Picks>(emptyMap())
     var sort by mutableStateOf(DiarySort.DATE)
         private set
-    var view by mutableStateOf(DiaryView.LIST)
+    var view by mutableStateOf(DiaryView.COMPACT)
         private set
     private var loaded = false
 
@@ -99,7 +99,7 @@ object DiaryPrefs {
         loaded = true
         val p = ctx.getSharedPreferences("diary", Context.MODE_PRIVATE)
         sort = DiarySort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: DiarySort.DATE
-        view = DiaryView.entries.firstOrNull { it.name == p.getString("view", null) } ?: DiaryView.LIST
+        view = DiaryView.entries.firstOrNull { it.name == p.getString("view", null) } ?: DiaryView.COMPACT
     }
 
     fun set(ctx: Context, sort: DiarySort = this.sort, view: DiaryView = this.view) {
@@ -351,20 +351,21 @@ private fun CompactRow(t: Title, w: Watch, showTier: Boolean, onClick: () -> Uni
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Always two lines, so a watch without an exact date sits exactly like one with: the day and weekday, or a
-        // dash over the year (or nothing, when even the year isn't known).
-        Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (w.dated) w.date.dayOfMonth.toString() else "–", style = MaterialTheme.typography.titleMedium, color = if (w.dated) scheme.onSurface else scheme.onSurfaceVariant)
-            Text(
-                when {
-                    w.dated -> w.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
-                    w.precision == Precision.YEAR -> w.date.year.toString()
-                    else -> " "
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-            )
+        // A fixed block, everything centred in it, so every row is the same height and the title starts at the same
+        // place: the day over its weekday, or just the year ("2019"), or a dash when even that isn't known.
+        Box(Modifier.width(48.dp).height(40.dp), contentAlignment = Alignment.Center) {
+            when {
+                w.dated -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(w.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        w.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                w.precision == Precision.YEAR -> Text(w.date.year.toString(), style = MaterialTheme.typography.titleSmall)
+                else -> Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+            }
         }
         Spacer(Modifier.width(12.dp))
         Text(

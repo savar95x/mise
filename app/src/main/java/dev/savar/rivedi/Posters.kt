@@ -147,6 +147,27 @@ fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp =
 }
 
 /**
+ * The poster at the full width of the screen, cropped from the top, for the title page's header. Loaded at that
+ * width (the cache keeps a copy per size). Until it arrives, a plain tonal block.
+ */
+@Composable
+fun PosterBackdrop(title: Title, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        val px = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.roundToPx() }
+        key(title.poster) {
+            val img = rememberImage(title.poster, px)
+            Crossfade(img, label = "backdrop", modifier = Modifier.fillMaxSize()) { b ->
+                if (b != null) {
+                    Image(b, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                } else {
+                    Box(Modifier.fillMaxSize())
+                }
+            }
+        }
+    }
+}
+
+/**
  * The poster, cropped wide and heavily blurred, as a backdrop (Wikipedia has posters, not stills). Blur needs
  * Android 12+; older phones just get the plain surface.
  */

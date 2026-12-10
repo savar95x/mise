@@ -646,4 +646,13 @@ class ModelTest {
         assertEquals(listOf("c", "b"), g[0].second.map { it.id }) // a verdict alone no longer ranks anything
         assertEquals(Band.HIGH, Band.of(75)); assertEquals(Band.MID, Band.of(74)); assertEquals(Band.NONE, Band.of(null))
     }
+
+    @Test fun compactFacts() {
+        val show = Title(id = "s", kind = Kind.TV, name = "S", year = 2013, endYear = 2016, seasons = 4)
+        assertEquals("4 seasons", Fmt.compactFacts(show))
+        assertEquals("1 season", Fmt.compactFacts(show.copy(seasons = 1)))
+        assertEquals("Running", Fmt.compactFacts(show.copy(seasons = null, ongoing = true)))
+        assertEquals("2013\u00A0–\u00A02016", Fmt.compactFacts(show.copy(seasons = null)))
+        assertEquals("1972", Fmt.compactFacts(Title(id = "f", kind = Kind.MOVIE, name = "F", year = 1972)))
+    }
 }

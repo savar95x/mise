@@ -97,7 +97,7 @@ object WatchlistPrefs {
     var picks by mutableStateOf<Picks>(emptyMap())
     var sort by mutableStateOf(ListSort.ADDED_NEW)
         private set
-    var view by mutableStateOf(ListView.COMPACT)
+    var view by mutableStateOf(ListView.LIST)
         private set
     private var loaded = false
 
@@ -106,8 +106,8 @@ object WatchlistPrefs {
         loaded = true
         val p = ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
         sort = ListSort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: ListSort.ADDED_NEW
-        // "layout" (0.23) replaced "view" so everyone starts on Compact, the new default, once.
-        view = ListView.entries.firstOrNull { it.name == p.getString("layout", null) } ?: ListView.COMPACT
+        // Posters by default (0.24): on a watchlist you need them to remember what a film is. "layout" since 0.23.
+        view = ListView.entries.firstOrNull { it.name == p.getString("layout", null) } ?: ListView.LIST
     }
 
     fun set(ctx: Context, sort: ListSort = this.sort, view: ListView = this.view) {
@@ -399,7 +399,7 @@ private fun CompactTitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape,
     Pill(onClick = onClick, shape = shape, onLongClick = onLongClick, padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         Text(t.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
-        Text(Fmt.years(t).orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(Fmt.compactFacts(t), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         if (t.pinnedAt != null) {
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Rounded.PushPin, "Pinned", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
