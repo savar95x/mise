@@ -16,6 +16,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -60,7 +62,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -229,10 +230,6 @@ fun ExploreScreen(onPast: () -> Unit) {
             .map { (g, ts) -> Mood(g, ts.size, ts.firstOrNull { it.poster.isNotBlank() }) }
             .sortedByDescending { it.count }
     }
-    // The newest five decades in your library get a chip each; anything earlier shares one, "Older".
-    val eras = remember(all) { all.mapNotNull { it.title.year?.let { y -> y / 10 * 10 } }.distinct().sortedDescending() }
-    val recent = eras.take(5)
-    val older = eras.drop(5).toSet()
     // Everything the choices leave, before the search; the search bar counts these, and searches only these.
     val narrowed = remember(all, p.seen, p.kind, p.genres, minutes, p.decades) { explore(all, p.seen, p.genres, minutes, "", p.kind, p.decades) }
     val shown = remember(narrowed, p.query) { if (p.query.isBlank()) narrowed else explore(narrowed, Seen.ALL, emptySet(), null, p.query) }
@@ -291,48 +288,6 @@ fun ExploreScreen(onPast: () -> Unit) {
                     }
                 }
             }
-            // An episode fits any evening, so the time slider is for films; it hides when you browse shows.
-            if (p.kind != Kind.TV) {
-                item("time") {
-                    Column(Modifier.padding(top = 20.dp)) {
-                        SliderHead("Time you have", minutes?.let { "Up to ${hours(it)}" } ?: "Any length")
-                        Slider(
-                            value = p.stop.toFloat(),
-                            onValueChange = { p.stop = it.roundToInt().coerceIn(0, TIME_STOPS.lastIndex) },
-                            valueRange = 0f..TIME_STOPS.lastIndex.toFloat(),
-                            steps = TIME_STOPS.size - 2,
-                        )
-                    }
-                }
-            }
-            // Decades as chips (0.28: the owner found the two-thumb year slider clumsy). Pick one or several.
-            if (eras.size > 1) {
-                item("years") {
-                    Column(Modifier.padding(top = 16.dp)) {
-                        SliderHead("Released", if (p.decades.isEmpty()) "Any year" else "")
-                        Row(
-                            Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            recent.forEach { d ->
-                                FilterChip(
-                                    selected = d in p.decades,
-                                    onClick = { p.decades = if (d in p.decades) p.decades - d else p.decades + d },
-                                    label = { Text("${d}s") },
-                                )
-                            }
-                            if (older.isNotEmpty()) {
-                                val on = p.decades.containsAll(older)
-                                FilterChip(
-                                    selected = on,
-                                    onClick = { p.decades = if (on) p.decades - older else p.decades + older },
-                                    label = { Text("Older") },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
             if (!stage) {
                 item("count") {
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -360,19 +315,76 @@ fun ExploreScreen(onPast: () -> Unit) {
 
 private fun count(n: Int) = when (n) { 0 -> "Nothing fits"; 1 -> "1 title"; else -> "$n titles" }
 
+
+/**
+ * Explore's filters, a page of their own (no sheet, no sliders): how long you have, as one choice among a few
+ * lengths, and the decades, any number of them. Choices apply as you tap; the button goes back with the count.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun SliderHead(label: String, value: String) {
-    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun ExploreFiltersPage() {
+    val nav = LocalNav.current
+    val p = ExplorePrefs
+    val diary = Store.diary()
+    val headline = Store.settings.headline?.id
+    val all = remember(Store.titles, diary, headline) { library(Store.titles.values, diary, headline) }
+    val minutes = if (p.kind == Kind.TV) null else TIME_STOPS[p.stop]
+    val eras = remember(all) { all.mapNotNull { it.title.year?.let { y -> y / 10 * 10 } }.distinct().sortedDescending() }
+    val recent = eras.take(6)
+    val older = eras.drop(6).toSet()
+    val n = remember(all, p.seen, p.kind, p.genres, minutes, p.decades, p.query) { explore(all, p.seen, p.genres, minutes, p.query, p.kind, p.decades).size }
+    val any = p.stop != TIME_STOPS.lastIndex || p.decades.isNotEmpty()
+    Page(
+        "Filters",
+        onBack = { nav.back() },
+        actions = { if (any) TextButton(onClick = { p.stop = TIME_STOPS.lastIndex; p.decades = emptySet() }) { Text("Reset") } },
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            Column(Modifier.weight(1f).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                if (p.kind != Kind.TV) {
+                    Column {
+                        FilterHead("Time you have")
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // "Any" first, then the lengths, shortest first.
+                            (listOf(TIME_STOPS.lastIndex) + TIME_STOPS.indices.toList().dropLast(1)).forEach { i ->
+                                val m = TIME_STOPS[i]
+                                FilterChip(selected = p.stop == i, onClick = { p.stop = i }, label = { Text(m?.let { "Up to ${hours(it)}" } ?: "Any length") })
+                            }
+                        }
+                    }
+                }
+                if (eras.size > 1) {
+                    Column {
+                        FilterHead("Released")
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = p.decades.isEmpty(), onClick = { p.decades = emptySet() }, label = { Text("Any year") })
+                            recent.forEach { d ->
+                                FilterChip(selected = d in p.decades, onClick = { p.decades = if (d in p.decades) p.decades - d else p.decades + d }, label = { Text("${d}s") })
+                            }
+                            if (older.isNotEmpty()) {
+                                val on = p.decades.containsAll(older)
+                                FilterChip(selected = on, onClick = { p.decades = if (on) p.decades - older else p.decades + older }, label = { Text("Older") })
+                            }
+                        }
+                    }
+                }
+            }
+            androidx.compose.material3.Button(
+                onClick = { nav.back() },
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp).height(56.dp),
+            ) { Text(if (n == 0) "Nothing fits" else "Show " + count(n)) }
+        }
     }
 }
+
+@Composable
+private fun FilterHead(text: String) =
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 12.dp))
 
 /** The view, in the menu at the end of Explore's search bar, like the other tabs' sort and view. */
 @Composable
 private fun ColumnScope.ExploreOptions(close: () -> Unit) {
-    MenuHeading("View")
-    ExploreView.entries.forEach { v -> MenuChoice(v.label, ExplorePrefs.view == v, v.icon) { ExplorePrefs.view = v; close() } }
+    OptionsPanel(emptyList(), 0, {}, ExploreView.entries.map { it.icon to it.label }, ExplorePrefs.view.ordinal) { ExplorePrefs.view = ExploreView.entries[it]; close() }
 }
 
 /**
@@ -394,6 +406,15 @@ private fun Choices() {
             p.kind != null,
             kinds.map { k -> (when (k) { null -> "Films and shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) to { p.kind = k } },
             kinds.indexOf(p.kind),
+        )
+        // Time and years live on their own page (0.29: the owner wanted no sliders on Explore); this chip says how many are set.
+        val nav = LocalNav.current
+        val set = (if (p.stop != TIME_STOPS.lastIndex && p.kind != Kind.TV) 1 else 0) + (if (p.decades.isNotEmpty()) 1 else 0)
+        FilterChip(
+            selected = set > 0,
+            onClick = { nav.open(Route.ExploreFilters) },
+            label = { Text(if (set > 0) "Filters · $set" else "Filters") },
+            trailingIcon = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp)) },
         )
         val narrowing = p.seen != Seen.NOT_SEEN || p.kind != null || p.genres.isNotEmpty() || p.stop != TIME_STOPS.lastIndex || p.decades.isNotEmpty() || p.query.isNotBlank()
         AnimatedVisibility(narrowing, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {

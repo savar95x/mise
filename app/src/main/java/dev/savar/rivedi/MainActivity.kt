@@ -86,6 +86,7 @@ sealed interface Route {
     data object WatchingPage : Route
     /** Settings left the tab bar in 0.25: it opens from the ⋮ at the top of each tab. */
     data object SettingsPage : Route
+    data object ExploreFilters : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -237,6 +238,7 @@ fun RivediRoot(
                                 Route.ScoresPage -> ScoresScreen()
                                 Route.WatchingPage -> WatchingScreen()
                                 Route.SettingsPage -> SettingsScreen(onBack = { nav.back() })
+                                Route.ExploreFilters -> ExploreFiltersPage()
                             }
                         }
                     }

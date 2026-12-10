@@ -194,11 +194,10 @@ internal fun rememberDiarySearch(): DiaryShown {
 @Composable
 internal fun ColumnScope.DiaryOptions(close: () -> Unit) {
     val ctx = LocalContext.current
-    MenuHeading("Sort by")
-    DiarySort.entries.forEach { s -> MenuChoice(s.label, DiaryPrefs.sort == s) { DiaryPrefs.set(ctx, sort = s); close() } }
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    MenuHeading("View")
-    DiaryView.entries.forEach { v -> MenuChoice(v.label, DiaryPrefs.view == v, v.icon) { DiaryPrefs.set(ctx, view = v); close() } }
+    OptionsPanel(
+        DiarySort.entries.map { it.label }, DiaryPrefs.sort.ordinal, { DiaryPrefs.set(ctx, sort = DiarySort.entries[it]); close() },
+        DiaryView.entries.map { it.icon to it.label }, DiaryPrefs.view.ordinal, { DiaryPrefs.set(ctx, view = DiaryView.entries[it]); close() },
+    )
 }
 
 @Composable

@@ -401,27 +401,28 @@ private fun Unwatched(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
     if (viewer) PosterViewer(t) { viewer = false }
     val surface = MaterialTheme.colorScheme.surface
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().background(surface)) {
-        // The stage: whatever height the buttons leave. The poster and its words sit at its foot.
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (t.poster.isNotBlank()) {
-                PosterBackdrop(t, Modifier.matchParentSize(), blur = 24.dp)
-                Box(
-                    Modifier.matchParentSize().background(
-                        Brush.verticalGradient(
-                            0f to surface.copy(alpha = 0.55f),
-                            0.18f to surface.copy(alpha = 0.2f),
-                            0.5f to surface.copy(alpha = 0.45f),
-                            0.8f to surface.copy(alpha = 0.92f),
-                            1f to surface,
-                        ),
+    // 0.29: centred in the space between the bar and the buttons, text centred on the poster, blur behind all
+    // of it (0.28 sat everything at the foot of the blur and read as lopsided).
+    Box(Modifier.fillMaxSize().background(surface)) {
+        if (t.poster.isNotBlank()) {
+            PosterBackdrop(t, Modifier.fillMaxSize(), blur = 28.dp)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to surface.copy(alpha = 0.6f),
+                        0.45f to surface.copy(alpha = 0.55f),
+                        0.72f to surface.copy(alpha = 0.9f),
+                        1f to surface,
                     ),
-                )
-            }
-            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding()) { TitleBar(t, onDelete, onLink) }
-            BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp)) {
-                val w = minOf(maxWidth * 0.42f, 172.dp)
-                Row(verticalAlignment = Alignment.Bottom) {
+                ),
+            )
+        }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().statusBarsPadding()) { TitleBar(t, onDelete, onLink) }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                val w = minOf(maxWidth * 0.46f, 190.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Poster(
                         t, w, corner = 14.dp,
                         modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "View poster") { viewer = true },
@@ -466,7 +467,8 @@ private fun Unwatched(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
                 }
             }
         }
-        TitleActions(t, emptyList(), Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 24.dp, bottom = 12.dp), gap = 18.dp) {}
+        TitleActions(t, emptyList(), Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 12.dp), gap = 18.dp) {}
+    }
     }
 }
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.29.0] - 2026-12-10
+- **The page for a title you haven't watched is balanced:** the poster and its words sit in the middle of the
+  screen, with the text centred on the poster and the blur behind everything. The poster is a little bigger too.
+- **Explore has no sliders.** "Time you have" and "Released" moved to a **Filters** page, opened by a chip next to
+  Not seen and Films and shows ("Filters · 2" when two are set). Time is now a few plain choices (Any length,
+  Up to 1h 30m … Up to 3h) and Released is decade chips. The page's button shows how many titles fit.
+- **The sort and view menu is a small panel:** sorts as word pills with the chosen one filled, views as tiles
+  (icon over name). No headings, ticks or divider. One tap applies it and closes the panel.
+
 ## [0.28.0] - 2026-12-10
 - **A title you haven't watched yet, redone:** the blurred poster fills the top. The poster itself sits at the
   bottom-left, at a size it holds sharply, with the genres, title, year · length, director and the critics' scores

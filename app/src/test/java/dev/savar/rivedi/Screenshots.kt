@@ -135,13 +135,31 @@ class Screenshots {
         ExplorePrefs.reset(); ExplorePrefs.view = ExploreView.STAGE; done()
     }
 
+    @Test fun bigExploreFilters() {
+        big(); ExplorePrefs.reset(); ExplorePrefs.stop = 1; ExplorePrefs.decades = setOf(2010)
+        shot("big_explore_filters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.ExploreFilters) }
+        ExplorePrefs.reset(); done()
+    }
+
+    @Test fun bigWatchlistMenu() {
+        big()
+        shot("big_watchlist_menu_dark", ThemeMode.DARK) {
+            WithNav {
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp), modifier = Modifier.padding(24.dp)) {
+                    Column(Modifier.padding(vertical = 8.dp)) { WatchlistOptions {} }
+                }
+            }
+        }
+        done()
+    }
+
     @Test fun bigDiaryMenu() {
         big()
         // The menu's contents as they sit in the popup (a popup isn't part of the captured root).
         shot("big_diary_menu_dark", ThemeMode.DARK) {
             WithNav {
                 androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.padding(24.dp)) {
-                    Column(Modifier.padding(vertical = 8.dp).width(240.dp)) { DiaryOptions {} }
+                    Column(Modifier.padding(vertical = 8.dp)) { DiaryOptions {} }
                 }
             }
         }

@@ -305,11 +305,10 @@ internal fun rememberWatchlistSearch(): WatchlistShown {
 @Composable
 internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
     val ctx = LocalContext.current
-    MenuHeading("Sort by")
-    ListSort.entries.forEach { s -> MenuChoice(s.label, WatchlistPrefs.sort == s) { WatchlistPrefs.set(ctx, sort = s); close() } }
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    MenuHeading("View")
-    ListView.entries.forEach { v -> MenuChoice(v.label, WatchlistPrefs.view == v, v.icon) { WatchlistPrefs.set(ctx, view = v); close() } }
+    OptionsPanel(
+        ListSort.entries.map { it.short }, WatchlistPrefs.sort.ordinal, { WatchlistPrefs.set(ctx, sort = ListSort.entries[it]); close() },
+        ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]); close() },
+    )
 }
 
 /** A tile or row with a long-press menu: pin to the top (or unpin), or take it off the watchlist. */

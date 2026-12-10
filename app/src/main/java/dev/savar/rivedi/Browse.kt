@@ -331,7 +331,11 @@ internal fun SearchField(
                             Icon(Icons.Rounded.ExpandMore, "Sort and view", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                         }
                     }
-                    DropdownMenu(open, onDismissRequest = { open = false }) { options { open = false } }
+                    DropdownMenu(
+                        open, onDismissRequest = { open = false },
+                        shape = RoundedCornerShape(22.dp),
+                        containerColor = scheme.surfaceContainer,
+                    ) { options { open = false } }
                 }
             } else {
                 Spacer(Modifier.width(10.dp))
@@ -559,6 +563,62 @@ internal fun Badge(text: String? = null, icon: ImageVector? = null, desc: String
         Row(Modifier.heightIn(min = 22.dp).padding(horizontal = if (text != null) 7.dp else 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) Icon(icon, desc, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
             if (text != null) Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+    }
+}
+
+/**
+ * Sort and view in one small panel (0.29: the owner found the menu of headings, ticks and icon rows cluttered).
+ * Sorts are words in pills, the chosen one filled; views are three or four tiles, icon over a short name. A pick
+ * applies at once and closes the panel.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun OptionsPanel(
+    sorts: List<String>,
+    sort: Int,
+    onSort: (Int) -> Unit,
+    views: List<Pair<ImageVector, String>>,
+    view: Int,
+    onView: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.width(264.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (sorts.isNotEmpty()) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                sorts.forEachIndexed { i, label ->
+                    val on = i == sort
+                    Surface(
+                        onClick = { onSort(i) },
+                        shape = CircleShape,
+                        color = if (on) scheme.secondaryContainer else scheme.surfaceContainerHighest,
+                        contentColor = if (on) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            views.forEachIndexed { i, (icon, label) ->
+                val on = i == view
+                Surface(
+                    onClick = { onView(i) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (on) scheme.secondaryContainer else scheme.surfaceContainerHighest,
+                    contentColor = if (on) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).height(58.dp),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(icon, null, Modifier.size(20.dp))
+                        Spacer(Modifier.height(4.dp))
+                        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }
