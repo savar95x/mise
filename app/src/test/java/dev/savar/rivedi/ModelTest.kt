@@ -340,6 +340,55 @@ class ModelTest {
         assertEquals(listOf(Ladder.Rung("Dunkirk", 85, 2)), j.near(80))
     }
 
+    @Test fun searchMatching() {
+        // Case, punctuation, spacing and a leading article don't matter.
+        assertEquals(3, Wiki.matchScore("The Pianist", "pianist"))
+        assertEquals(3, Wiki.matchScore("Banshee", "banshee"))
+        assertEquals(2, Wiki.matchScore("Eternal Sunshine of the Spotless Mind", "eternal sun"))
+        assertEquals(1, Wiki.matchScore("Spider-Man: Into the Spider-Verse", "spiderverse"))
+        assertEquals(3, Wiki.matchScore("Amélie", "amelie"))
+        assertEquals(0, Wiki.matchScore("Gattaca", "pianist"))
+        assertEquals(Kind.TV, Wiki.kindOf("2026 British documentary series"))
+        assertEquals(Kind.TV, Wiki.kindOf("Netflix docuseries"))
+        assertEquals(Kind.MOVIE, Wiki.kindOf("2019 documentary film"))
+    }
+
+    @Test fun searchQueryVariants() {
+        val r = Wiki.respaced("spiderverse")!!
+        assertTrue(r.contains("\"spider verse\""))
+        assertEquals(null, Wiki.respaced("the pianist"))
+        assertEquals(null, Wiki.respaced("dune"))
+        assertEquals("interstelar~ of the shawshenk~", Wiki.fuzzy("interstelar of the shawshenk"))
+        assertEquals(null, Wiki.fuzzy("up"))
+    }
+
+    @Test fun searchMerge() {
+        fun hit(q: String, name: String, kind: Kind = Kind.MOVIE, year: Int? = null, poster: String = "wp") = Wiki.Hit(kind, q, name, name, year, poster, "")
+        val people = listOf(hit("Q1", "Pianist Quarterly"), hit("Q2", "The Pianist", year = 2002))
+        val shows = listOf(hit("Q3", "Banshee", Kind.TV, 2013, poster = "title-card"))
+        val maze = listOf(
+            Maze.Show(1, "Banshee", 2013, "maze-poster", "tt2017109", listOf("Action"), "Scripted", "Cinemax"),
+            Maze.Show(2, "Mourinho", 2026, "m", "", listOf("Sports"), "Documentary", "Netflix"),
+        )
+        val out = Wiki.merge("the pianist", listOf(people, shows, listOf(hit("Q2", "The Pianist", year = 2002))), maze)
+        assertEquals("The Pianist", out.first().name) // exact (article ignored) beats the source's own order
+        assertEquals(1, out.count { it.qid == "Q2" }) // once, though two sources had it
+        val banshee = out.first { it.qid == "Q3" }
+        assertEquals("maze-poster", banshee.poster) // TVmaze's poster replaces the title card
+        assertEquals("tt2017109", banshee.imdb)
+        val m = Wiki.merge("mourinho", emptyList(), maze).first()
+        assertEquals("Mourinho", m.name); assertEquals("custom:tvmaze-2", m.id); assertEquals("2026 documentary series · Netflix", m.description)
+    }
+
+    @Test fun mazeParse() {
+        val o = JSONObject("""{"id":93356,"name":"Mourinho","type":"Documentary","premiered":"2026-08-11","genres":["Sports"],
+            "network":null,"webChannel":{"name":"Netflix"},"externals":{"imdb":"tt3"},"image":{"medium":"http://x/m.jpg","original":"http://x/o.jpg"}}""")
+        val s = Maze.parseShow(o)!!
+        assertEquals(2026, s.year); assertEquals("https://x/o.jpg", s.poster); assertEquals("Netflix", s.network); assertEquals("tt3", s.imdb)
+        val bare = Maze.parseShow(JSONObject("""{"id":5,"name":"X","premiered":null,"image":null,"externals":{"imdb":null}}"""))!!
+        assertEquals(null, bare.year); assertEquals("", bare.poster); assertEquals("", bare.imdb)
+    }
+
     @Test fun storyHowLine() {
         assertEquals("On a laptop, alone", Story.howLine(listOf("screen" to "laptop", "company" to "alone")))
         assertEquals("In IMAX with friends", Story.howLine(listOf("screen" to "imax", "company" to "friends")))

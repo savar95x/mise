@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.18.0] - 2026-12-10
+Search that finds what you mean.
+- Forgiving: "pianist" finds The Pianist, "eternal sun" finds Eternal Sunshine of the Spotless Mind, "spiderverse"
+  finds the Spider-Verse films, and small typos ("interstelar") still land. Results are ranked by how well the title
+  matches what you typed, ignoring case, punctuation, accents and a leading "The".
+- Only films and shows come back for common words, instead of articles about pianists crowding them out.
+- Shows get proper posters from TVmaze instead of Wikipedia's wide title cards (Banshee and friends), and series
+  Wikipedia hasn't covered yet now turn up too (Mourinho). Shows you've already saved pick up the new poster the
+  next time you open them.
+- Credit for TVmaze's data in Settings → About.
+
 ## [0.17.3] - 2026-12-10
 - The Diary is back to its original look: the big "2026 so far" card with films, shows and all-time, under the
   plain large title.

@@ -1,0 +1,68 @@
+package dev.savar.rivedi
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+
+/**
+ * TVmaze, for shows only: proper portrait posters (Wikipedia's lead image for a series is usually a wide title card,
+ * which crops badly) and the streaming and niche series Wikipedia hasn't written up yet. No key; the data is
+ * CC BY-SA ("any purpose", credit TVmaze with a link: Settings → About does), images may be cached. Rate limit is
+ * about 20 calls per 10 s per IP; search makes one, a show's details one.
+ */
+object Maze {
+    private const val API = "https://api.tvmaze.com"
+
+    data class Show(
+        val id: Int,
+        val name: String,
+        val year: Int?,
+        val poster: String,
+        val imdb: String,
+        val genres: List<String>,
+        val type: String, // "Scripted", "Documentary", "Animation", "Reality"…
+        val network: String, // "Netflix", "HBO"
+    ) {
+        /** "2026 documentary series · Netflix", for the search row. */
+        val description: String
+            get() = listOfNotNull(
+                year?.toString(),
+                when (type.lowercase()) {
+                    "", "scripted" -> "series"
+                    "documentary" -> "documentary series"
+                    "animation" -> "animated series"
+                    else -> "${type.lowercase()} series"
+                },
+            ).joinToString(" ") + if (network.isNotBlank()) " · $network" else ""
+    }
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    /** Shows matching [q], best first (TVmaze's own search is forgiving about typos and spacing). */
+    fun search(q: String): List<Show> = parseSearch(JSONArray(Http.get("$API/search/shows?q=${enc(q)}")))
+
+    /** The show with this IMDb id, or null if TVmaze doesn't know it (it answers 404). */
+    fun byImdb(imdb: String): Show? =
+        if (imdb.isBlank()) null else runCatching { parseShow(JSONObject(Http.get("$API/lookup/shows?imdb=${enc(imdb)}"))) }.getOrNull()
+
+    internal fun parseSearch(a: JSONArray): List<Show> =
+        (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.optJSONObject("show")?.let(::parseShow) }
+
+    internal fun parseShow(o: JSONObject): Show? {
+        val id = o.optInt("id", -1).takeIf { it > 0 } ?: return null
+        val name = o.optString("name").takeIf { it.isNotBlank() } ?: return null
+        val image = o.optJSONObject("image")
+        return Show(
+            id = id,
+            name = name,
+            year = o.optString("premiered").take(4).toIntOrNull(),
+            // "original" is the full poster (about 680 × 1000); fall back to "medium" (210 × 295).
+            poster = (image?.optString("original")?.takeIf { it.startsWith("http") } ?: image?.optString("medium")?.takeIf { it.startsWith("http") })
+                .orEmpty().replace("http://", "https://"),
+            imdb = o.optJSONObject("externals")?.optString("imdb")?.takeIf { it.startsWith("tt") }.orEmpty(),
+            genres = o.optJSONArray("genres")?.let { g -> (0 until g.length()).map { g.getString(it) } } ?: emptyList(),
+            type = o.optString("type"),
+            network = (o.optJSONObject("webChannel") ?: o.optJSONObject("network"))?.optString("name").orEmpty(),
+        )
+    }
+}

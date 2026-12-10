@@ -1,15 +1,20 @@
 package dev.savar.rivedi
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.text.Normalizer
 
 /**
  * Film and show data from Wikipedia + Wikidata: no key, no account, open data (Wikidata is CC0), and served from
  * Wikimedia's servers, which work in India.
  *
- * - Search: one English Wikipedia search request returns page titles, short descriptions ("2014 film by
- *   Christopher Nolan"), the Wikidata id and the poster. The description decides film vs show and drops people,
- *   soundtracks and so on.
+ * - Search: several asks at once, merged and ranked by how well the title matches what you typed (see [search]):
+ *   full-text search limited to film and TV pages, Wikipedia's as-you-type title search (forgiving about typos and
+ *   words in the middle), the query re-spaced ("spiderverse" → "spider verse"), and TVmaze for shows. Each comes
+ *   back with short descriptions ("2014 film by Christopher Nolan"), which decide film vs show.
  * - Details: Wikidata claims (year, director / creator, runtime, genres, seasons), the names behind them, and the
  *   article's opening sentences.
  * - Posters: the article's lead image. Wikipedia's image API hides non-free files unless asked (`pilicense=any`),
@@ -19,8 +24,20 @@ object Wiki {
     private const val WP = "https://en.wikipedia.org/w/api.php"
     private const val WD = "https://www.wikidata.org/w/api.php"
 
-    data class Hit(val kind: Kind, val qid: String, val wiki: String, val name: String, val year: Int?, val poster: String, val description: String) {
-        val id get() = idFor(qid)
+    data class Hit(
+        val kind: Kind,
+        val qid: String,
+        val wiki: String,
+        val name: String,
+        val year: Int?,
+        val poster: String,
+        val description: String,
+        val maze: Int? = null, // TVmaze id, for shows
+        val imdb: String = "",
+        val genres: List<String> = emptyList(),
+    ) {
+        // A show only TVmaze knows has no Wikidata id: it's kept as a hand-added title (linkable later).
+        val id get() = if (qid.isNotBlank()) idFor(qid) else "custom:tvmaze-$maze"
     }
 
     fun idFor(qid: String) = "wd:$qid"
@@ -29,21 +46,128 @@ object Wiki {
 
     // ---------- search ----------
 
-    fun search(query: String): List<Hit> {
-        val url = "$WP?action=query&format=json&formatversion=2&redirects=1" +
-            "&generator=search&gsrnamespace=0&gsrlimit=20&gsrsearch=${enc(query)}" +
-            "&prop=pageimages%7Cpageprops%7Cdescription&ppprop=wikibase_item" +
-            "&piprop=thumbnail&pithumbsize=500&pilicense=any&pilimit=20"
-        return parseSearch(JSONObject(Http.get(url)))
+    private const val PAGE_PROPS = "&prop=pageimages%7Cpageprops%7Cdescription&ppprop=wikibase_item" +
+        "&piprop=thumbnail&pithumbsize=500&pilicense=any&pilimit=20"
+
+    /**
+     * Films and shows for what you typed, best first. Asks in parallel and merges:
+     * - full-text search on pages with a film or a TV infobox ("pianist" → The Pianist, not the people);
+     * - Wikipedia's title completion with typo tolerance and mid-title matches ("eternal sun", "pianst");
+     * - for one long word, the same with a space at each point ("spiderverse" → "spider verse");
+     * - TVmaze for shows: its posters replace Wikipedia's title cards, and it adds series Wikipedia lacks.
+     * If that finds little, a typo-tolerant full-text round follows. Ranked by how the title matches the query
+     * (exact, then starts with, then contains, ignoring case, punctuation, accents and a leading "the"), then by how
+     * high the sources put it.
+     */
+    suspend fun search(query: String): List<Hit> = coroutineScope {
+        val q = query.trim()
+        fun <T> ask(block: () -> List<T>) = async(Dispatchers.IO) { runCatching(block) }
+        val film = ask { fullText("$q hastemplate:\"Infobox film\"", Kind.MOVIE) }
+        val tv = ask { fullText("$q hastemplate:\"Infobox television\"", Kind.TV) }
+        val titles = ask { completion(q) }
+        val respaced = respaced(q)?.let { r -> ask { fullText(r, null) } }
+        val maze = ask { Maze.search(q) }
+        var wiki = listOfNotNull(film, tv, titles, respaced).map { it.await() }
+        val shows = maze.await()
+        if (wiki.all { it.isFailure } && shows.isFailure) throw wiki.first().exceptionOrNull()!!
+        var merged = merge(q, wiki.map { it.getOrDefault(emptyList()) }, shows.getOrDefault(emptyList()))
+        if (merged.size < 3) {
+            // Few hits: try again forgiving typos in each word ("interstelar", "shawshenk").
+            fuzzy(q)?.let { f ->
+                val more = listOf(ask { fullText("$f hastemplate:\"Infobox film\"", Kind.MOVIE) }, ask { fullText("$f hastemplate:\"Infobox television\"", Kind.TV) })
+                wiki = wiki + more.map { it.await() }
+                merged = merge(q, wiki.map { it.getOrDefault(emptyList()) }, shows.getOrDefault(emptyList()))
+            }
+        }
+        merged
     }
 
-    internal fun parseSearch(o: JSONObject): List<Hit> {
+    private fun fullText(search: String, kind: Kind?): List<Hit> = parseSearch(
+        JSONObject(Http.get("$WP?action=query&format=json&formatversion=2&redirects=1&generator=search&gsrnamespace=0&gsrlimit=20&gsrsearch=${enc(search)}$PAGE_PROPS")),
+        kind,
+    )
+
+    // "fuzzy-subphrases": typo-tolerant, and matches from any word of a title, not only the first.
+    private fun completion(q: String): List<Hit> = parseSearch(
+        JSONObject(Http.get("$WP?action=query&format=json&formatversion=2&redirects=1&generator=prefixsearch&gpsnamespace=0&gpslimit=20&gpsprofile=fuzzy-subphrases&gpssearch=${enc(q)}$PAGE_PROPS")),
+        null,
+    )
+
+    /** One long word with a space tried at each point, as one OR search: "spiderverse" → "spider verse" (and the rest, which find nothing). */
+    internal fun respaced(q: String): String? {
+        if (q.contains(' ') || q.length < 6 || !q.all { it.isLetterOrDigit() }) return null
+        return (3..q.length - 3).joinToString(" OR ") { "\"${q.take(it)} ${q.drop(it)}\"" }
+    }
+
+    /** Each word of four or more letters with Lucene's "~" (one or two typos), or null when that changes nothing. */
+    internal fun fuzzy(q: String): String? {
+        val words = q.split(Regex("""\s+""")).filter { it.isNotBlank() }
+        if (words.none { it.length >= 4 && it.all(Char::isLetterOrDigit) }) return null
+        return words.joinToString(" ") { if (it.length >= 4 && it.all(Char::isLetterOrDigit)) "$it~" else it }
+    }
+
+    /** Lowercase, no accents or punctuation or spaces, "&" as "and": "Spider-Man: Into the Spider-Verse" → "spidermanintothespiderverse". */
+    internal fun squash(s: String): String =
+        Normalizer.normalize(s.lowercase().replace("&", " and "), Normalizer.Form.NFD).filter { it in 'a'..'z' || it in '0'..'9' }
+
+    private val ARTICLE = Regex("""^\s*(the|a|an)\s+""", RegexOption.IGNORE_CASE)
+
+    /** 3 exact, 2 starts with, 1 contains, 0 neither; a leading "the", "a" or "an" on either side doesn't count. */
+    internal fun matchScore(name: String, q: String): Int {
+        val n = listOf(squash(name), squash(name.replace(ARTICLE, "")))
+        val w = listOf(squash(q), squash(q.replace(ARTICLE, ""))).filter { it.isNotEmpty() }
+        if (w.isEmpty()) return 0
+        return when {
+            n.any { a -> w.any { a == it } } -> 3
+            n.any { a -> w.any { a.startsWith(it) } } -> 2
+            n.any { a -> w.any { a.contains(it) } } -> 1
+            else -> 0
+        }
+    }
+
+    /**
+     * One list from all the answers: the same page once (by Wikidata id), TVmaze's poster on the matching Wikipedia
+     * show (same name, years within one), TVmaze-only shows added after, then ranked by [matchScore] and by the best
+     * place any source gave it.
+     */
+    internal fun merge(q: String, lists: List<List<Hit>>, shows: List<Maze.Show>): List<Hit> {
+        val best = LinkedHashMap<String, Pair<Hit, Int>>()
+        lists.forEach { list ->
+            list.forEachIndexed { i, h ->
+                val old = best[h.qid]
+                if (old == null || i < old.second) best[h.qid] = (old?.first ?: h) to i
+            }
+        }
+        val used = HashSet<Int>()
+        val out = best.values.map { (h, i) ->
+            val show = if (h.kind == Kind.TV) {
+                shows.firstOrNull { s -> s.id !in used && squash(s.name) == squash(h.name) && (h.year == null || s.year == null || kotlin.math.abs(h.year - s.year) <= 1) }
+            } else {
+                null
+            }
+            if (show != null) {
+                used += show.id
+                h.copy(poster = show.poster.ifBlank { h.poster }, maze = show.id, imdb = show.imdb) to i
+            } else {
+                h to i
+            }
+        }.toMutableList()
+        // Shows Wikipedia doesn't have, a little below its own at the same place.
+        shows.filter { it.id !in used }.take(6).forEachIndexed { i, s ->
+            out += Hit(Kind.TV, "", "", s.name, s.year, s.poster, s.description, maze = s.id, imdb = s.imdb, genres = s.genres) to i + 2
+        }
+        return out.sortedWith(compareByDescending<Pair<Hit, Int>> { matchScore(it.first.name, q) }.thenBy { it.second })
+            .map { it.first }.take(20)
+    }
+
+    /** [limited]: what the search was limited to (a film or TV infobox), used when the description doesn't say. */
+    internal fun parseSearch(o: JSONObject, limited: Kind? = null): List<Hit> {
         val pages = o.optJSONObject("query")?.optJSONArray("pages") ?: return emptyList()
         return (0 until pages.length()).map { pages.getJSONObject(it) }
             .sortedBy { it.optInt("index", Int.MAX_VALUE) }
             .mapNotNull { p ->
                 val desc = p.optString("description")
-                val kind = kindOf(desc) ?: return@mapNotNull null
+                val kind = kindOf(desc) ?: limited?.takeUnless { NOT_A_TITLE.containsMatchIn(desc) } ?: return@mapNotNull null
                 val qid = p.optJSONObject("pageprops")?.optString("wikibase_item").orEmpty()
                 if (qid.isBlank()) return@mapNotNull null
                 val wiki = p.optString("title")
@@ -59,7 +183,7 @@ object Wiki {
             }
     }
 
-    private val TV = Regex("""\b(television|tv|web|streaming|anime|animated)\b.*\b(series|show|serial|programme|program|miniseries|sitcom)\b|\bminiseries\b|\bweb series\b|\bsitcom\b|\bsoap opera\b|\btelevision film\b""", RegexOption.IGNORE_CASE)
+    private val TV = Regex("""\b(television|tv|web|streaming|anime|animated)\b.*\b(series|show|serial|programme|program|miniseries|sitcom)\b|\bminiseries\b|\bweb series\b|\bsitcom\b|\bsoap opera\b|\btelevision film\b|\bdocu-?series\b|\bdocumentary (mini)?series\b""", RegexOption.IGNORE_CASE)
     private val FILM = Regex("""\b(film|movie)\b""", RegexOption.IGNORE_CASE)
     private val NOT_A_TITLE = Regex("""\b(score|soundtrack|album|song|single|director|actor|actress|producer|studio|company|festival|award|franchise|character|series of films|film series|novel|book|episode|season|video game|filmography|list of)\b""", RegexOption.IGNORE_CASE)
 
@@ -106,6 +230,13 @@ object Wiki {
 
     /** Full details for a search hit. Missing pieces stay empty; the hit's own data fills the gaps. */
     fun details(hit: Hit): Title {
+        if (hit.qid.isBlank()) {
+            // Only on TVmaze: what it gave is all there is ("Link to Wikidata" can add the rest later).
+            return Title(
+                id = hit.id, kind = hit.kind, name = hit.name, year = hit.year, poster = hit.poster,
+                imdb = hit.imdb, genres = hit.genres.take(3), detailsV = DETAILS_V, detailsAt = System.currentTimeMillis(),
+            )
+        }
         val entity = JSONObject(Http.get("$WD?action=wbgetentities&format=json&ids=${hit.qid}&props=claims%7Clabels%7Csitelinks&languages=en&sitefilter=enwiki"))
             .optJSONObject("entities")?.optJSONObject(hit.qid) ?: throw IllegalStateException("Not on Wikidata")
         val facts = parseEntity(entity)
@@ -114,6 +245,8 @@ object Wiki {
         val people = (if (hit.kind == Kind.TV) facts.creators.ifEmpty { facts.directors } else facts.directors).distinct().take(3)
         val wiki = entity.optJSONObject("sitelinks")?.optJSONObject("enwiki")?.optString("title")?.takeIf { it.isNotBlank() } ?: hit.wiki
         val page = runCatching { page(wiki) }.getOrNull()
+        // Shows: TVmaze's portrait poster beats Wikipedia's lead image, which for a series is usually a wide title card.
+        val showPoster = if (hit.kind == Kind.TV) runCatching { Maze.byImdb(extra.imdb)?.poster }.getOrNull()?.takeIf { it.isNotBlank() } else null
         return Title(
             id = hit.id,
             kind = hit.kind,
@@ -121,7 +254,7 @@ object Wiki {
             year = facts.year ?: hit.year,
             qid = hit.qid,
             wiki = wiki,
-            poster = page?.second?.takeIf { it.isNotBlank() } ?: hit.poster,
+            poster = showPoster ?: page?.second?.takeIf { it.isNotBlank() } ?: hit.poster,
             credit = people.mapNotNull { labels[it] }.joinToString(", "),
             people = people,
             countries = facts.countries.mapNotNull { labels[it] }.distinct(),
@@ -214,7 +347,7 @@ object Wiki {
             .trim().replaceFirstChar { it.uppercase() }
 
     /** Bumped when [details] starts fetching something new, so saved titles refresh once. */
-    const val DETAILS_V = 5 // 5: countries, languages and people ids (0.16)
+    const val DETAILS_V = 6 // 5: countries, languages and people ids (0.16); 6: TVmaze posters for shows (0.18)
 
     /**
      * The Wikidata id for what you pasted to link a title you added by hand: a Q-id, a Wikidata link, or an IMDb id

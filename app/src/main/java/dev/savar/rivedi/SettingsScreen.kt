@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DataObject
@@ -301,9 +302,15 @@ fun SettingsScreen() {
                     }
                 }
                 item {
+                    // TVmaze's licence asks for a link back.
+                    NavRow(Icons.Rounded.Tv, "Show data from TVmaze", "tvmaze.com · CC BY-SA") {
+                        openUrl(ctx, "https://www.tvmaze.com")
+                    }
+                }
+                item {
                     Pad {
                         Text(
-                            "Film and show details from Wikidata (CC0) and Wikipedia (CC BY-SA); posters are the ones on Wikipedia. Your thoughts, scores and voice memos never leave your phone unless you turn on sync, which keeps them in a hidden folder in your own Google Drive that only Rivedi can read.",
+                            "Film and show details from Wikidata (CC0) and Wikipedia (CC BY-SA); film posters are the ones on Wikipedia, show posters TVmaze's. Your thoughts, scores and voice memos never leave your phone unless you turn on sync, which keeps them in a hidden folder in your own Google Drive that only Rivedi can read.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
