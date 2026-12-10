@@ -56,6 +56,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -183,12 +186,22 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val keyOf: (Watch, String) -> Collection<String> = { w, f -> keys[w.id]?.get(f).orEmpty() }
     val picks = DiaryPrefs.picks
     val query = DiaryPrefs.query
-    // The search index (your notes included) is built when you start typing, not on every visit.
+    // The search index (your notes included) is built when you start typing, off the main thread: a journal of
+    // thousands of long voice reviews takes a moment to fold. Until it's ready, search matches titles and people.
     val searching = query.isNotBlank()
-    val hay = remember(diary, searching) { if (searching) diary.associate { it.id to haystack(diaryText(it, Store.title(it.titleId))) } else emptyMap() }
-    val shown = remember(diary, picks, query) {
+    val hay by produceState<Map<String, String>?>(null, diary, searching) {
+        value = if (searching) withContext(Dispatchers.Default) { diary.associate { it.id to haystack(diaryText(it, Store.title(it.titleId))) } } else null
+    }
+    val shown = remember(diary, picks, query, hay) {
         val q = Query(query)
-        diary.narrow(picks, keyOf).let { l -> if (q.blank) l else l.filter { q.hits(hay[it.id].orEmpty()) } }
+        val index = hay
+        diary.narrow(picks, keyOf).let { l ->
+            when {
+                q.blank -> l
+                index != null -> l.filter { q.hits(index[it.id].orEmpty()) }
+                else -> l.filter { w -> Store.title(w.titleId)?.let { q.hits(haystack(listOf(it.name, it.credit))) } == true }
+            }
+        }
     }
     val headline = Store.settings.headline?.id
     // The Collection: the titles behind the watches that pass (a title shows if any of its watches does).

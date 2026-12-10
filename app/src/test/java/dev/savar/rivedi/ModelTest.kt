@@ -641,7 +641,8 @@ class ModelTest {
         val (_, i) = time("watchlist sections") { sections(Store.watchlist(), ListSort.TITLE, group = ListGroup.GENRE) }
         // Generous for a shared CI runner; a phone is in the same league as one.
         assertTrue("per keystroke took ${f}ms", f < 150)
-        assertTrue("search index took ${d}ms", d < 400)
+        // Built off the main thread (DiaryScreen), so only a loose bound: it mustn't take long enough to notice.
+        assertTrue("search index took ${d}ms", d < 2000)
         assertTrue("on change took ${a + b + c + d + e + g + h + i}ms", a + b + c + d + e + g + h + i < 4000)
     }
 
