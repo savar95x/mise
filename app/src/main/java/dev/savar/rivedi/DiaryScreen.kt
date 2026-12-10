@@ -2,6 +2,8 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.ColumnScope
 import android.content.Context
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -143,14 +145,11 @@ internal fun <T> diaryFacets(items: List<T>, picks: Picks, keys: (T, String) -> 
 @Composable
 fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val ctx = LocalContext.current
-    val nav = LocalNav.current
     remember { DiaryPrefs.load(ctx) }
     val sort = DiaryPrefs.sort
     val view = DiaryPrefs.view
-    val (diary, shown, facets) = rememberDiaryFilter()
-    val picks = DiaryPrefs.picks
-    val query = DiaryPrefs.query
-    val filtering = picks.active().isNotEmpty() || query.isNotBlank()
+    val (diary, shown) = rememberDiarySearch()
+    val searching = DiaryPrefs.query.isNotBlank()
     val headline = Store.settings.headline
     val watching = shown.filter { it.watching }
     val done = shown.filter { !it.watching }
@@ -159,19 +158,19 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     }
     // The button folds to its icon while you scroll down, like Gmail's Compose.
     val fab = rememberFabState()
-    DiaryBody(onLog, onPast, nav, diary, shown, facets, picks, filtering, sort, view, watching, groups, fab)
+    DiaryBody(onLog, onPast, diary, shown, searching, sort, view, watching, groups, fab)
 }
 
-/** What the Diary shows: the whole diary, what passes the search and filters, and the filters with their options. */
-internal data class DiaryShown(val diary: List<Watch>, val shown: List<Watch>, val facets: List<Facet>)
+/** What the Diary shows: the whole diary, and what passes the search. */
+internal data class DiaryShown(val diary: List<Watch>, val shown: List<Watch>)
 
-/** The Diary's search and filters applied; shared by the Diary and its filter page so both count the same. */
+/**
+ * The Diary's search. Filters left the Diary in 0.25 (browsing by genre and length is Explore's job): the Diary is
+ * search, sort and view, nothing more. Filters saved by older versions are ignored, never applied unseen.
+ */
 @Composable
-internal fun rememberDiaryFilter(): DiaryShown {
+internal fun rememberDiarySearch(): DiaryShown {
     val diary = Store.diary()
-    val keys = remember(diary) { diaryFacetKeys(diary, Store::title) }
-    val keyOf: (Watch, String) -> Collection<String> = { w, f -> keys[w.id]?.get(f).orEmpty() }
-    val picks = DiaryPrefs.picks
     val query = DiaryPrefs.query
     // The search index (your notes included) is built when you start typing, off the main thread: a journal of
     // thousands of long voice reviews takes a moment to fold. Until it's ready, search matches titles and people.
@@ -179,44 +178,36 @@ internal fun rememberDiaryFilter(): DiaryShown {
     val hay by produceState<Map<String, String>?>(null, diary, searching) {
         value = if (searching) withContext(Dispatchers.Default) { diary.associate { it.id to haystack(diaryText(it, Store.title(it.titleId))) } } else null
     }
-    val shown = remember(diary, picks, query, hay) {
+    val shown = remember(diary, query, hay) {
         val q = Query(query)
         val index = hay
-        diary.narrow(picks, keyOf).let { l ->
-            when {
-                q.blank -> l
-                index != null -> l.filter { q.hits(index[it.id].orEmpty()) }
-                else -> l.filter { w -> Store.title(w.titleId)?.let { q.hits(haystack(listOf(it.name, it.credit))) } == true }
-            }
+        when {
+            q.blank -> diary
+            index != null -> diary.filter { q.hits(index[it.id].orEmpty()) }
+            else -> diary.filter { w -> Store.title(w.titleId)?.let { q.hits(haystack(listOf(it.name, it.credit))) } == true }
         }
     }
-    val facets = remember(diary, picks) { diaryFacets(diary, picks, keyOf) }
-    return DiaryShown(diary, shown, facets)
+    return DiaryShown(diary, shown)
 }
 
-/** The Diary's filter page: filters, then order and layout. */
+/** The Diary's sort and view, in the menu at the end of its search bar. */
 @Composable
-fun DiaryFilterPage() {
+internal fun ColumnScope.DiaryOptions(close: () -> Unit) {
     val ctx = LocalContext.current
-    val nav = LocalNav.current
-    remember { DiaryPrefs.load(ctx) }
-    val f = rememberDiaryFilter()
-    FilterPage(f.facets, DiaryPrefs.picks, { DiaryPrefs.picks = it }, f.shown.size, if (f.shown.size == 1) "watch" else "watches", onBack = { nav.back() }) {
-        ChoiceRow("Sort by", DiarySort.entries, DiaryPrefs.sort, { it.label }) { DiaryPrefs.set(ctx, sort = it) }
-        ViewChoice(DiaryView.entries, DiaryPrefs.view, { it.label }, { it.icon }) { DiaryPrefs.set(ctx, view = it) }
-    }
+    MenuHeading("Sort by")
+    DiarySort.entries.forEach { s -> MenuChoice(s.label, DiaryPrefs.sort == s) { DiaryPrefs.set(ctx, sort = s); close() } }
+    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    MenuHeading("View")
+    DiaryView.entries.forEach { v -> MenuChoice(v.label, DiaryPrefs.view == v, v.icon) { DiaryPrefs.set(ctx, view = v); close() } }
 }
 
 @Composable
 private fun DiaryBody(
     onLog: () -> Unit,
     onPast: () -> Unit,
-    nav: Nav,
     diary: List<Watch>,
     shown: List<Watch>,
-    facets: List<Facet>,
-    picks: Picks,
-    filtering: Boolean,
+    searching: Boolean,
     sort: DiarySort,
     view: DiaryView,
     watching: List<Watch>,
@@ -224,12 +215,7 @@ private fun DiaryBody(
     fab: FabState,
 ) {
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
-        Page(
-            "Diary",
-            actions = {
-                IconButton(onClick = onPast) { Icon(Icons.Rounded.History, "Add past watches") }
-            },
-        ) { pad ->
+        Page("Diary", actions = { TabMenu(onPast) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberLazyListState()
                 val marks = remember { MarksRef() }
@@ -259,14 +245,13 @@ private fun DiaryBody(
                         SearchField(
                             DiaryPrefs.query, { DiaryPrefs.query = it }, "Search titles, people, your notes",
                             Modifier.padding(top = 4.dp, bottom = 8.dp),
-                            filtering = picks.active().isNotEmpty(), onFilter = { nav.open(Route.DiaryFilter) },
+                            options = { close -> DiaryOptions(close) },
                         )
                     }
-                    ix.item("active") { ActiveFilters(facets, picks) { DiaryPrefs.picks = it } }
-                    if (filtering) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
+                    if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
                     if (shown.isEmpty()) return@LazyColumn
                     if (sort == DiarySort.DATE) {
-                        if (!filtering) ix.item("year") { Box(Modifier.padding(top = 12.dp)) { YearCard() } }
+                        if (!searching) ix.item("year") { Box(Modifier.padding(top = 12.dp)) { YearCard() } }
                         if (watching.isNotEmpty()) diaryGroup(ix, "Watching", "Watching", watching, view)
                         groups.forEach { (label, ws) -> diaryGroup(ix, label, shortMark(label, ws), ws, view) }
                     } else {
@@ -363,8 +348,7 @@ private fun CompactRow(t: Title, w: Watch, showTier: Boolean, onClick: () -> Uni
                         color = scheme.onSurfaceVariant,
                     )
                 }
-                w.precision == Precision.YEAR -> Text(w.date.year.toString(), style = MaterialTheme.typography.titleSmall)
-                else -> Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                 else -> Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.width(12.dp))

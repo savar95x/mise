@@ -547,7 +547,28 @@ class ModelTest {
         assertEquals(Length.UNKNOWN, Length.of(f.copy(runtime = null)))
         assertEquals(null, Length.of(f.copy(kind = Kind.TV)))
         assertEquals("1990s", decade(1999))
-        assertTrue(TimeFit.MID.fits(f) && !TimeFit.LONG.fits(f) && !TimeFit.EPISODE.fits(f))
+    }
+
+    @Test fun exploreNarrowsYourLibrary() {
+        val film = Title(id = "a", kind = Kind.MOVIE, name = "Heat", runtime = 170, genres = listOf("crime film"), watchlistAt = 5)
+        val short = Title(id = "b", kind = Kind.MOVIE, name = "Paddington", runtime = 95, genres = listOf("comedy film"), watchlistAt = 9, pinnedAt = 1)
+        val show = Title(id = "c", kind = Kind.TV, name = "The Wire", genres = listOf("crime drama"))
+        val gone = Title(id = "d", kind = Kind.MOVIE, name = "Not saved", runtime = 90)
+        val seen = Watch(id = "w", titleId = "c", scores = mapOf("overall" to 92))
+        val going = Watch(id = "x", titleId = "a", watching = true)
+        val lib = library(listOf(film, short, show, gone), listOf(seen, going), "overall")
+        // Never-saved titles stay out; a show you're still watching isn't seen; pinned leads the unseen.
+        assertEquals(listOf("b", "a", "c"), lib.map { it.title.id })
+        assertEquals(listOf(false, false, true), lib.map { it.seen })
+        assertEquals(92, lib.last().score)
+        assertEquals(listOf("b", "a"), explore(lib, Seen.NOT_SEEN, emptySet(), null).map { it.title.id })
+        assertEquals(listOf("c"), explore(lib, Seen.SEEN, emptySet(), null).map { it.title.id })
+        assertEquals(listOf("a", "c"), explore(lib, Seen.ALL, setOf("Crime"), null).map { it.title.id })
+        // Two hours: the short film fits, Heat doesn't, a show always does.
+        assertEquals(listOf("b", "c"), explore(lib, Seen.ALL, emptySet(), 120).map { it.title.id })
+        assertEquals(listOf("c"), explore(lib, Seen.ALL, emptySet(), null, "wire").map { it.title.id })
+        assertEquals("2h 30m", hours(150))
+        assertEquals("2h", hours(120))
     }
 
     @Test fun scrubberMarks() {

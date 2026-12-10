@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.25.0] - 2026-12-10
+Three tabs: Diary, Watchlist, **Explore**.
+- **Explore** is your whole library on one stage, everything you've saved or logged (nothing from the internet).
+  Pick Not seen, Seen or All, tap a mood or two from the genre tiles, slide to the time you have, and the posters
+  rearrange. Seen titles wear their score. **Surprise me** opens one at random (it replaces "What to watch").
+- **The Diary and the Watchlist are just search, sort and view.** Filters moved to Explore. The button at the end
+  of the search bar opens a small menu with Sort by and View.
+- **Settings and Add past watches** moved to the ⋮ at the top of each tab.
+- In Compact, a watch with only a year shows a dash, like an undated one (its section already says the year).
+
 ## [0.24.0] - 2026-12-10
 - **A title opens on its poster**: the poster fills the top of the page and fades into it, with the title set on
   the fade, instead of a small centred poster.

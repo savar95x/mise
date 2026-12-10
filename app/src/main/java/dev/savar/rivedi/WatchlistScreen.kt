@@ -2,6 +2,8 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.ColumnScope
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -190,24 +192,19 @@ internal fun monthHeading(at: Long?, today: LocalDate): String {
 }
 
 @Composable
-fun WatchlistScreen(onAdd: () -> Unit) {
+fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     val ctx = LocalContext.current
-    val nav = LocalNav.current
     remember { WatchlistPrefs.load(ctx) }
     val view = WatchlistPrefs.view
     val sort = WatchlistPrefs.sort
-    val picks = WatchlistPrefs.picks
     val query = WatchlistPrefs.query
-    val (all, shown, facets) = rememberWatchlistFilter()
+    val (all, shown) = rememberWatchlistSearch()
     val groups = remember(shown, sort) { sections(shown, sort) }
-    val filtering = picks.active().isNotEmpty() || query.isNotBlank()
+    val searching = query.isNotBlank()
     // The button folds to its icon while you scroll down, like Gmail's Compose.
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
-        Page(
-            "Watchlist",
-            actions = { if (all.isNotEmpty()) IconButton(onClick = { nav.open(Route.WhatToWatch) }) { Icon(Icons.Rounded.Casino, "What to watch") } },
-        ) { pad ->
+        Page("Watchlist", actions = { TabMenu(onPast) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberLazyListState()
                 val marks = remember { MarksRef() }
@@ -233,11 +230,10 @@ fun WatchlistScreen(onAdd: () -> Unit) {
                     ix.item("search") {
                         SearchField(
                             WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} titles", Modifier.padding(top = 4.dp, bottom = 8.dp),
-                            filtering = picks.active().isNotEmpty(), onFilter = { nav.open(Route.WatchlistFilter) },
+                            options = { close -> WatchlistOptions(close) },
                         )
                     }
-                    ix.item("active") { ActiveFilters(facets, picks) { WatchlistPrefs.picks = it } }
-                    if (filtering) ix.item("result") { ResultLine(shown.size, all.size, "titles") }
+                    if (searching) ix.item("result") { ResultLine(shown.size, all.size, "titles") }
                     groups.forEach { (heading, titles) ->
                         if (heading != null) {
                             ix.header("h:$heading", heading) {
@@ -286,41 +282,31 @@ fun WatchlistScreen(onAdd: () -> Unit) {
     }
 }
 
-/** What the Watchlist shows: the whole list, what passes the search and filters, and the filters with their options. */
-internal data class WatchlistShown(val all: List<Title>, val shown: List<Title>, val facets: List<Facet>)
+/** What the Watchlist shows: the whole list, and what passes the search. */
+internal data class WatchlistShown(val all: List<Title>, val shown: List<Title>)
 
-/** The Watchlist's search and filters applied; shared by the Watchlist and its filter page so both count the same. */
+/** The Watchlist's search. Filters moved to Explore in 0.25; ones saved by older versions are never applied. */
 @Composable
-internal fun rememberWatchlistFilter(): WatchlistShown {
+internal fun rememberWatchlistSearch(): WatchlistShown {
     val all = Store.watchlist()
-    val picks = WatchlistPrefs.picks
     val query = WatchlistPrefs.query
     val hay = remember(all) { all.associate { it.id to haystack(titleText(it)) } }
-    val shown = remember(all, picks, query) {
+    val shown = remember(all, query) {
         val q = Query(query)
-        all.narrow(picks, ::titleKeys).let { l -> if (q.blank) l else l.filter { q.hits(hay[it.id].orEmpty()) } }
+        if (q.blank) all else all.filter { q.hits(hay[it.id].orEmpty()) }
     }
-    val facets = remember(all, picks) {
-        listOf(
-            facetOf("kind", "Show", all, picks, ::titleKeys, { k -> Kind.entries.firstOrNull { it.name == k }?.plural ?: k }, compareBy<Facet.Option> { it.key }),
-            facetOf("genre", "Genre", all, picks, ::titleKeys),
-            facetOf("length", "Length", all, picks, ::titleKeys, { k -> Length.entries.firstOrNull { it.name == k }?.label ?: k }, compareBy<Facet.Option> { o -> Length.entries.indexOfFirst { it.name == o.key } }),
-        )
-    }
-    return WatchlistShown(all, shown, facets)
+    return WatchlistShown(all, shown)
 }
 
-/** The Watchlist's filter page: filters, then order and layout. */
+/** The Watchlist's sort and view, in the menu at the end of its search bar. */
 @Composable
-fun WatchlistFilterPage() {
+internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
     val ctx = LocalContext.current
-    val nav = LocalNav.current
-    remember { WatchlistPrefs.load(ctx) }
-    val f = rememberWatchlistFilter()
-    FilterPage(f.facets, WatchlistPrefs.picks, { WatchlistPrefs.picks = it }, f.shown.size, if (f.shown.size == 1) "title" else "titles", onBack = { nav.back() }) {
-        ChoiceRow("Sort by", ListSort.entries, WatchlistPrefs.sort, { it.label }) { WatchlistPrefs.set(ctx, sort = it) }
-        ViewChoice(ListView.entries, WatchlistPrefs.view, { it.label }, { it.icon }) { WatchlistPrefs.set(ctx, view = it) }
-    }
+    MenuHeading("Sort by")
+    ListSort.entries.forEach { s -> MenuChoice(s.label, WatchlistPrefs.sort == s) { WatchlistPrefs.set(ctx, sort = s); close() } }
+    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    MenuHeading("View")
+    ListView.entries.forEach { v -> MenuChoice(v.label, WatchlistPrefs.view == v, v.icon) { WatchlistPrefs.set(ctx, view = v); close() } }
 }
 
 /** A tile or row with a long-press menu: pin to the top (or unpin), or take it off the watchlist. */
@@ -403,71 +389,6 @@ private fun CompactTitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape,
         if (t.pinnedAt != null) {
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Rounded.PushPin, "Pinned", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** How much time you have tonight, for [WhatToWatchPage]. */
-internal enum class TimeFit(val label: String) {
-    ANY("Any length"), SHORT("Under 2h"), MID("Up to 3h"), LONG("Over 3h"), EPISODE("A show");
-
-    fun fits(t: Title): Boolean = when (this) {
-        ANY -> true
-        SHORT -> Length.of(t) == Length.SHORT
-        MID -> Length.of(t) == Length.SHORT || Length.of(t) == Length.MID
-        LONG -> Length.of(t) == Length.LONG
-        EPISODE -> t.kind == Kind.TV
-    }
-}
-
-/**
- * "What should I watch?": say how long you've got and what you're in the mood for, and the watchlist offers three
- * that fit. Shuffle for three more, or let it pick one and open it.
- */
-@Composable
-fun WhatToWatchPage() {
-    val nav = LocalNav.current
-    val all = Store.watchlist()
-    var time by remember { mutableStateOf(TimeFit.ANY) }
-    var genre by remember { mutableStateOf<String?>(null) }
-    var seed by remember { mutableIntStateOf(Random.nextInt()) }
-    val genres = remember(all) { all.flatMap { Genres.of(it) }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(10).map { it.key } }
-    val pool = all.filter { time.fits(it) && (genre == null || genre in Genres.of(it)) }
-    val offer = remember(pool, seed) { pool.shuffled(Random(seed)).take(3) }
-    Page("What to watch", onBack = { nav.back() }) { pad ->
-        Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            ChoiceRow("Time", TimeFit.entries, time, { it.label }) { time = it }
-            if (genres.size > 1) ChoiceRow("In the mood for", listOf<String?>(null) + genres, genre, { it ?: "Anything" }) { genre = it }
-            if (offer.isEmpty()) {
-                Text("Nothing on your watchlist fits that.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text("${pool.size} ${if (pool.size == 1) "fits" else "fit"}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    offer.forEach { t ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { nav.replace(Route.TitlePage(t.id)) }) {
-                            CellPoster(t)
-                            Text(t.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start, modifier = Modifier.padding(top = 6.dp))
-                            YearLine(t, extra = Fmt.runtime(t.runtime).takeIf { t.kind == Kind.MOVIE })
-                        }
-                    }
-                    repeat(3 - offer.size) { Spacer(Modifier.weight(1f)) }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilledTonalButton(onClick = { seed++ }, enabled = pool.size > 3, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.Shuffle, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Shuffle")
-                    }
-                    Button(onClick = { nav.replace(Route.TitlePage(pool.random(Random(seed + 1)).id)) }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.Casino, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Pick one")
-                    }
-                }
-            }
         }
     }
 }

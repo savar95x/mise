@@ -37,6 +37,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -279,8 +287,8 @@ internal fun SearchField(
     onChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    filtering: Boolean = false,
-    onFilter: (() -> Unit)? = null,
+    /** Sort and view for the list, as a small menu off the button at the bar's end (no sheet, no page). */
+    options: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 ) {
     val focus = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
@@ -305,12 +313,13 @@ internal fun SearchField(
                 )
             }
             if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Clear search", tint = scheme.onSurfaceVariant) }
-            if (onFilter != null) {
-                IconButton(onClick = { focus.clearFocus(); onFilter() }) {
-                    Box {
-                        Icon(Icons.Rounded.Tune, "Filter, sort and view", tint = if (filtering) scheme.primary else scheme.onSurfaceVariant)
-                        if (filtering) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(8.dp).background(scheme.primary, CircleShape))
+            if (options != null) {
+                var open by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { focus.clearFocus(); open = true }) {
+                        Icon(Icons.AutoMirrored.Rounded.Sort, "Sort and view", tint = scheme.onSurfaceVariant)
                     }
+                    DropdownMenu(open, onDismissRequest = { open = false }) { options { open = false } }
                 }
             } else {
                 Spacer(Modifier.width(12.dp))
@@ -538,6 +547,36 @@ internal fun Badge(text: String? = null, icon: ImageVector? = null, desc: String
         Row(Modifier.heightIn(min = 22.dp).padding(horizontal = if (text != null) 7.dp else 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) Icon(icon, desc, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
             if (text != null) Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+    }
+}
+
+/** A small heading inside a menu ("Sort by", "View"). */
+@Composable
+internal fun MenuHeading(text: String) =
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
+
+/** A menu row for one of several choices: a tick on the chosen one. */
+@Composable
+internal fun MenuChoice(text: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        onClick = onClick,
+        leadingIcon = icon?.let { { Icon(it, null) } },
+        trailingIcon = if (selected) ({ Icon(Icons.Rounded.Check, "Selected", tint = MaterialTheme.colorScheme.primary) }) else null,
+    )
+}
+
+/** The ⋮ at the top of each tab: add past watches, and Settings. */
+@Composable
+internal fun TabMenu(onPast: () -> Unit) {
+    val nav = LocalNav.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "More") }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Add past watches") }, leadingIcon = { Icon(Icons.Rounded.History, null) }, onClick = { open = false; onPast() })
+            DropdownMenuItem(text = { Text("Settings") }, leadingIcon = { Icon(Icons.Rounded.Settings, null) }, onClick = { open = false; nav.open(Route.SettingsPage) })
         }
     }
 }

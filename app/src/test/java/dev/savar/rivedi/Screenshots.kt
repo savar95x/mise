@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -105,10 +106,33 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
     fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS); shot("big_diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
-    @Test fun bigDiaryFiltered() {
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
+    fun bigExplore() {
+        big(); ExplorePrefs.reset()
+        shot("big_explore_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.EXPLORE) }
+        done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
+    fun bigExplorePicked() {
+        big(); ExplorePrefs.reset()
+        ExplorePrefs.seen = Seen.ALL; ExplorePrefs.genres = setOf("Crime", "Sci-fi"); ExplorePrefs.stop = 2
+        shot("big_explore_picked_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.EXPLORE) }
+        ExplorePrefs.reset(); done()
+    }
+
+    @Test fun bigDiaryMenu() {
         big()
-        DiaryPrefs.picks = mapOf("genre" to setOf("Sci-fi"), "rating" to setOf("TOP"))
-        shot("big_diary_filtered_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        // The menu's contents as they sit in the popup (a popup isn't part of the captured root).
+        shot("big_diary_menu_dark", ThemeMode.DARK) {
+            WithNav {
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.padding(24.dp)) {
+                    Column(Modifier.padding(vertical = 8.dp).width(240.dp)) { DiaryOptions {} }
+                }
+            }
+        }
         done()
     }
 
@@ -133,19 +157,9 @@ class Screenshots {
         shot("big_watchlist_list_az_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
-    @Test fun bigWatchlistFiltered() {
+    @Test fun bigWatchlistGrid() {
         big(); WatchlistPrefs.set(ctx, ListSort.YEAR_OLD, ListView.GRID)
-        WatchlistPrefs.picks = mapOf("length" to setOf("MID"), "genre" to setOf("Crime"))
-        shot("big_watchlist_filtered_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1100dp-xxhdpi")
-    fun bigFilterSheet() {
-        big()
-        DiaryPrefs.picks = mapOf("genre" to setOf("Drama"))
-        shot("big_filter_page_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.DiaryFilter) }
-        done()
+        shot("big_watchlist_grid_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     @Test
@@ -153,12 +167,6 @@ class Screenshots {
     fun bigTitle() {
         big()
         shot("big_title_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigSeen.first().id)) }
-        done()
-    }
-
-    @Test fun bigWhatToWatch() {
-        big()
-        shot("big_what_to_watch_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.WhatToWatch) }
         done()
     }
 
@@ -235,11 +243,11 @@ class Screenshots {
     @Test fun settingsDrive() {
         Fixtures.seed()
         Drive.seed(on = true, email = "savar@gmail.com", inDrive = 23, lastSync = System.currentTimeMillis() - 120_000)
-        shot("settings_drive_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.SETTINGS) }
+        shot("settings_drive_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) }
         Drive.seed(on = false)
     }
 
-    @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.SETTINGS) } }
+    @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
 
     @Test fun scoresPage() { Fixtures.seed(); shot("scores_dark", ThemeMode.DARK, black = true) { WithNav { ScoresScreen() } } }
 
