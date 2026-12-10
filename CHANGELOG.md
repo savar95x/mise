@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.49.0] - 2026-12-11
+**The colours, finished, and written down.** Rivedi's design rules now live in `DESIGN.md`: neutral surfaces (posters
+bring the colour), coral as the one accent, serif for what you said and for the film, blur only from posters, ticket
+details sparingly, with every hex value and where it may be used.
+- Light mode's paper is lighter and barely warm, much nearer white. Errors use the deeper coral instead of a red, so
+  nothing outside ink, cream, grey and coral is left.
+- **Match wallpaper colours** now changes only the frame: scores, pins and "Tap to rate" stay coral.
+- **Blur, only from posters, and cheaper:** every blurred backdrop is now worked out once, off the main thread, and
+  cached, instead of blurred live each frame. Smoother in the recording view, and older Android versions get it too.
+  The Diary's card has its film's poster faintly behind it, and Tonight has the chosen title's poster blurred behind
+  the stage (it changes once the cylinder stops, never mid-spin).
+- **Serif for the film:** the film's name on its title page is in the serif, like the recording view.
+- **Log:** "Talk about it" comes first, the score after. Thoughts, State of mind, A line you liked, Why this score and
+  the story line are soft filled fields now, not outlined boxes.
+
 ## [0.48.0] - 2026-12-11
 **Neutral colours, coral as the accent.** 0.47's coral-seeded scheme tinted every surface pink, peach and olive; this
 replaces it with hand-picked colours in the story cards' spirit: paper, ink, a touch of coral.

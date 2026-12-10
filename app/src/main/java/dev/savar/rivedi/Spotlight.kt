@@ -2,6 +2,7 @@ package dev.savar.rivedi
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -146,13 +147,20 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
     val t = (if (spot is Spot.KeptLine) spot.t else w?.let { Store.title(it.titleId) }) ?: return
     val scheme = MaterialTheme.colorScheme
     val action = spot is Spot.StillWithYou || spot is Spot.Unrated || spot is Spot.StillWatching
+    val container = if (action) scheme.secondaryContainer else scheme.surfaceContainer
     Surface(
         onClick = { nav.open(if (spot is Spot.KeptLine) Route.FilmLines(t.id) else Route.TitlePage(t.id)) },
-        color = if (action) scheme.secondaryContainer else scheme.surfaceContainer,
+        color = container,
         contentColor = if (action) scheme.onSecondaryContainer else scheme.onSurface,
         shape = RoundedCornerShape(28.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
+      // The film's poster, blurred and mostly veiled, behind the card (0.49): a hint of its colour, nothing more.
+      Box {
+        if (t.poster.isNotBlank()) {
+            PosterBackdrop(t, Modifier.matchParentSize(), blur = 24.dp, placeholder = false)
+            Box(Modifier.matchParentSize().background(container.copy(alpha = 0.84f)))
+        }
         Row(Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             Poster(t, 48.dp, corner = 10.dp, showName = false)
             Spacer(Modifier.width(16.dp))
@@ -215,6 +223,7 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(12.dp))
             }
         }
+      }
     }
 }
 

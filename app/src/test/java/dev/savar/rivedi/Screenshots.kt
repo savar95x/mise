@@ -417,6 +417,20 @@ class Screenshots {
         shot("log_show_watching_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.andor.id, "w6") } }
     }
 
+    @Test fun logRecordingLight() {
+        Fixtures.seed()
+        shot("log_recording_light", ThemeMode.LIGHT) { WithNav { LogScreen(Fixtures.interstellar.id, "w1", previewRecording = true) } }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun bigRewindLight() {
+        big(); keepLines()
+        Store.saveWatch(Watch(id = "twoyears", titleId = Fixtures.bigSeen[3].id, day = java.time.LocalDate.now().minusYears(2).toEpochDay(), scores = mapOf("overall" to 81)))
+        shot("big_rewind_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        done()
+    }
+
     @Test fun logRecording() {
         Fixtures.seed()
         shot("log_recording_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.interstellar.id, "w1", previewRecording = true) } }

@@ -83,10 +83,11 @@ fun supportsWallpaperColours(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION
  * Rivedi's own schemes (0.48), hand-picked, not seeded: the story cards' paper, ink and a touch of coral. Surfaces
  * carry no hue (warm paper and white in light, `Brand.Ink` and neutral greys in dark), primary is ink on light and
  * cream on dark (Log, Add, Save, selected chips and tabs), secondary and tertiary are the same neutral grey. Coral is
- * not in the scheme at all: it's the accent ([Accent]), for scores, pins, the mic, waveforms, insights and small
- * highlights. 0.47's coral-seeded tonal scheme tinted every surface pink and peach; don't seed again.
+ * in the scheme only as the error colour: otherwise it's the accent ([Accent]), for scores, pins, the mic, waveforms,
+ * insights and small highlights. The rules and every hex value are in DESIGN.md at the repo root. 0.47's coral-seeded tonal scheme tinted every surface pink and peach; don't seed again.
  */
-private val Paper = Color(0xFFF7F5F1)
+/** Light mode's page: warm paper, very subtle, much nearer white than the placard's cream (0.49). */
+internal val Paper = Color(0xFFFAF9F6)
 private val InkText = Color(0xFF1A1A1C)
 
 internal val RivediLight: ColorScheme = lightColorScheme(
@@ -112,10 +113,11 @@ internal val RivediLight: ColorScheme = lightColorScheme(
     surfaceTint = Color.Transparent,
     inverseSurface = Color(0xFF2C2C2E),
     inverseOnSurface = Color(0xFFF2F1EE),
-    error = Color(0xFFB3261E),
+    // Errors are rare (a failed update, a failed search): the deeper coral, not a new red (0.49, DESIGN.md).
+    error = Brand.CoralDeep,
     onError = Color.White,
-    errorContainer = Color(0xFFF9DEDC),
-    onErrorContainer = Color(0xFF410E0B),
+    errorContainer = Color(0xFFE9E8E5),
+    onErrorContainer = Brand.CoralDeep,
     outline = Color(0xFF8A8A8D),
     outlineVariant = Color(0xFFDAD9D6),
     scrim = Color.Black,
@@ -153,10 +155,10 @@ internal val RivediDark: ColorScheme = darkColorScheme(
     surfaceTint = Color.Transparent,
     inverseSurface = CreamText,
     inverseOnSurface = Color(0xFF1A1A1C),
-    error = Color(0xFFF2B8B5),
-    onError = Color(0xFF601410),
-    errorContainer = Color(0xFF8C1D18),
-    onErrorContainer = Color(0xFFF9DEDC),
+    error = Brand.Coral,
+    onError = Brand.Ink,
+    errorContainer = Color(0xFF2C2C2F),
+    onErrorContainer = Brand.Coral,
     outline = Color(0xFF7C7C7F),
     outlineVariant = Color(0xFF3A3A3D),
     scrim = Color.Black,
@@ -172,9 +174,9 @@ internal val RivediDark: ColorScheme = darkColorScheme(
 /**
  * The accent and the selected look, beside the scheme. With Rivedi's colours: coral for scores, pins and small
  * highlights (`Brand.Coral` for fills, icons and large text; `Brand.CoralDeep` for small text on light, for
- * contrast), and ink (cream on dark) for whatever is selected. With the wallpaper's colours the accent is the
- * wallpaper's primary and the selected look is Material's own, as in 0.47. The signature moments (mic, recording,
- * waveforms, insights, story cards) use `Brand` directly and stay coral either way.
+ * contrast), and ink (cream on dark) for whatever is selected. With the wallpaper's colours only the frame changes:
+ * the selected look and main action become Material's own, the accent stays coral (0.49). The signature moments
+ * (mic, recording, waveforms, insights, story cards) use `Brand` directly and stay coral either way.
  */
 @androidx.compose.runtime.Immutable
 class Accents(
@@ -269,8 +271,9 @@ fun RivediTheme(content: @Composable () -> Unit) {
     }
     val scheme = if (dark && ThemePrefs.pureBlack) base.pureBlack() else base
     val accents = if (wallpaper) {
+        // The wallpaper changes the frame only (0.49): scores, pins and "Tap to rate" stay coral.
         Accents(
-            scheme.primary, scheme.onPrimary, scheme.primary,
+            Brand.Coral, Brand.Ink, if (dark) Brand.Coral else Brand.CoralDeep,
             scheme.secondaryContainer, scheme.onSecondaryContainer,
             scheme.primaryContainer, scheme.onPrimaryContainer,
         )

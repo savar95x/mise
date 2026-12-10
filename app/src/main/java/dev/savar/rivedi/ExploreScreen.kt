@@ -479,9 +479,26 @@ private fun Stage(shown: List<Found>) {
                 while (acc >= step) { acc -= step; go(-1) }
             }
         }
+        // The backdrop (0.49): the settled title's poster, pre-blurred and cached, behind the stage. It changes only
+        // once the cylinder stops, so spinning and scrubbing draw nothing new behind the posters.
+        var backdrop by remember { mutableStateOf(shown[pager.settledPage % n].title) }
+        LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { backdrop = shown[it % n].title } }
+        val surface = MaterialTheme.colorScheme.surface
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             BoxWithConstraints(Modifier.bleed(16.dp)) {
                 val w = minOf(maxWidth * 0.52f, 240.dp)
+                androidx.compose.animation.Crossfade(backdrop, Modifier.matchParentSize(), animationSpec = tween(450), label = "backdrop") { b ->
+                    Box(Modifier.fillMaxSize()) {
+                        if (b.poster.isNotBlank()) PosterBackdrop(b, Modifier.fillMaxSize(), blur = 40.dp, placeholder = false)
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(
+                                    0f to surface, 0.2f to surface.copy(alpha = 0.55f), 0.8f to surface.copy(alpha = 0.55f), 1f to surface,
+                                ),
+                            ),
+                        )
+                    }
+                }
                 HorizontalPager(
                     state = pager,
                     pageSize = PageSize.Fixed(w),

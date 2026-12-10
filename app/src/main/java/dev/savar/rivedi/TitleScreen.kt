@@ -463,7 +463,7 @@ private fun Unwatched(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
                     )
                     Spacer(Modifier.height(6.dp))
                 }
-                Text(t.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(t.name, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = QuoteFont), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val meta = Fmt.meta(t)
                 if (meta.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
@@ -515,7 +515,8 @@ private fun Hero(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            Text(t.name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Start, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            // The film's name in the serif (0.49, DESIGN.md: serif means "this is the film").
+            Text(t.name, style = MaterialTheme.typography.headlineLarge.copy(fontFamily = QuoteFont), textAlign = TextAlign.Start, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val meta = Fmt.meta(t)
             if (meta.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))

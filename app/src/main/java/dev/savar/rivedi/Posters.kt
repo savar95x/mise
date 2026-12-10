@@ -30,8 +30,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -86,6 +84,38 @@ object Images {
         bmp
     }
 
+    private val blurs = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+
+    /**
+     * Blurs are worked out once, off the main thread, on a small copy of the poster, and cached (0.49): drawing is then
+     * just a scaled bitmap, which costs nothing per frame, so a backdrop never drops a frame at 120 Hz (a live
+     * RenderEffect blur is redone whenever anything over it redraws, as the recording view does every frame).
+     * Works on every Android version, not just 12+. [width] and [radius] are in screen pixels.
+     */
+    private fun blurPlan(width: Int, radius: Int): Pair<Int, Int> {
+        val scale = minOf(1f, 8f / radius.coerceAtLeast(1))
+        return maxOf(16, (width * scale).toInt()) to maxOf(1, Math.round(radius * scale))
+    }
+
+    fun cachedBlur(url: String, width: Int, radius: Int): Bitmap? {
+        val (w, r) = blurPlan(width, radius)
+        val key = "$url@$w#$r"
+        blurs.get(key)?.let { return it }
+        // Screenshot tests: the stand-in poster, blurred on the spot so the shot shows it.
+        val f = fake ?: return null
+        if (url.isBlank()) return null
+        return f(url)?.let { Blur.of(it, w, r) }?.also { blurs.put(key, it) }
+    }
+
+    suspend fun blurred(ctx: Context, url: String, width: Int, radius: Int): Bitmap? {
+        cachedBlur(url, width, radius)?.let { return it }
+        val (w, r) = blurPlan(width, radius)
+        val src = load(ctx, url, w) ?: return null
+        return withContext(Dispatchers.Default) { Blur.of(src, w, r) }.also { blurs.put("$url@$w#$r", it) }
+    }
+
     /** Decodes with the largest power-of-two subsampling that keeps the width at least [px]. */
     private fun decode(f: File, px: Int): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -95,6 +125,61 @@ object Images {
         while (o.outWidth / (sample * 2) >= px) sample *= 2
         return BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
     }
+}
+
+/** A three-pass box blur (close to a Gaussian of sigma ≈ radius), edges clamped. Pure, on a small bitmap. */
+internal object Blur {
+    fun of(src: Bitmap, width: Int, radius: Int): Bitmap {
+        val w = width.coerceAtLeast(1)
+        val h = maxOf(1, Math.round(src.height.toFloat() * w / src.width))
+        val small = Bitmap.createScaledBitmap(src, w, h, true)
+        val px = IntArray(w * h)
+        small.getPixels(px, 0, w, 0, 0, w, h)
+        val tmp = IntArray(w * h)
+        repeat(3) {
+            pass(px, tmp, w, h, radius, horizontal = true)
+            pass(tmp, px, w, h, radius, horizontal = false)
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun pass(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
+        val lines = if (horizontal) h else w
+        val len = if (horizontal) w else h
+        val div = 2 * r + 1
+        for (line in 0 until lines) {
+            fun at(i: Int): Int {
+                val c = i.coerceIn(0, len - 1)
+                return if (horizontal) src[line * w + c] else src[c * w + line]
+            }
+            var a = 0; var rr = 0; var g = 0; var b = 0
+            for (i in -r..r) {
+                val c = at(i)
+                a += c ushr 24; rr += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF
+            }
+            for (i in 0 until len) {
+                val out = ((a / div) shl 24) or ((rr / div) shl 16) or ((g / div) shl 8) or (b / div)
+                if (horizontal) dst[line * w + i] = out else dst[i * w + line] = out
+                val add = at(i + r + 1)
+                val sub = at(i - r)
+                a += (add ushr 24) - (sub ushr 24)
+                rr += ((add shr 16) and 0xFF) - ((sub shr 16) and 0xFF)
+                g += ((add shr 8) and 0xFF) - ((sub shr 8) and 0xFF)
+                b += (add and 0xFF) - (sub and 0xFF)
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberBlurred(url: String, width: Int, radius: Int): ImageBitmap? {
+    val ctx = LocalContext.current
+    val inPreview = LocalInspectionMode.current
+    val image by produceState(Images.cachedBlur(url, width, radius)?.asImageBitmap(), url, width, radius) {
+        value = Images.cachedBlur(url, width, radius)?.asImageBitmap()
+        if (value == null && !inPreview && url.isNotBlank()) value = Images.blurred(ctx, url, width, radius)?.asImageBitmap()
+    }
+    return image
 }
 
 @Composable
@@ -151,17 +236,21 @@ fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp =
 
 /**
  * The poster at the full width of the screen, cropped from the top, for the title page's header. Loaded at that
- * width (the cache keeps a copy per size). Until it arrives, a plain tonal block.
+ * width (the cache keeps a copy per size). With [blur], a pre-blurred cached copy (see [Images.blurred]). Until it
+ * arrives, a plain block ([placeholder]) or nothing.
  */
 @Composable
-fun PosterBackdrop(title: Title, modifier: Modifier = Modifier, blur: Dp = 0.dp) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        val px = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.roundToPx() }
+fun PosterBackdrop(title: Title, modifier: Modifier = Modifier, blur: Dp = 0.dp, placeholder: Boolean = true) {
+    val base = if (placeholder) modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh) else modifier
+    androidx.compose.foundation.layout.BoxWithConstraints(base) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val px = with(density) { maxWidth.roundToPx() }
+        val r = with(density) { blur.roundToPx() }
         key(title.poster) {
-            val img = rememberImage(title.poster, px)
+            val img = if (r > 0) rememberBlurred(title.poster, px, r) else rememberImage(title.poster, px)
             Crossfade(img, label = "backdrop", modifier = Modifier.fillMaxSize()) { b ->
                 if (b != null) {
-                    Image(b, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize().blur(blur))
+                    Image(b, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
                 } else {
                     Box(Modifier.fillMaxSize())
                 }
@@ -203,28 +292,6 @@ fun PosterViewer(title: Title, onDismiss: () -> Unit) {
                         .graphicsLayer { scaleX = grow; scaleY = grow; alpha = fade }
                         .clip(RoundedCornerShape(16.dp)),
                 )
-            }
-        }
-    }
-}
-
-/**
- * The poster, cropped wide and heavily blurred, as a backdrop (Wikipedia has posters, not stills). Blur needs
- * Android 12+; older phones just get the plain surface.
- */
-@Composable
-fun PosterGlow(title: Title, modifier: Modifier = Modifier) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || title.poster.isBlank()) return
-    key(title.poster) {
-        val img = rememberImage(title.poster, 200)
-        Crossfade(img, label = "glow", modifier = modifier) { b ->
-            if (b != null) {
-                Image(
-                    b, contentDescription = null, contentScale = ContentScale.Crop, alpha = 0.6f,
-                    modifier = Modifier.fillMaxSize().blur(40.dp, BlurredEdgeTreatment.Rectangle),
-                )
-            } else {
-                Box(Modifier.fillMaxSize())
             }
         }
     }

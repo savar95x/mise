@@ -355,7 +355,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                                 }
                             }
                             Spacer(Modifier.height(12.dp))
-                            OutlinedTextField(
+                            SoftField(
                                 draft.episodes, { draft = draft.copy(episodes = it) },
                                 label = { Text("Episodes · optional") },
                                 placeholder = { Text("Ep 1–4, the finale…") },
@@ -380,43 +380,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // Three layers (0.40). Quick: what, when, the score and your voice, about ten seconds. Optional: thoughts,
             // state of mind, a line. Advanced (Settings, off by default): the other scores and how you watched.
 
-            // The score: the headline alone, unless Advanced is on (then the others, as chips you tap to rate).
-            // Scores already given stay out whatever the setting, so nothing saved goes missing while editing.
-            val axes = (settings.logAxes + settings.axes.filter { it.id in draft.scores }).distinctBy { it.id }
-            if (axes.isNotEmpty()) {
-                // Open from the start: whatever you've rated, the headline, and Engagement (asked while it's fresh).
-                // Memorable waits for a few days later; coming back then (the card's link), it's open too.
-                val later = existing != null && draft.dated && java.time.temporal.ChronoUnit.DAYS.between(draft.date, LocalDate.now()) >= 2
-                var opened by remember {
-                    mutableStateOf(
-                        draft.scores.keys + axes.first().id + listOfNotNull(
-                            axes.firstOrNull { it.id == "engagement" }?.id,
-                            axes.firstOrNull { it.id == "memorable" && later }?.id,
-                        ),
-                    )
-                }
-                Section(if (axes.size == 1) "Score" else "Scores") {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        axes.filter { it.id in opened }.forEach { a ->
-                            // Your other films on this same score, built once per score while the screen is open.
-                            val ladder = remember(a.id) { Ladder.of(a.id, Store.watches, Store.titles, except = draft.id) }
-                            SlideRating(a.label, draft.scores[a.id], ladder = ladder) { v ->
-                                draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
-                            }
-                        }
-                        val more = axes.filter { it.id !in opened }
-                        if (more.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                more.forEach { a ->
-                                    AssistChip(onClick = { opened = opened + a.id }, label = { Text(a.label) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Talk about it (0.44): the signature moment, so it looks like one. The mic opens a full-screen
+            // Talk about it (0.44): the signature moment, so it looks like one. Above the score since 0.49: talk
+            // first, rate after. The mic opens a full-screen
             // recording view; back here, each memo is a waveform chip.
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp).animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -472,10 +437,47 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
 
+
+            // The score: the headline alone, unless Advanced is on (then the others, as chips you tap to rate).
+            // Scores already given stay out whatever the setting, so nothing saved goes missing while editing.
+            val axes = (settings.logAxes + settings.axes.filter { it.id in draft.scores }).distinctBy { it.id }
+            if (axes.isNotEmpty()) {
+                // Open from the start: whatever you've rated, the headline, and Engagement (asked while it's fresh).
+                // Memorable waits for a few days later; coming back then (the card's link), it's open too.
+                val later = existing != null && draft.dated && java.time.temporal.ChronoUnit.DAYS.between(draft.date, LocalDate.now()) >= 2
+                var opened by remember {
+                    mutableStateOf(
+                        draft.scores.keys + axes.first().id + listOfNotNull(
+                            axes.firstOrNull { it.id == "engagement" }?.id,
+                            axes.firstOrNull { it.id == "memorable" && later }?.id,
+                        ),
+                    )
+                }
+                Section(if (axes.size == 1) "Score" else "Scores") {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        axes.filter { it.id in opened }.forEach { a ->
+                            // Your other films on this same score, built once per score while the screen is open.
+                            val ladder = remember(a.id) { Ladder.of(a.id, Store.watches, Store.titles, except = draft.id) }
+                            SlideRating(a.label, draft.scores[a.id], ladder = ladder) { v ->
+                                draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
+                            }
+                        }
+                        val more = axes.filter { it.id !in opened }
+                        if (more.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                more.forEach { a ->
+                                    AssistChip(onClick = { opened = opened + a.id }, label = { Text(a.label) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Optional: all of it can wait, or never come.
             Section("If you like") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    SoftField(
                         draft.thoughts, { draft = draft.copy(thoughts = it) },
                         label = { Text("Thoughts") },
                         placeholder = { Text("Speak above, or type") },
@@ -483,7 +485,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    SoftField(
                         draft.mood, { draft = draft.copy(mood = it) },
                         label = { Text("State of mind") },
                         placeholder = { Text("Wiped out after a long week, wanted something huge") },
@@ -494,7 +496,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                     // Lines you liked. Saying "quote" while you record fills one in too.
                     lines.forEachIndexed { i, l ->
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            SoftField(
                                 l.text, { lines[i] = l.copy(text = it) },
                                 label = { Text("A line you liked") },
                                 placeholder = { Text("Type it, or say \"quote\" and the line") },
@@ -505,7 +507,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             if (l.text.isNotBlank() || l.who.isNotBlank()) {
-                                OutlinedTextField(
+                                SoftField(
                                     l.who, { lines[i] = l.copy(who = it) },
                                     label = { Text("Who said it · optional") },
                                     singleLine = true,
@@ -523,7 +525,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         )
                     }
                     // The reasoning behind the number (0.37, the owner's ask): what earned it, what held it back.
-                    OutlinedTextField(
+                    SoftField(
                         draft.why, { draft = draft.copy(why = it) },
                         label = { Text("Why this score") },
                         placeholder = { Text("What earned it, what held it back") },
@@ -531,7 +533,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    SoftField(
                         draft.line, { draft = draft.copy(line = it.take(120)) },
                         label = { Text("A line for your story") },
                         singleLine = true,
@@ -959,6 +961,48 @@ internal fun MonthCalendar(selected: LocalDate, today: LocalDate, onSelect: (Loc
 }
 
 /** A one-field dialog: a name for a setup, a new option, a new score. */
+/**
+ * A journal field, not a form box (0.49): softly filled, no outline and no underline, rounded like the cards. The
+ * label sits inside and lifts as you type, as in Material's filled field.
+ */
+@Composable
+private fun SoftField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: (@Composable () -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    val scheme = MaterialTheme.colorScheme
+    androidx.compose.material3.TextField(
+        value, onValueChange,
+        modifier = modifier,
+        label = label,
+        placeholder = placeholder,
+        leadingIcon = leadingIcon,
+        textStyle = textStyle,
+        singleLine = singleLine,
+        minLines = minLines,
+        keyboardOptions = keyboardOptions,
+        shape = RoundedCornerShape(20.dp),
+        colors = androidx.compose.material3.TextFieldDefaults.colors(
+            focusedContainerColor = scheme.surfaceContainer,
+            unfocusedContainerColor = scheme.surfaceContainer,
+            disabledContainerColor = scheme.surfaceContainer,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            focusedLabelColor = scheme.onSurfaceVariant,
+            cursorColor = scheme.onSurface,
+        ),
+    )
+}
+
 @Composable
 fun TextDialog(title: String, label: String, placeholder: String, initial: String = "", onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }

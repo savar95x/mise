@@ -31,6 +31,8 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
 6. **At most 2 views and 3 sorts per screen (owner's rule, 0.41); every option must serve a real job.** Most people
    never change the default, so the default is the design. Don't add views, sorts or filters back.
 7. **Material 3 (Expressive), minimal copy, same look as the siblings** (Group rows, Page large top bar, pure black).
+   **`DESIGN.md` holds Rivedi's design constants** (neutral surfaces, coral as the one accent, serif rules, blur only
+   from posters, every hex value and where it may be used). Follow it on every change; ask the owner before breaking it.
 8. **Don't claim it works on a phone.** You can't run it. Ask for screenshots.
 
 ## Working loop (no Android SDK locally, gh may be unauthenticated)
@@ -56,7 +58,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | `Backup.kt` | Zip export/import of journal.json + memos (merge on import). |
 | `Export.kt`, `Ladder.kt` | Export for analysis: one flat JSON via the file picker, schema in `docs/export-schema.md` (bump `Export.SCHEMA` on breaking changes). `Ladder`: the "nearest films on this score" line under each slider (sorted once, binary search). Analytics UI: Rewind's insights (0.45). |
 | `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette, three `StoryTemplate`s (Poster, Ticket, Placard), all clear of Instagram's top bar and reply bar; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Rivedi. Opens by itself after a new log (`Nav.storyFor`) and from the title page's Story button: the card is the app's reason to exist, keep it discoverable and beautiful. |
-| `LogScreen.kt` (layers) | **Three layers (0.40, the owner's spec):** quick (title/date group, the score(s), Talk about it), "If you like" (Thoughts, State of mind, lines, Why this score, story line), then Advanced (Going in, How you watched, What it asks of you) only when `settings.advanced` or the watch has data there. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
+| `LogScreen.kt` (layers) | **Three layers (0.40, the owner's spec):** quick (title/date group, Talk about it, the score(s)), "If you like" (Thoughts, State of mind, lines, Why this score, story line), then Advanced (Going in, How you watched, What it asks of you) only when `settings.advanced` or the watch has data there. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
 | `Waves.kt` | `Brand` palette, `Waves` (bars, wave from audio, cached), `LiveWave`, `WaveBars`, `MemoPlayer(s)`, `MemoChip` (0.44). |
@@ -68,22 +70,22 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterGlow`, the blurred-poster header). |
 
-## Screens today (0.48)
+## Screens today (0.49)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
 
-**Shared look.** Material 3 Expressive, `Page` = large top bar that collapses, pure black option. **Colours (0.48):**
-Rivedi's own hand-picked scheme (`RivediLight`/`RivediDark` in Theme.kt), the default on every Android version:
-neutral surfaces with no hue (light: warm paper background, white cards, plain greys; dark: `Brand.Ink` and neutral
-greys), primary = ink on light, cream on dark (Log, Add, Save, selected chips/segments/tabs), secondary = tertiary =
-neutral grey. Coral is **only the accent** (`Accent`, a CompositionLocal beside the scheme): scores, pins, small
-highlights (`Accent.text` = `Brand.CoralDeep` on light for contrast, `Brand.Coral` on dark; `Accent.fill` for badges,
-the score slider), plus the signature moments that use `Brand` directly (mic/recording view, waveforms, insight cards,
-story cards). Selected chips/segments use `chipColors()`/`segmentColors()`, the FAB `Accent.action`. Don't seed a
-tonal scheme from coral again (0.47 did; the owner found every surface pink, peach and olive). **Match wallpaper
-colours** (`ThemePrefs.wallpaper`, off, Settings → Look, hidden below Android 12) switches the frame to dynamic colour;
-`Accent` then follows the wallpaper's primary, while `Brand` moments stay coral. Title pages take their look from
+**Shared look.** Material 3 Expressive, `Page` = large top bar that collapses, pure black option. **Colours (0.49), see `DESIGN.md`:**
+`RivediLight`/`RivediDark` (Theme.kt), hand-picked, the default on every Android version: no hue on any surface
+(light: paper #FAF9F6, white cards, plain greys; dark: `Brand.Ink`, neutral greys), primary ink on light / cream on
+dark, no secondary or tertiary hues, errors in coral. Coral only through `Accent` (scores, pins, small highlights;
+`Accent.text` is CoralDeep on light) and `Brand` (signature moments). Selected chips/segments use `chipColors()`/
+`segmentColors()`, the FAB `Accent.action`. Don't seed a tonal scheme from coral again (0.47 tinted every surface).
+**Match wallpaper colours** (`ThemePrefs.wallpaper`, off, Settings → Look, hidden below Android 12) swaps only the
+frame; `Accent` and `Brand` stay coral. **Blur** only from posters, always pre-blurred and cached (`PosterBackdrop(blur
+= …)` → `Images.blurred`, `Blur.of`), never a live `Modifier.blur`: title header, recording view, the Diary's card
+slot, the Tonight backdrop (the settled title, changes only when the cylinder stops). **Serif** (`QuoteFont`) for the
+film's name on title pages and in recording, lines, transcripts, insight sentences, "Talk about it". Title pages take their look from
 the blurred poster in both modes. **Lists are
 Material list groups** (as in Android 16's notifications: `Browse.Pill`/`Surface` with `groupShape(i, n)`, big
 corners at a section's ends, small between, `ListGap` = 2 dp), one LazyColumn item per row, never free-floating
@@ -164,7 +166,8 @@ blurred poster fading into the page, title on the fade, left-aligned; tap → `P
 pill that expands to the other scores, Why this score, Going in, Thoughts with memos, How you watched…), then lines.
 Nothing about the story (see `Extras.kt`). No high-res poster sources with non-commercial terms (iTunes, TMDB).
 
-**Log** (`LogScreen.kt`): see the layers row above. **Recording (0.44, the signature moment):** the mic (coral, under
+**Log** (`LogScreen.kt`): see the layers row above. Since 0.49 "Talk about it" comes before the score (talk first,
+rate after), and the "If you like" fields are `SoftField`s (filled, borderless), not outlined boxes. **Recording (0.44, the signature moment):** the mic (coral, under
 "Talk about it" in the serif) opens `RecordingView`, a full-screen layer (not a sheet) over the log: blurred, dimmed
 `PosterBackdrop`, title in `QuoteFont`, time, live words (`sentences()` fade in one by one, the partial dimmer),
 `LiveWave` (mic level sampled every 50 ms, eased, scrolling every frame), big pause/resume and coral stop, light
