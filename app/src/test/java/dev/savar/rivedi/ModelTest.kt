@@ -578,18 +578,34 @@ class ModelTest {
         assertEquals(listOf("c"), explore(lib, emptySet(), kind = Kind.TV).map { it.title.id })
     }
 
-    @Test fun moodsGetTheirOwnPosters() {
+    @Test fun moodsGetThePurestPoster() {
         fun t(id: String, vararg g: String) = Title(id = id, kind = Kind.MOVIE, name = id, poster = "p/$id", genres = g.toList())
-        // "a" is in every mood; without care it fronts all three.
-        val lib = listOf(t("a", "drama film", "crime film", "thriller film"), t("b", "drama film", "crime film"), t("c", "drama film"))
-            .map { Found(it, false, null) }
-        val m = moods(lib)
+        fun cover(lib: List<Title>, mood: String) = moods(lib.map { Found(it, false, null) }).first { it.genre == mood }.cover?.id
+        // Drama: "c" is Drama alone, purer than "b" (Drama, Crime) and "a" (Drama, Crime, Thriller).
+        val a = t("a", "drama film", "crime film", "thriller film")
+        val b = t("b", "drama film", "crime film")
+        val c = t("c", "drama film")
+        val m = moods(listOf(a, b, c).map { Found(it, false, null) })
         assertEquals(listOf("Drama", "Crime", "Thriller"), m.map { it.genre })
         assertEquals(listOf(3, 2, 1), m.map { it.count })
-        assertEquals(3, m.mapNotNull { it.cover?.id }.distinct().size)
-        // One title in two moods: the second mood has no other choice, so it repeats.
-        val one = moods(listOf(Found(t("x", "drama film", "crime film"), false, null)))
-        assertEquals(listOf("x", "x"), one.map { it.cover?.id })
+        assertEquals("c", m[0].cover?.id)
+        // Crime: "b" fits (one other genre); "a" doesn't (Crime isn't first and it has two others).
+        assertEquals("b", m[1].cover?.id)
+        // Thriller: only "a", which is mostly something else, so a plain tile.
+        assertEquals(null, m[2].cover)
+        // First-listed beats fewer genres.
+        assertEquals("first", cover(listOf(t("few", "comedy film", "crime film"), t("first", "crime film", "drama film", "war film")), "Crime"))
+        // Animation never fronts another mood unless nothing else fits; it does front Animation.
+        val toon = t("toon", "animated film", "comedy film")
+        val live = t("live", "comedy film", "drama film")
+        assertEquals("live", cover(listOf(toon, live), "Comedy"))
+        assertEquals("toon", cover(listOf(toon), "Comedy"))
+        assertEquals("toon", cover(listOf(toon, live), "Animation"))
+        // Different titles for different moods: a title fronts one mood; the next fitting one takes the other.
+        val m2 = moods(listOf(t("x", "crime film"), t("y", "crime film", "drama film"), t("z", "drama film")).map { Found(it, false, null) })
+        assertEquals(m2.size, m2.mapNotNull { it.cover?.id }.distinct().size)
+        // No poster at all: plain tile.
+        assertEquals(null, cover(listOf(t("np", "drama film").copy(poster = "")), "Drama"))
     }
 
     @Test fun scrubberMarks() {

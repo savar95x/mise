@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.43.0] - 2026-12-11
+- **Mood tiles show the title that best fits each mood.** Each tile now takes the "purest" of your titles for that
+  genre: one where it's the first-listed genre, then the one with the fewest other genres. A title that's mostly
+  something else no longer fronts a mood, and an animated film never fronts a non-Animation mood unless nothing else
+  fits. Each tile still gets a different title. When nothing fits well, the tile is a plain colour with the genre's
+  icon instead of a misleading poster.
+- The README, the project notes, the website page and the privacy policy are up to date (the privacy policy now
+  names TVmaze and Wikimedia's poster images).
+- If every fitting title for a mood already fronts another tile, the purest one repeats rather than leaving a
+  plain tile; the plain tile is only for moods where nothing fits.
+- **The search bar sits better when it comes back** after you scroll up: even room above and below it under the
+  collapsed title bar, and a short fade into the list instead of a hard edge cutting the row beneath.
+
+
 ## [0.42.0] - 2026-12-11
 - **The Diary's year line** ("12 films · 1 show in 2026 ›") moved out of the title bar to the top of the list, so it
   scrolls away with it. It still opens the year page.

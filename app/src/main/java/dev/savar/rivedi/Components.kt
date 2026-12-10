@@ -471,24 +471,32 @@ private fun ScrollThumb(scrolling: Boolean, total: Int, visible: Int, first: Int
     }
 }
 
-/** Room the quick-return bar takes at the top of a list (its 44 dp field and padding). */
-internal val QuickBarSpace = 56.dp
+/** Room the quick-return bar takes at the top of a list: 8 dp above its 44 dp field, 12 dp below. */
+internal val QuickBarSpace = 64.dp
 
 /**
  * A bar (the search field) over the top of a list that slides away while you scroll down and comes back as soon as
  * you scroll up (0.42, the owner's ask), like the folding Log / Add button. The list pads its top by [QuickBarSpace].
+ * 0.43: even room above and below it, and a short fade underneath, so when it returns under the collapsed title bar
+ * it doesn't sit flush against the bar or slice the row beneath it with a hard edge.
  */
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(visible: Boolean, content: @Composable () -> Unit) {
+    val surface = MaterialTheme.colorScheme.surface
     androidx.compose.animation.AnimatedVisibility(
         visible,
         Modifier.align(Alignment.TopCenter),
         enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut(),
     ) {
-        androidx.compose.foundation.layout.Box(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-        ) { content() }
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().background(surface).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+            ) { content() }
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().height(12.dp)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(surface, surface.copy(alpha = 0f)))),
+            )
+        }
     }
 }
-

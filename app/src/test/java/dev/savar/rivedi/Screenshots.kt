@@ -19,6 +19,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -51,6 +52,28 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_000)
         val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Like [shot], but scrolls the list down a long way, then back up a little, before capturing. */
+    private fun shotScrolledBack(name: String, mode: ThemeMode, content: @Composable () -> Unit) {
+        ThemePrefs.force(mode, false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { content() } }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f, durationMillis = 400) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onRoot().performTouchInput { swipeDown(startY = bottom * 0.5f, endY = bottom * 0.62f, durationMillis = 300) }
+        compose.mainClock.advanceTimeBy(1_000)
+        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The search bar back after scrolling up (0.43: its padding under the collapsed bar). */
+    @Test fun bigDiaryScrolledBack() { big(); shotScrolledBack("big_diary_scrolled_back_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+
+    @Test fun bigWatchlistScrolledBack() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        shotScrolledBack("big_watchlist_scrolled_back_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     /** A page on its own, with navigation wired to nothing. */

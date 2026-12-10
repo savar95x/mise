@@ -4,14 +4,15 @@ description: "What Rivedi does with your data."
 url: "/rivedi/privacy/"
 ---
 
-*Last updated 8 December 2026*
+*Last updated 11 December 2026*
 
 Rivedi is a personal journal app for Android. It has no servers of its own, no accounts with us, no ads and no
 analytics. We (the developer) never receive your journal, your voice memos or anything about you.
 
 ## What stays on your phone
 
-Everything you write or record in Rivedi (your diary, thoughts, scores, voice memos and settings) is stored on
+Everything you write or record in Rivedi (your diary, thoughts, scores, the lines you keep, voice memos and
+settings) is stored on
 your phone. It leaves your phone only in the ways below, all of which you turn on yourself.
 
 ## Optional: sync with your own Google Drive
@@ -32,7 +33,9 @@ Google Drive on the web under Settings → Manage apps → Rivedi → Delete hid
 
 ## Other things Rivedi contacts
 
-- **Wikipedia and Wikidata**, with the title you search for, to find films and shows and their details.
+- **Wikipedia and Wikidata**, with the title you search for, to find films and shows and their details, and
+  Wikimedia's servers for poster images.
+- **TVmaze**, with the title you search for, to find shows and their posters.
 - **IMDb's public ratings file**, downloaded as a whole once a week; nothing about you is sent.
 - **GitHub**, to check for a new version of Rivedi.
 - **Instagram or another app you pick**, only when you share a story card; only the card image is shared.

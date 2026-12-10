@@ -1,5 +1,24 @@
 package dev.savar.rivedi
 
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.MilitaryTech
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.SportsSoccer
+import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.HistoryEdu
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.FamilyRestroom
+import androidx.compose.material.icons.rounded.TheaterComedy
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.SentimentVerySatisfied
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -170,21 +189,60 @@ internal fun explore(
 }
 
 /**
- * The mood tiles, biggest first, each backed by a different poster where it can be (0.41, the owner's ask: the same
- * film used to front several moods). Covers are dealt smallest mood first, since it has the fewest to choose from;
- * a mood only repeats a poster when every one of its titles is already fronting another.
+ * The mood tiles, biggest first (0.43, the owner's spec). Each is covered by the "purest" title of yours for that
+ * genre: one where it's the first-listed genre, then the one with the fewest other genres. A title only fits a mood
+ * if that's its first genre or it has at most one other; an Animation title never fronts a non-Animation mood unless
+ * nothing else fits. Covers are dealt scarcest mood first so tiles get different titles where they can (0.41); a
+ * mood repeats a poster only when all its fitting titles are taken, and one with no fitting title at all gets
+ * [Mood.cover] null and shows a plain colour tile with an icon.
  */
 internal fun moods(side: List<Found>): List<Mood> {
-    val groups = side.flatMap { f -> Genres.of(f.title).map { it to f.title } }.groupBy({ it.first }, { it.second })
+    val titles = side.map { it.title }
+    val gs = titles.associate { it.id to Genres.of(it) }
+    val groups = titles.flatMap { t -> gs.getValue(t.id).map { it to t } }.groupBy({ it.first }, { it.second })
+    fun fits(t: Title, g: String): Boolean = gs.getValue(t.id).let { it.firstOrNull() == g || it.size <= 2 }
+    val candidates = groups.mapValues { (g, ts) ->
+        val ok = ts.filter { it.poster.isNotBlank() && fits(it, g) }
+        val pool = if (g == ANIMATION) ok else ok.filter { ANIMATION !in gs.getValue(it.id) }.ifEmpty { ok }
+        // Stable: equally pure titles keep your order (pinned first, then most recently added).
+        pool.sortedWith(compareBy<Title> { if (gs.getValue(it.id).firstOrNull() == g) 0 else 1 }.thenBy { gs.getValue(it.id).size })
+    }
     val used = HashSet<String>()
     val covers = HashMap<String, Title?>()
-    groups.entries.sortedWith(compareBy<Map.Entry<String, List<Title>>> { it.value.size }.thenBy { it.key }).forEach { (g, ts) ->
-        val withPoster = ts.filter { it.poster.isNotBlank() }
-        val cover = withPoster.firstOrNull { it.id !in used } ?: withPoster.firstOrNull()
-        if (cover != null) used += cover.id
-        covers[g] = cover
+    candidates.entries.sortedWith(compareBy<Map.Entry<String, List<Title>>> { it.value.size }.thenBy { it.key }).forEach { (g, c) ->
+        // An unused fitting title first; if every fitting one already fronts another mood, the purest repeats
+        // (it still fits well). Only a mood with nothing fitting at all gets the plain tile.
+        val pick = c.firstOrNull { it.id !in used } ?: c.firstOrNull()
+        if (pick != null) used += pick.id
+        covers[g] = pick
     }
     return groups.map { (g, ts) -> Mood(g, ts.size, covers[g]) }.sortedWith(compareByDescending<Mood> { it.count }.thenBy { it.genre })
+}
+
+private const val ANIMATION = "Animation"
+
+/** The icon on a mood tile without a fitting poster. */
+internal fun moodIcon(genre: String): androidx.compose.ui.graphics.vector.ImageVector = when (genre) {
+    "Action" -> Icons.Rounded.LocalFireDepartment
+    "Adventure" -> Icons.Rounded.Explore
+    "Animation" -> Icons.Rounded.Animation
+    "Comedy" -> Icons.Rounded.SentimentVerySatisfied
+    "Crime" -> Icons.Rounded.Fingerprint
+    "Documentary" -> Icons.Rounded.Videocam
+    "Drama" -> Icons.Rounded.TheaterComedy
+    "Family" -> Icons.Rounded.FamilyRestroom
+    "Fantasy" -> Icons.Rounded.AutoAwesome
+    "History" -> Icons.Rounded.HistoryEdu
+    "Horror" -> Icons.Rounded.NightsStay
+    "Music" -> Icons.Rounded.MusicNote
+    "Mystery" -> Icons.Rounded.Search
+    "Romance" -> Icons.Rounded.Favorite
+    "Sci-fi" -> Icons.Rounded.RocketLaunch
+    "Sport" -> Icons.Rounded.SportsSoccer
+    "Thriller" -> Icons.Rounded.Bolt
+    "War" -> Icons.Rounded.MilitaryTech
+    "Western" -> Icons.Rounded.Landscape
+    else -> Icons.Rounded.Movie
 }
 
 /**
@@ -505,11 +563,24 @@ private fun MoodTile(m: Mood, selected: Boolean, dimmed: Boolean, modifier: Modi
             .border(ring, ringColor, shape)
             .clickable(onClick = onClick),
     ) {
-        if (m.cover != null) Poster(m.cover, 112.dp, corner = 0.dp, showName = false)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.4f to Color.Black.copy(alpha = 0.15f), 1f to Color.Black.copy(alpha = 0.85f))))
+        val plain = m.cover == null
+        // No title fits the mood well: a plain tonal tile with the genre's icon, not a misleading poster (0.43).
+        val (tile, onTile) = when (Math.floorMod(m.genre.hashCode(), 3)) {
+            0 -> scheme.primaryContainer to scheme.onPrimaryContainer
+            1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
+            else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        }
+        if (plain) {
+            Box(Modifier.fillMaxSize().background(tile)) {
+                Icon(moodIcon(m.genre), null, tint = onTile.copy(alpha = 0.85f), modifier = Modifier.align(Alignment.TopStart).padding(14.dp).size(32.dp))
+            }
+        } else {
+            Poster(m.cover, 112.dp, corner = 0.dp, showName = false)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.4f to Color.Black.copy(alpha = 0.15f), 1f to Color.Black.copy(alpha = 0.85f))))
+        }
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
-            Text(m.genre, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${m.count}", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+            Text(m.genre, style = MaterialTheme.typography.titleMedium, color = if (plain) onTile else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${m.count}", style = MaterialTheme.typography.labelMedium, color = (if (plain) onTile else Color.White).copy(alpha = 0.8f))
         }
         AnimatedVisibility(selected, Modifier.align(Alignment.TopEnd).padding(8.dp), enter = scaleIn(spring(dampingRatio = 0.5f)) + fadeIn(), exit = scaleOut() + fadeOut()) {
             Box(Modifier.size(24.dp).clip(CircleShape).background(scheme.primary), contentAlignment = Alignment.Center) {
