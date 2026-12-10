@@ -170,6 +170,14 @@ class Screenshots {
         done()
     }
 
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigTitleWatchlist() {
+        big()
+        shot("big_title_watchlist_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigWatchlist.first { it.onWatchlist }.id)) }
+        done()
+    }
+
     @Test fun diaryEmpty() {
         Images.offline = true
         Store.seed(emptyList(), emptyList())

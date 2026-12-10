@@ -80,11 +80,30 @@ object Fmt {
      * The one fact on a compact row: a film's year; a show's seasons ("4 seasons"), or, when that isn't known,
      * "Running" for a show still on air and its run once it has ended.
      */
-    fun compactFacts(t: Title): String = when {
-        t.kind != Kind.TV -> t.year?.toString().orEmpty()
-        (t.seasons ?: 0) > 0 -> "${t.seasons} season" + if (t.seasons == 1) "" else "s"
-        t.ongoing -> "Running"
-        else -> years(t).orEmpty()
+    /**
+     * The Watchlist's Compact column: the release year, for films and shows alike (0.26: seasons or "Running" made
+     * shows read differently from every film around them, and only when the data had them). Seasons and the run
+     * are on the List row and the title page.
+     */
+    fun compactFacts(t: Title): String = t.year?.toString().orEmpty()
+
+    /** "On your watchlist since 3 Dec 2026 · 7 months": the date it was added, and how long it has waited. */
+    fun waiting(at: Long, today: LocalDate = LocalDate.now()): String {
+        val d = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val since = when (d) {
+            today -> "today"
+            today.minusDays(1) -> "yesterday"
+            else -> DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMMM" else "d MMMM yyyy", Locale.getDefault()).format(d)
+        }
+        val months = ChronoUnit.MONTHS.between(d, today)
+        val wait = when {
+            months >= 24 -> " · ${months / 12} years"
+            months >= 12 -> " · a year" + if (months >= 18) " and a half" else ""
+            months >= 2 -> " · $months months"
+            months == 1L -> " · a month"
+            else -> ""
+        }
+        return "On your watchlist since $since$wait"
     }
 
     /** "2014 · Christopher Nolan · 2h 49m" or "2021 – 24 · Christian Linke, Alex Yee · 2 seasons": the same shape for both. */

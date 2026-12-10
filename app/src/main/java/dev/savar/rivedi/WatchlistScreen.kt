@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Add
@@ -385,6 +386,11 @@ private fun CompactTitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape,
     Pill(onClick = onClick, shape = shape, onLongClick = onLongClick, padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         Text(t.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
+        // One column of years, films and shows alike; a show only adds a small TV mark before its year.
+        if (t.kind == Kind.TV) {
+            Icon(Icons.Rounded.Tv, "Show", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(6.dp))
+        }
         Text(Fmt.compactFacts(t), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         if (t.pinnedAt != null) {
             Spacer(Modifier.width(8.dp))

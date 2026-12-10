@@ -669,11 +669,21 @@ class ModelTest {
     }
 
     @Test fun compactFacts() {
+        // One column of years: shows show their first year too, whatever their seasons or status.
         val show = Title(id = "s", kind = Kind.TV, name = "S", year = 2013, endYear = 2016, seasons = 4)
-        assertEquals("4 seasons", Fmt.compactFacts(show))
-        assertEquals("1 season", Fmt.compactFacts(show.copy(seasons = 1)))
-        assertEquals("Running", Fmt.compactFacts(show.copy(seasons = null, ongoing = true)))
-        assertEquals("2013\u00A0–\u00A02016", Fmt.compactFacts(show.copy(seasons = null)))
+        assertEquals("2013", Fmt.compactFacts(show))
+        assertEquals("2013", Fmt.compactFacts(show.copy(seasons = null, ongoing = true)))
         assertEquals("1972", Fmt.compactFacts(Title(id = "f", kind = Kind.MOVIE, name = "F", year = 1972)))
+        assertEquals("", Fmt.compactFacts(Title(id = "f", kind = Kind.MOVIE, name = "F")))
+    }
+
+    @Test fun watchlistWaiting() {
+        val today = java.time.LocalDate.of(2026, 12, 10)
+        fun at(d: java.time.LocalDate) = d.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        assertEquals("On your watchlist since today", Fmt.waiting(at(today), today))
+        assertEquals("On your watchlist since 3 December", Fmt.waiting(at(java.time.LocalDate.of(2026, 12, 3)), today))
+        assertEquals("On your watchlist since 1 March · 9 months", Fmt.waiting(at(java.time.LocalDate.of(2026, 3, 1)), today))
+        assertEquals("On your watchlist since 1 June 2025 · a year and a half", Fmt.waiting(at(java.time.LocalDate.of(2025, 6, 1)), today))
+        assertEquals("On your watchlist since 1 January 2023 · 3 years", Fmt.waiting(at(java.time.LocalDate.of(2023, 1, 1)), today))
     }
 }

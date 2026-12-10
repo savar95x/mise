@@ -10,6 +10,8 @@ import android.util.LruCache
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -151,17 +153,55 @@ fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp =
  * width (the cache keeps a copy per size). Until it arrives, a plain tonal block.
  */
 @Composable
-fun PosterBackdrop(title: Title, modifier: Modifier = Modifier) {
+fun PosterBackdrop(title: Title, modifier: Modifier = Modifier, blur: Dp = 0.dp) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         val px = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.roundToPx() }
         key(title.poster) {
             val img = rememberImage(title.poster, px)
             Crossfade(img, label = "backdrop", modifier = Modifier.fillMaxSize()) { b ->
                 if (b != null) {
-                    Image(b, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                    Image(b, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize().blur(blur))
                 } else {
                     Box(Modifier.fillMaxSize())
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The poster on its own, sharp: tap the title page's header. Shown no bigger than 2.5× its real pixels (and never
+ * wider than the screen allows), so a small Wikipedia poster comes up small and clean instead of big and soft. A
+ * plain full-screen layer, not a sheet; a tap anywhere or Back closes it.
+ */
+@Composable
+fun PosterViewer(title: Title, onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismiss, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
+        val grow by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0.9f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 400f), label = "grow")
+        val fade by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, label = "fade")
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            Modifier.fillMaxSize()
+                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f * fade))
+                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            // Decoded at about the screen's width at most: the real pixels of any poster smaller than that.
+            val img = key(title.poster) { rememberImage(title.poster, with(density) { maxWidth.roundToPx() }) }
+            if (img != null) {
+                val natural = with(density) { (img.width * 2.5f).toDp() }
+                val w = natural.coerceIn(160.dp, maxWidth * 0.86f)
+                Image(
+                    img,
+                    contentDescription = title.name + " poster",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(w, w * img.height / img.width)
+                        .graphicsLayer { scaleX = grow; scaleY = grow; alpha = fade }
+                        .clip(RoundedCornerShape(16.dp)),
+                )
             }
         }
     }

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0] - 2026-12-10
+- **The title page's poster header is softly blurred**, so small posters no longer look low-res stretched across
+  the screen. **Tap the header to see the poster itself**, sharp, at a size it can hold.
+- A watchlist title's page says how long it has waited: "On your watchlist since 3 March · 9 months".
+- The Watchlist's Compact view shows one column of years for everything. A show gets a small TV mark before its
+  year instead of seasons or "Running", which only appeared when the data had them.
+
 ## [0.25.0] - 2026-12-10
 Three tabs: Diary, Watchlist, **Explore**.
 - **Explore** is your whole library on one stage, everything you've saved or logged (nothing from the internet).

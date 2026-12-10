@@ -210,6 +210,16 @@ fun TitleScreen(id: String) {
                         openUrl(ctx, "https://www.justwatch.com/in/search?q=" + Uri.encode(t.name))
                     }
                 }
+                // How long it has waited: the one thing that helps you prune a list that only grows.
+                t.watchlistAt?.let { at ->
+                    Text(
+                        Fmt.waiting(at),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().offset(y = (-8).dp),
+                    )
+                }
             }
         }
 
@@ -319,6 +329,8 @@ private fun Hero(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
     var invite by remember { mutableStateOf(false) }
     if (invite) InviteSheet(t) { invite = false }
     var menu by remember { mutableStateOf(false) }
+    var viewer by remember { mutableStateOf(false) }
+    if (viewer) PosterViewer(t) { viewer = false }
     val surface = MaterialTheme.colorScheme.surface
     val bar: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -410,8 +422,10 @@ private fun Hero(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
         if (t.poster.isNotBlank()) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 // Most of a 2:3 poster: tall enough to fill the screen's top, cropped from the bottom.
-                Box(Modifier.fillMaxWidth().height(maxWidth * 1.3f)) {
-                    PosterBackdrop(t, Modifier.matchParentSize())
+                // Softly blurred (0.26): Wikipedia's posters are small, and stretched this wide they looked low-res.
+                // Tap the header for the poster itself, sharp, at a size it can hold.
+                Box(Modifier.fillMaxWidth().height(maxWidth * 1.3f).clickable(onClickLabel = "View poster") { viewer = true }) {
+                    PosterBackdrop(t, Modifier.matchParentSize(), blur = 10.dp)
                     // A touch of shade under the status bar and the buttons; the bottom melts into the page.
                     Box(
                         Modifier.matchParentSize().background(
