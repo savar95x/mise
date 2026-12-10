@@ -84,11 +84,6 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Text("Share to your story", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "Your thoughts and scores stay private.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Spacer(Modifier.height(16.dp))
             Surface(
                 shape = RoundedCornerShape(20.dp),

@@ -170,13 +170,6 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
                         },
                         style = MaterialTheme.typography.titleLarge,
                     )
-                    if (many) {
-                        Text(
-                            if (past) "Tap everything you've seen. Dates and thoughts can come later." else "Tap to add as many as you like.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
                 if (many) {
                     androidx.compose.material3.Button(onClick = { close() }) {

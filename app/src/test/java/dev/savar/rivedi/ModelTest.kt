@@ -222,6 +222,9 @@ class ModelTest {
         assertEquals(AxisDef("c:1", "Moral", custom = true), AxisDef.fromJson(saved[1].toJson()))
         // Saved since: left alone.
         assertEquals(m, Axes.merge(m))
+        // "Engagement" reads "Engaging" now, unless you'd renamed it.
+        assertEquals("Engaging", m.first { it.id == "engagement" }.label)
+        assertEquals("Grip", Axes.merge(listOf(AxisDef("engagement", "Grip"))).first { it.id == "engagement" }.label)
     }
 
     @Test fun presetsRoundTrip() {
@@ -433,6 +436,24 @@ class ModelTest {
         assertEquals(4, out.size())
         assertEquals(200, r.short.toInt())
         assertEquals(2000, r.short.toInt())
+    }
+
+    @Test fun showRuns() {
+        val show = Title(id = "s", kind = Kind.TV, name = "S", year = 2022)
+        assertEquals("2022", Fmt.years(show))
+        assertEquals("2022–present", Fmt.years(show.copy(ongoing = true)))
+        assertEquals("2022–now", Fmt.years(show.copy(ongoing = true), short = true))
+        assertEquals("2008–2013", Fmt.years(show.copy(year = 2008, endYear = 2013)))
+        assertEquals("2008–13", Fmt.years(show.copy(year = 2008, endYear = 2013), short = true))
+        assertEquals("1999–2003", Fmt.years(show.copy(year = 1999, endYear = 2003), short = true))
+        assertEquals("2019", Fmt.years(show.copy(year = 2019, endYear = 2019)))
+        assertEquals("2014", Fmt.years(show.copy(kind = Kind.MOVIE, year = 2014, endYear = 2016)))
+        val t = show.copy(endYear = 2025, ongoing = false)
+        assertEquals(t, Title.fromJson(t.toJson()))
+        val running = Maze.parseShow(JSONObject("""{"id":1,"name":"A","premiered":"2022-02-18","ended":null,"status":"Running"}"""))!!
+        assertTrue(running.ongoing); assertEquals(null, running.endYear)
+        val ended = Maze.parseShow(JSONObject("""{"id":2,"name":"B","premiered":"2013-01-11","ended":"2016-05-20","status":"Ended"}"""))!!
+        assertEquals(false, ended.ongoing); assertEquals(2016, ended.endYear)
     }
 
     @Test fun pinnedComeFirst() {

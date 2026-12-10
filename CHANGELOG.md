@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.18.2] - 2026-12-10
+- Scores run from 1 to 10 when you rate (the slider starts at 1.0).
+- Shows show their run instead of only the first year: "2022–present" on the title page and story card, "2022–now"
+  and "2008–13" on tiles and rows. Saved shows update in the background.
+- Engagement is now called Engaging (unless you'd renamed it).
+- The headline score goes unnamed beside the verdict: "Good · 7.1" or just "7.1", and "7.1 · 6 more" on the watch
+  card. Other scores keep their names.
+- Fewer explanation lines: gone from under the score sliders, the share sheets, the add sheets and a few settings.
+- Copy that called everything a film now says what you've seen.
+
 ## [0.18.1] - 2026-12-10
 - Pin titles to the top of your watchlist: long-press a poster or row (or use ⋮ on its page) and choose Pin to top.
   Pinned ones sit in their own section above the rest, whatever the sort, with a small pin on them. The same menu

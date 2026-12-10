@@ -270,7 +270,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
                             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(Fmt.meta(t), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(Fmt.meta(t, short = true), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -278,7 +278,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 if (!draft.watching) {
                     item {
                         // Kept apart in analysis: scores given from memory aren't the same as scores given that night.
-                        SwitchRow("From memory", draft.backfill, icon = Icons.Rounded.History, summary = "Watched well before logging it") { on ->
+                        SwitchRow("From memory", draft.backfill, icon = Icons.Rounded.History) { on ->
                             backfillSet = true
                             draft = draft.copy(backfill = on)
                         }
@@ -316,7 +316,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                             "Still watching",
                             draft.watching,
                             icon = Icons.Rounded.PlayCircle,
-                            summary = if (draft.watching) "Shows under Watching in your diary until you finish it" else "Halfway through? Log it now, finish it later",
                         ) { on ->
                             // Turning it off means you just finished: that's today.
                             draft = if (on) draft.copy(watching = true) else draft.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY)
@@ -354,7 +353,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         axes.filter { it.id in opened }.forEach { a ->
                             // Your other films on this same score, built once per score while the screen is open.
                             val ladder = remember(a.id) { Ladder.of(a.id, Store.watches, Store.titles, except = draft.id) }
-                            SlideRating(a.label, draft.scores[a.id], hint = Axes.HINTS[a.id], ladder = ladder) { v ->
+                            SlideRating(a.label, draft.scores[a.id], ladder = ladder) { v ->
                                 draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
                             }
                         }
@@ -505,7 +504,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             OutlinedTextField(
                 draft.line, { draft = draft.copy(line = it.take(120)) },
                 label = { Text("A line for your story · optional") },
-                supportingText = { Text("The only words that ever leave the app. Your thoughts stay private.") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
@@ -562,17 +560,20 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 /**
- * 0.0 to 10.0, kept in tenths. The slider snaps to halves for the rough place; − and + move a tenth. Haptics: a
+ * 1.0 to 10.0, kept in tenths. The slider snaps to halves for the rough place; − and + move a tenth. Haptics: a
  * light tick per tenth, firmer at each half, firmest at each whole number. Blank until you touch it (the track stays
  * faint and the value reads "–"); × clears it. Under it, the films you rated nearest on this same score, so a 7.8
  * means the same thing next month as it does today.
  */
+/** Scores start at 1.0 (10 tenths) when you rate; older data may hold lower ones and still reads fine. */
+private const val MIN = 10
+
 @Composable
-private fun SlideRating(label: String, value: Int?, hint: String? = null, ladder: Ladder? = null, onChange: (Int?) -> Unit) {
+private fun SlideRating(label: String, value: Int?, ladder: Ladder? = null, onChange: (Int?) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
     fun set(t: Int) {
-        val v = Scores.clamp(t)
+        val v = t.coerceIn(MIN, 100)
         if (v != value) {
             haptics.performHapticFeedback(
                 when {
@@ -588,10 +589,9 @@ private fun SlideRating(label: String, value: Int?, hint: String? = null, ladder
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp).heightIn(min = 40.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.bodyLarge)
-                if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
             if (value != null) {
-                IconButton(onClick = { set(value - 1) }, enabled = value > 0, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Remove, "Less", Modifier.size(18.dp)) }
+                IconButton(onClick = { set(value - 1) }, enabled = value > MIN, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Remove, "Less", Modifier.size(18.dp)) }
             }
             Text(
                 value?.let(Scores::text) ?: "–",
@@ -610,10 +610,10 @@ private fun SlideRating(label: String, value: Int?, hint: String? = null, ladder
         }
         Slider(
             // Halves: 0, 0.5 … 10 is 21 stops. A value nudged to a tenth sits between two of them until dragged.
-            value = (value ?: 0).toFloat(),
+            value = (value ?: MIN).toFloat(),
             onValueChange = { v -> set(Math.round(v / 5f) * 5) },
-            valueRange = 0f..100f,
-            steps = 19,
+            valueRange = MIN.toFloat()..100f,
+            steps = 17, // 1, 1.5 … 10
             colors = if (value == null) {
                 SliderDefaults.colors(
                     thumbColor = scheme.outline,

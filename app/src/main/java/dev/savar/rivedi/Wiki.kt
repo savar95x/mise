@@ -35,6 +35,8 @@ object Wiki {
         val maze: Int? = null, // TVmaze id, for shows
         val imdb: String = "",
         val genres: List<String> = emptyList(),
+        val endYear: Int? = null,
+        val ongoing: Boolean = false,
     ) {
         // A show only TVmaze knows has no Wikidata id: it's kept as a hand-added title (linkable later).
         val id get() = if (qid.isNotBlank()) idFor(qid) else "custom:tvmaze-$maze"
@@ -147,14 +149,14 @@ object Wiki {
             }
             if (show != null) {
                 used += show.id
-                h.copy(poster = show.poster.ifBlank { h.poster }, maze = show.id, imdb = show.imdb) to i
+                h.copy(poster = show.poster.ifBlank { h.poster }, maze = show.id, imdb = show.imdb, endYear = show.endYear, ongoing = show.ongoing) to i
             } else {
                 h to i
             }
         }.toMutableList()
         // Shows Wikipedia doesn't have, a little below its own at the same place.
         shows.filter { it.id !in used }.take(6).forEachIndexed { i, s ->
-            out += Hit(Kind.TV, "", "", s.name, s.year, s.poster, s.description, maze = s.id, imdb = s.imdb, genres = s.genres) to i + 2
+            out += Hit(Kind.TV, "", "", s.name, s.year, s.poster, s.description, maze = s.id, imdb = s.imdb, genres = s.genres, endYear = s.endYear, ongoing = s.ongoing) to i + 2
         }
         return out.sortedWith(compareByDescending<Pair<Hit, Int>> { matchScore(it.first.name, q) }.thenBy { it.second })
             .map { it.first }.take(20)
@@ -234,7 +236,8 @@ object Wiki {
             // Only on TVmaze: what it gave is all there is ("Link to Wikidata" can add the rest later).
             return Title(
                 id = hit.id, kind = hit.kind, name = hit.name, year = hit.year, poster = hit.poster,
-                imdb = hit.imdb, genres = hit.genres.take(3), detailsV = DETAILS_V, detailsAt = System.currentTimeMillis(),
+                imdb = hit.imdb, genres = hit.genres.take(3), endYear = hit.endYear, ongoing = hit.ongoing,
+                detailsV = DETAILS_V, detailsAt = System.currentTimeMillis(),
             )
         }
         val entity = JSONObject(Http.get("$WD?action=wbgetentities&format=json&ids=${hit.qid}&props=claims%7Clabels%7Csitelinks&languages=en&sitefilter=enwiki"))
@@ -246,7 +249,9 @@ object Wiki {
         val wiki = entity.optJSONObject("sitelinks")?.optJSONObject("enwiki")?.optString("title")?.takeIf { it.isNotBlank() } ?: hit.wiki
         val page = runCatching { page(wiki) }.getOrNull()
         // Shows: TVmaze's portrait poster beats Wikipedia's lead image, which for a series is usually a wide title card.
-        val showPoster = if (hit.kind == Kind.TV) runCatching { Maze.byImdb(extra.imdb)?.poster }.getOrNull()?.takeIf { it.isNotBlank() } else null
+        // Also its run: ended when, or still going.
+        val show = if (hit.kind == Kind.TV) runCatching { Maze.byImdb(extra.imdb) }.getOrNull() else null
+        val showPoster = show?.poster?.takeIf { it.isNotBlank() }
         return Title(
             id = hit.id,
             kind = hit.kind,
@@ -255,6 +260,8 @@ object Wiki {
             qid = hit.qid,
             wiki = wiki,
             poster = showPoster ?: page?.second?.takeIf { it.isNotBlank() } ?: hit.poster,
+            endYear = if (hit.kind == Kind.TV) (show?.endYear ?: facts.endYear)?.takeIf { show?.ongoing != true } else null,
+            ongoing = show?.ongoing == true,
             credit = people.mapNotNull { labels[it] }.joinToString(", "),
             people = people,
             countries = facts.countries.mapNotNull { labels[it] }.distinct(),
@@ -281,6 +288,7 @@ object Wiki {
     internal data class Facts(
         val label: String?,
         val year: Int?,
+        val endYear: Int? = null,
         val directors: List<String>,
         val creators: List<String>,
         val genres: List<String>,
@@ -306,6 +314,7 @@ object Wiki {
         fun years(p: String) = values(p).mapNotNull { it.optString("time").let { t -> t.drop(1).take(4).toIntOrNull() } }
 
         val year = (years("P577") + years("P580")).minOrNull()
+        val endYear = years("P582").maxOrNull()
         val runtime = values("P2047").firstNotNullOfOrNull { q ->
             val amount = q.optString("amount").removePrefix("+").toDoubleOrNull() ?: return@firstNotNullOfOrNull null
             when (q.optString("unit").substringAfterLast('/')) {
@@ -319,6 +328,7 @@ object Wiki {
         return Facts(
             label = e.optJSONObject("labels")?.optJSONObject("en")?.optString("value"),
             year = year,
+            endYear = endYear,
             directors = ids("P57"),
             creators = ids("P170"),
             genres = ids("P136"),
@@ -347,7 +357,18 @@ object Wiki {
             .trim().replaceFirstChar { it.uppercase() }
 
     /** Bumped when [details] starts fetching something new, so saved titles refresh once. */
-    const val DETAILS_V = 6 // 5: countries, languages and people ids (0.16); 6: TVmaze posters for shows (0.18)
+    const val DETAILS_V = 7 // 5: countries, languages, people ids (0.16); 6: TVmaze posters for shows (0.18); 7: show runs (0.18.2)
+
+    /**
+     * Brings saved shows up to date in the background, one at a time (a run, a better poster): otherwise they'd wait
+     * until you opened each one. Films wait for their page as before.
+     */
+    suspend fun refreshStaleShows(titles: List<Title>, put: suspend (Title) -> Unit) {
+        titles.filter { it.kind == Kind.TV && !it.deleted && it.qid.isNotBlank() && it.detailsV < DETAILS_V }.forEach { t ->
+            runCatching { refresh(t) }.getOrNull()?.let { put(it) }
+            kotlinx.coroutines.delay(600) // TVmaze allows about 20 calls per 10 s
+        }
+    }
 
     /**
      * The Wikidata id for what you pasted to link a title you added by hand: a Q-id, a Wikidata link, or an IMDb id

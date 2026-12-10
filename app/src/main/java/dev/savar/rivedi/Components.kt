@@ -155,7 +155,7 @@ internal fun NavRow(icon: ImageVector, title: String, value: String, onClick: ()
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = { RowIcon(icon) },
         headlineContent = { Text(title) },
-        supportingContent = { Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = if (value.isBlank()) null else ({ Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
         trailingContent = {
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,

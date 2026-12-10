@@ -533,8 +533,11 @@ fun WatchCard(
                             ) {
                                 Row(Modifier.heightIn(min = 36.dp).padding(start = 14.dp, end = if (rest.isEmpty()) 14.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (head != null) {
-                                        Text(head.label, style = MaterialTheme.typography.labelLarge)
-                                        Spacer(Modifier.width(6.dp))
+                                        // The headline goes unnamed ("7.1 · 6 more"); any other score keeps its name.
+                                        if (head.id != st.headline?.id) {
+                                            Text(head.label, style = MaterialTheme.typography.labelLarge)
+                                            Spacer(Modifier.width(6.dp))
+                                        }
                                         Text(w.scores[head.id]?.let(Scores::text).orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                         if (rest.isNotEmpty()) {
                                             Text("  ·  ${rest.size} more", style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer.copy(alpha = 0.7f))

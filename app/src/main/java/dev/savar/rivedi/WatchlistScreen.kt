@@ -336,7 +336,8 @@ private fun PosterTile(t: Title, large: Boolean, onClick: () -> Unit, onLongClic
         Spacer(Modifier.height(6.dp))
         Text(t.name, style = if (large) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
-            listOfNotNull(t.year?.toString(), t.kind.label.takeIf { t.kind == Kind.TV }).joinToString(" · "),
+            // A show's run ("2022–now") says it's a show; otherwise the year, plus "Show" for one-year shows.
+            Fmt.years(t, short = true).let { y -> listOfNotNull(y, t.kind.label.takeIf { t.kind == Kind.TV && y?.contains('–') != true }) }.joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp),
@@ -355,7 +356,7 @@ private fun TitleRow(t: Title, onClick: () -> Unit, onLongClick: () -> Unit) {
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val meta = Fmt.meta(t)
+            val meta = Fmt.meta(t, short = true)
             if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             t.watchlistAt?.takeIf { it >= SANE }?.let { at ->
                 val d = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()

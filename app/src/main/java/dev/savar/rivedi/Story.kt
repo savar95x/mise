@@ -101,7 +101,7 @@ object Story {
         val n = if (opt.count) Store.yearNumber(watch) else 0
         val facts = Facts(
             name = title.name,
-            year = title.year?.toString(),
+            year = Fmt.years(title), // a show's run: "2022–present"
             credit = title.credit.split(", ").filter { it.isNotBlank() }.take(2).joinToString(" & "),
             status = when {
                 watch.watching -> "WATCHING"

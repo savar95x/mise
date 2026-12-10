@@ -22,7 +22,12 @@ object Maze {
         val genres: List<String>,
         val type: String, // "Scripted", "Documentary", "Animation", "Reality"…
         val network: String, // "Netflix", "HBO"
+        val endYear: Int? = null,
+        val status: String = "", // "Running", "Ended", "To Be Determined", "In Development"
     ) {
+        /** Still going (or not yet started): shown as "2022–present". */
+        val ongoing get() = status == "Running" || status == "To Be Determined" || status == "In Development"
+
         /** "2026 documentary series · Netflix", for the search row. */
         val description: String
             get() = listOfNotNull(
@@ -63,6 +68,8 @@ object Maze {
             genres = o.optJSONArray("genres")?.let { g -> (0 until g.length()).map { g.getString(it) } } ?: emptyList(),
             type = o.optString("type"),
             network = (o.optJSONObject("webChannel") ?: o.optJSONObject("network"))?.optString("name").orEmpty(),
+            endYear = o.optString("ended").take(4).toIntOrNull(),
+            status = o.optString("status").takeIf { it != "null" }.orEmpty(),
         )
     }
 }

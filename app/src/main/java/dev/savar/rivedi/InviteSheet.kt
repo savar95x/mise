@@ -59,11 +59,6 @@ fun InviteSheet(t: Title, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Text("Share with friends", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "Just the film. Nothing about you or whether you've seen it.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Spacer(Modifier.height(16.dp))
             Surface(
                 shape = RoundedCornerShape(20.dp),

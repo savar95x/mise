@@ -121,7 +121,7 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                                 "Log what you watch, talk through what you thought, and keep it for later.",
                                 "Log a watch",
                                 onLog,
-                                secondary = "Add films you've already seen",
+                                secondary = "Add what you've already seen",
                                 onSecondary = onPast,
                             )
                         }
@@ -185,13 +185,13 @@ private fun DiaryGroup(label: String, list: List<Watch>, view: DiaryView, showTi
     }
 }
 
-/** "Good · 7", or "Engagement 7" where the heading already gives the verdict. */
+/** "Good · 7.1", or just "7.1" where the heading already gives the verdict (the headline score goes unnamed). */
 @Composable
 private fun verdictLine(w: Watch, showTier: Boolean): String {
     val score = Store.settings.headlineOf(w)?.let(Scores::text)
     return listOfNotNull(
         w.tier?.label?.takeIf { showTier },
-        score?.let { if (showTier && w.tier != null) it else "${Store.settings.headline?.label} $it" },
+        score,
     ).joinToString(" · ")
 }
 

@@ -157,7 +157,6 @@ fun SettingsScreen() {
                         ThemePrefs.pureBlack,
                         enabled = isAppDark(),
                         icon = Icons.Rounded.Contrast,
-                        summary = "For AMOLED screens",
                     ) { ThemePrefs.setPureBlack(ctx, it) }
                 }
                 item {
@@ -170,7 +169,7 @@ fun SettingsScreen() {
                     NavRow(Icons.Rounded.Tune, "Scores", s.activeAxes.let { a -> if (a.isEmpty()) "None" else "${a.first().label} first · ${a.size} on" }) { nav.open(Route.ScoresPage) }
                 }
                 item {
-                    NavRow(Icons.Rounded.Weekend, "How you watch", if (s.presets.isEmpty()) "Options and setups" else "${s.presets.size} saved ${if (s.presets.size == 1) "setup" else "setups"}") {
+                    NavRow(Icons.Rounded.Weekend, "How you watch", if (s.presets.isEmpty()) "" else "${s.presets.size} saved ${if (s.presets.size == 1) "setup" else "setups"}") {
                         nav.open(Route.WatchingPage)
                     }
                 }
@@ -241,7 +240,7 @@ fun SettingsScreen() {
                 }
                 if (Drive.on && Drive.needsConsent) {
                     item {
-                        NavRow(Icons.Rounded.Refresh, "Reconnect Google Drive", "Then everything since syncs") {
+                        NavRow(Icons.Rounded.Refresh, "Reconnect Google Drive", "") {
                             driveScope.launch {
                                 when (val step = Drive.connect(ctx)) {
                                     is Drive.Step.Consent -> consent.launch(IntentSenderRequest.Builder(step.intent.intentSender).build())
@@ -253,7 +252,7 @@ fun SettingsScreen() {
                     }
                 }
                 item {
-                    NavRow(Icons.Rounded.Backup, "Back up everything", "Journal and memos in one .zip") {
+                    NavRow(Icons.Rounded.Backup, "Back up everything", "") {
                         exporter.launch(Backup.fileName())
                     }
                 }
@@ -264,7 +263,7 @@ fun SettingsScreen() {
                 }
                 item {
                     // For a notebook: plain JSON, documented in docs/export-schema.md. Save it to Drive from the picker.
-                    NavRow(Icons.Rounded.DataObject, "Export for analysis", "Everything as one .json") {
+                    NavRow(Icons.Rounded.DataObject, "Export for analysis", "") {
                         analysis.launch(Export.fileName())
                     }
                 }

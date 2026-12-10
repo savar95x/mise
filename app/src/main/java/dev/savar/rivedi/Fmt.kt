@@ -57,8 +57,23 @@ object Fmt {
 
 
     /** "2014 · Christopher Nolan · 2h 49m" or "2021 · Christian Linke, Alex Yee · 2 seasons". */
-    fun meta(t: Title): String = listOfNotNull(
-        t.year?.toString(),
+    /**
+     * A show's run instead of just its first year: "2022–present", "2008–2013", or the one year. [short], for tiles
+     * and rows: "2022–now", "2008–13". Films (and shows whose end isn't known) are just the year.
+     */
+    fun years(t: Title, short: Boolean = false): String? {
+        val y = t.year ?: return null
+        val end = t.endYear
+        return when {
+            t.kind != Kind.TV -> "$y"
+            t.ongoing -> if (short) "$y–now" else "$y–present"
+            end != null && end > y -> if (short && end / 100 == y / 100) "$y–" + (end % 100).toString().padStart(2, '0') else "$y–$end"
+            else -> "$y"
+        }
+    }
+
+    fun meta(t: Title, short: Boolean = false): String = listOfNotNull(
+        years(t, short),
         t.credit.takeIf { it.isNotBlank() },
         if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else runtime(t.runtime),
     ).joinToString(" · ")

@@ -150,6 +150,14 @@ fun RivediRoot(
         onPauseOrDispose { }
     }
 
+    // Saved shows pick up new details (runs, posters) in the background once per app start, not only when opened.
+    if (!preview) LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(3000) // after the first screen has settled
+        Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            Wiki.refreshStaleShows(Store.titles.values.toList()) { t -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { Store.putTitle(t) } }
+        }
+    }
+
     BackHandler(enabled = stack.isEmpty() && tab != Tab.DIARY) { tab = Tab.DIARY }
 
     CompositionLocalProvider(LocalNav provides nav) {

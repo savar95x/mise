@@ -81,7 +81,7 @@ object Opts {
 object Axes {
     val BUILT_IN = listOf(
         AxisDef("overall", "Overall"),
-        AxisDef("engagement", "Engagement"),
+        AxisDef("engagement", "Engaging"),
         AxisDef("memorable", "Memorable"),
         AxisDef("direction", "Direction"),
         AxisDef("screenplay", "Screenplay"),
@@ -100,19 +100,15 @@ object Axes {
         "SOUND" to "score", "VISUALS" to "visuals", "ENGAGEMENT" to "engagement",
     )
 
-    /** A line under the slider when you log, for the scores whose question isn't obvious from the name. */
-    val HINTS = mapOf(
-        "overall" to "Your rating of the film",
-        "engagement" to "While watching: how gripped you were",
-        "memorable" to "Days later: has it stayed with you?",
-    )
-
     /**
      * Saved order and switches, plus any built-in added since (off), plus your own. Overall and Memorable (0.15)
      * arrive on, in their places: Overall first (the headline), Memorable right after Engagement.
      */
     fun merge(saved: List<AxisDef>): List<AxisDef> {
         if (saved.isEmpty()) return BUILT_IN
+        // "Engagement" became "Engaging" in 0.18.2 (only if you hadn't renamed it yourself).
+        @Suppress("NAME_SHADOWING")
+        val saved = saved.map { if (it.id == "engagement" && it.label == "Engagement") it.copy(label = "Engaging") else it }
         val ids = saved.map { it.id }.toSet()
         val out = (saved + BUILT_IN.filter { it.id !in ids && it.id != "overall" && it.id != "memorable" }.map { it.copy(on = false) }).toMutableList()
         if ("memorable" !in ids) out.add(out.indexOfFirst { it.id == "engagement" } + 1, BUILT_IN.first { it.id == "memorable" })
@@ -185,6 +181,8 @@ data class Title(
     val genres: List<String> = emptyList(),
     val overview: String = "",
     val watchlistAt: Long? = null, // on the watchlist since
+    val endYear: Int? = null, // shows: the year it ended (TVmaze, else Wikidata P582); see Fmt.years
+    val ongoing: Boolean = false, // shows: still running, per TVmaze ("2022–present")
     val pinnedAt: Long? = null, // pinned to the top of the watchlist since (0.18.1); cleared when it leaves the list
     val note: String = "", // unused since 0.4.2 (the note was dropped); kept so old data still reads
     val scores: List<Score> = emptyList(), // Rotten Tomatoes, Metacritic (from Wikidata)
@@ -207,7 +205,7 @@ data class Title(
         .put("id", id).put("kind", kind.name).put("name", name).putOpt("year", year).put("qid", qid).put("wiki", wiki)
         .put("poster", poster).put("credit", credit).putOpt("runtime", runtime)
         .putOpt("seasons", seasons).put("genres", JSONArray(genres)).put("overview", overview)
-        .putOpt("watchlistAt", watchlistAt).putOpt("pinnedAt", pinnedAt).put("note", note)
+        .putOpt("watchlistAt", watchlistAt).putOpt("pinnedAt", pinnedAt).putOpt("endYear", endYear).put("ongoing", ongoing).put("note", note)
         .put("scores", JSONArray(scores.map { JSONObject().put("source", it.source).put("value", it.value) }))
         .put("trailer", trailer).put("imdb", imdb).put("released", released).put("detailsAt", detailsAt).put("detailsV", detailsV)
         .put("countries", JSONArray(countries)).put("languages", JSONArray(languages)).put("people", JSONArray(people))
@@ -229,6 +227,8 @@ data class Title(
             overview = o.optString("overview"),
             watchlistAt = if (o.has("watchlistAt") && !o.isNull("watchlistAt")) o.getLong("watchlistAt") else null,
             pinnedAt = if (o.has("pinnedAt") && !o.isNull("pinnedAt")) o.getLong("pinnedAt") else null,
+            endYear = if (o.has("endYear") && !o.isNull("endYear")) o.getInt("endYear") else null,
+            ongoing = o.optBoolean("ongoing"),
             note = o.optString("note"),
             scores = o.optJSONArray("scores").mapObjects { Score(it.optString("source"), it.optString("value")) },
             trailer = o.optString("trailer"),
