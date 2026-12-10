@@ -92,6 +92,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.AssistChip
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.clickable
@@ -134,6 +135,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 ?: Watch(titleId = titleId),
         )
     }
+    // Lines you kept with this watch (0.40: a field of the log, not a tab). Saved onto the title, tied to this watch.
+    val linesBefore = remember { t.lines.filter { it.watchId.isNotBlank() && it.watchId == draft.id } }
+    val lines = remember { mutableStateListOf<Line>().apply { addAll(linesBefore); if (isEmpty()) add(Line(text = "", watchId = draft.id)) } }
     val recordedHere = remember { mutableStateListOf<Memo>() }
     val removed = remember { mutableStateListOf<Memo>() }
     var datePicker by remember { mutableStateOf(false) }
@@ -144,7 +148,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     // "From memory" follows the date (a year, or more than two weeks ago) until you flip it yourself.
     var backfillSet by remember { mutableStateOf(existing != null) }
     val dirty = draft != (existing ?: Watch(id = draft.id, titleId = titleId, day = draft.day, createdAt = draft.createdAt, updatedAt = draft.updatedAt)) ||
-        recordedHere.isNotEmpty() || removed.isNotEmpty()
+        recordedHere.isNotEmpty() || removed.isNotEmpty() ||
+        lines.filter { it.text.isNotBlank() } != linesBefore
 
     // ---------- voice ----------
     val recorder = remember { Recorder() }
@@ -155,7 +160,17 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     var transcribing by remember { mutableStateOf<String?>(null) } // memo file being transcribed
     val recording = recorder.recording || previewRecording
 
+    /** A line said aloud ("quote, …") lands in the first empty line field, or a new one. */
+    fun addSpokenLine(text: String) {
+        val tx = text.trim().trim('"', '“', '”').trim().replaceFirstChar { it.uppercase() }
+        if (tx.isEmpty()) return
+        val i = lines.indexOfFirst { it.text.isBlank() }
+        if (i >= 0) lines[i] = lines[i].copy(text = tx) else lines += Line(text = tx, watchId = draft.id)
+    }
+
     fun appendThought(seg: String) {
+        // Saying "quote" first keeps the rest as a line instead of a thought ("quote, do not go gentle…").
+        SPOKEN_LINE.find(seg)?.let { m -> addSpokenLine(m.groupValues[1].replace(END_QUOTE, "")); return }
         val s = seg.trim().replaceFirstChar { it.uppercase() }
         if (s.isEmpty()) return
         val cur = draft.thoughts.trimEnd()
@@ -245,6 +260,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             removed.forEach { Store.memoFile(ctx, it).delete() }
             Drive.forget(removed.map { it.file })
             Store.saveWatch(draft)
+            val kept = lines.filter { it.text.isNotBlank() }.map { it.copy(text = it.text.trim(), who = it.who.trim(), watchId = draft.id) }
+            linesBefore.filter { b -> kept.none { it.id == b.id } }.forEach { Store.deleteLine(titleId, it.id) }
+            kept.filter { it !in linesBefore }.forEach { Store.saveLine(titleId, it) }
             Drive.syncSoon(ctx)
             if (existing == null && !draft.watching) nav.storyFor = draft.id
             nav.afterSave(titleId)
@@ -328,12 +346,15 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
 
-            // Scores: the first one (Engagement) is always out; the rest are chips you tap to rate.
-            val axes = settings.activeAxes + settings.axes.filter { !it.on && it.id in draft.scores }
+            // Three layers (0.40). Quick: what, when, the score and your voice, about ten seconds. Optional: thoughts,
+            // state of mind, a line. Advanced (Settings, off by default): the other scores and how you watched.
+
+            // The score: the headline alone, unless Advanced is on (then the others, as chips you tap to rate).
+            // Scores already given stay out whatever the setting, so nothing saved goes missing while editing.
+            val axes = (settings.logAxes + settings.axes.filter { it.id in draft.scores }).distinctBy { it.id }
             if (axes.isNotEmpty()) {
                 // Open from the start: whatever you've rated, the headline, and Engagement (asked while it's fresh).
-                // Memorable waits for a few days later.
-                // Coming back days later (the card's "How has it stayed?"), Memorable is open too.
+                // Memorable waits for a few days later; coming back then (the card's link), it's open too.
                 val later = existing != null && draft.dated && java.time.temporal.ChronoUnit.DAYS.between(draft.date, LocalDate.now()) >= 2
                 var opened by remember {
                     mutableStateOf(
@@ -343,7 +364,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         ),
                     )
                 }
-                Section("Scores") {
+                Section(if (axes.size == 1) "Score" else "Scores") {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         axes.filter { it.id in opened }.forEach { a ->
                             // Your other films on this same score, built once per score while the screen is open.
@@ -360,15 +381,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                                 }
                             }
                         }
-                        // The reasoning behind the number (0.37, the owner's ask): what earned it, what held it back.
-                        OutlinedTextField(
-                            draft.why, { draft = draft.copy(why = it) },
-                            label = { Text("Why this score") },
-                            placeholder = { Text("What earned it, what held it back") },
-                            minLines = 2,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
                 }
             }
@@ -466,20 +478,17 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
 
-            OutlinedTextField(
-                draft.thoughts, { draft = draft.copy(thoughts = it) },
-                label = { Text("Thoughts") },
-                placeholder = { Text("Speak above, or type") },
-                minLines = 4,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            // Going in: you, before the film.
-            Section("Going in") {
+            // Optional: all of it can wait, or never come.
+            Section("If you like") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Pick("Wanted", Watching.WANTED, draft.wanted) { draft = draft.copy(wanted = it) }
-                    Pick("Energy", Watching.ENERGY, draft.energy) { draft = draft.copy(energy = it) }
+                    OutlinedTextField(
+                        draft.thoughts, { draft = draft.copy(thoughts = it) },
+                        label = { Text("Thoughts") },
+                        placeholder = { Text("Speak above, or type") },
+                        minLines = 4,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     OutlinedTextField(
                         draft.mood, { draft = draft.copy(mood = it) },
                         label = { Text("State of mind") },
@@ -488,51 +497,103 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    // Lines you liked. Saying "quote" while you record fills one in too.
+                    lines.forEachIndexed { i, l ->
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                l.text, { lines[i] = l.copy(text = it) },
+                                label = { Text("A line you liked") },
+                                placeholder = { Text("Type it, or say \"quote\" and the line") },
+                                leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont),
+                                minLines = 1,
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (l.text.isNotBlank() || l.who.isNotBlank()) {
+                                OutlinedTextField(
+                                    l.who, { lines[i] = l.copy(who = it) },
+                                    label = { Text("Who said it · optional") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                    if (lines.none { it.text.isBlank() }) {
+                        AssistChip(
+                            onClick = { lines += Line(text = "", watchId = draft.id) },
+                            label = { Text("Another line") },
+                            leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) },
+                        )
+                    }
+                    // The reasoning behind the number (0.37, the owner's ask): what earned it, what held it back.
+                    OutlinedTextField(
+                        draft.why, { draft = draft.copy(why = it) },
+                        label = { Text("Why this score") },
+                        placeholder = { Text("What earned it, what held it back") },
+                        minLines = 2,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        draft.line, { draft = draft.copy(line = it.take(120)) },
+                        label = { Text("A line for your story") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
 
-            // How you watched: a saved setup in one tap, or each part on its own. Your own options via "+".
-            Section("How you watched") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (settings.presets.isNotEmpty() || draft.context.isNotEmpty()) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            settings.presets.forEach { p ->
-                                Chip(draft.context == p.values, { draft = draft.copy(context = p.values) }) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Rounded.Bookmark, null, Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(p.name)
+            // Advanced (off by default): going in, how you watched, what it asks of you. A watch that already has
+            // any of these shows them anyway, so editing never hides what you saved.
+            val hasAdvanced = draft.wanted.isNotBlank() || draft.energy.isNotBlank() || draft.context.isNotEmpty() ||
+                draft.effort.isNotBlank() || draft.bestWith.isNotBlank()
+            if (settings.advanced || hasAdvanced) {
+                Section("Going in") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Pick("Wanted", Watching.WANTED, draft.wanted) { draft = draft.copy(wanted = it) }
+                        Pick("Energy", Watching.ENERGY, draft.energy) { draft = draft.copy(energy = it) }
+                    }
+                }
+
+                // How you watched: a saved setup in one tap, or each part on its own. Your own options via "+".
+                Section("How you watched") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (settings.presets.isNotEmpty() || draft.context.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                settings.presets.forEach { p ->
+                                    Chip(draft.context == p.values, { draft = draft.copy(context = p.values) }) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Rounded.Bookmark, null, Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(p.name)
+                                        }
                                     }
                                 }
+                                if (draft.context.isNotEmpty() && settings.presets.none { it.values == draft.context }) {
+                                    AssistChip(onClick = { savePreset = true }, label = { Text("Save as setup") }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                                }
                             }
-                            if (draft.context.isNotEmpty() && settings.presets.none { it.values == draft.context }) {
-                                AssistChip(onClick = { savePreset = true }, label = { Text("Save as setup") }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                        }
+                        settings.dimensions.forEach { d ->
+                            Pick(d.label, d.options, draft.context[d.id].orEmpty(), onAdd = { addOption = d }) { v ->
+                                draft = draft.copy(context = if (v.isBlank()) draft.context - d.id else draft.context + (d.id to v))
                             }
                         }
                     }
-                    settings.dimensions.forEach { d ->
-                        Pick(d.label, d.options, draft.context[d.id].orEmpty(), onAdd = { addOption = d }) { v ->
-                            draft = draft.copy(context = if (v.isBlank()) draft.context - d.id else draft.context + (d.id to v))
-                        }
+                }
+
+                // What the film asks of you: notes to your future self.
+                Section("What it asks of you") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Pick("Effort", Watching.EFFORT, draft.effort) { draft = draft.copy(effort = it) }
+                        Pick("Best with", Watching.BEST_WITH, draft.bestWith) { draft = draft.copy(bestWith = it) }
                     }
                 }
             }
-
-            // What the film asks of you: notes to your future self.
-            Section("What it asks of you") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Pick("Effort", Watching.EFFORT, draft.effort) { draft = draft.copy(effort = it) }
-                    Pick("Best with", Watching.BEST_WITH, draft.bestWith) { draft = draft.copy(bestWith = it) }
-                }
-            }
-
-            OutlinedTextField(
-                draft.line, { draft = draft.copy(line = it.take(120)) },
-                label = { Text("A line for your story · optional") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
 
             Button(onClick = { close(true) }, enabled = !recording, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Text(if (existing == null) "Save to diary" else "Save")
@@ -885,3 +946,7 @@ fun TextDialog(title: String, label: String, placeholder: String, initial: Strin
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+/** A transcript segment that starts with "quote" is a line, not a thought ("Quote: I'm the one who knocks"). */
+internal val SPOKEN_LINE = Regex("""^\W*quote\b[\s,:.\-]*(.+)$""", RegexOption.IGNORE_CASE)
+internal val END_QUOTE = Regex("""[\s,.]*\b(end quote|unquote)\W*$""", RegexOption.IGNORE_CASE)

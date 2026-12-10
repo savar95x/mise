@@ -20,12 +20,11 @@ watches["overall"] = watches["overall"] / 10   # tenths → 0.0–10.0
 | Field | Type | Meaning |
 |---|---|---|
 | `schema` | `"rivedi-export"` | |
-| `schemaVersion` | int | `1` |
+| `schemaVersion` | int | `2` (app 0.40 deleted the verdict tiers; `1` had `tiers` and `watches[].tier`) |
 | `exportedAt` | instant | |
 | `app` | string | App version that wrote it, `"0.16.0"` |
 | `scoreScale` | object | `{"version": 1, "unit": "tenths", "min": 0, "max": 100}`. Scores are integers: `77` = 7.7. |
 | `axes` | array | Your scores, in your order: `{id, label, on, custom}`. Built-in ids: `overall`, `engagement`, `memorable`, `direction`, `screenplay`, `performances`, `score` (music), `visuals`, `dialogue`, `meaning`, `impact`, `rewatch`; your own are `c:<uuid>`. The first `on` one is the headline. |
-| `tiers` | array | `{key, label, rank}`, rank 1 = best: `ALL_TIME`, `GREAT` ("Great in its lane"), `GOOD`, `FINE`, `MISS` ("Not for me"). |
 | `titles` | array | One per film or show, below. |
 | `watches` | array | One per viewing, below, oldest first. |
 
@@ -44,7 +43,7 @@ watches["overall"] = watches["overall"] / 10   # tenths → 0.0–10.0
 | `credit` | string \| null | Director(s) for films, creator(s) for shows, as names, comma-separated |
 | `peopleQids` | string[] | The same people as Wikidata ids (stable for "by director") |
 | `genres` | string[] | Up to 3, from Wikidata P136, cleaned ("Science fiction") |
-| `lines` | object[] | Lines you kept (since app 0.38): `{text, who, note, savedAt}` |
+| `lines` | object[] | Lines you kept (since app 0.38): `{text, who, note, savedAt, watchId}`; `watchId` (since 0.40) is the watch it was logged with, or null |
 | `countries` | string[] | Country of origin, P495 |
 | `languages` | string[] | Original language, P364 |
 | `runtimeMin` | int \| null | Minutes; per episode for shows |
@@ -69,7 +68,6 @@ have them empty until then.
 | `isBackfill` | bool | Logged from memory: watched well before logging (more than 14 days, or only the year known), or switched on by hand. Watches from before 0.16 got it by that rule. |
 | `scaleVersion` | int | Scale the scores use; `1` = tenths, 0–100 |
 | `stillWatching` | bool | Shows in progress |
-| `tier` | string \| null | A `tiers[].key` |
 | `overall`, `engagement`, `memorable` | int \| null | Tenths. `null` = not rated (never 0 as a stand-in). Engagement is rated while watching, Memorable a few days later. |
 | `overallRatedAt`, `engagementRatedAt`, `memorableRatedAt` | instant \| null | When that score was last set. `null` for scores given before 0.16. |
 | `scores` | object | Every score: axis id → tenths (includes the three above) |

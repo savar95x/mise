@@ -5,10 +5,12 @@ A private journal for what you watch: films and shows, one place.
 - **Diary**: every watch, by date. Rewatching adds a new entry, so what you thought the first time stays.
 - **Talk about it**: tap the mic after the credits and just talk. The memo is kept, and on Android 13+ your words
   are written into Thoughts as you speak (on-device when the phone supports it).
-- **State of mind**, a **verdict** (All-time, Great in its lane, Good, Fine, Not for me) and optional **scores** for
-  story, direction, performances, sound & score, visuals and engagement. No single number.
-- **How you watched**: 4K, HDR, surround, dark room, cinema…
-- **Watchlist**: logging a title takes it off.
+- **Quick to log**: the title, the date, one score and the mic, in about ten seconds. Thoughts, state of mind and
+  the lines you liked are there if you want them.
+- **Advanced** (off by default): more scores (direction, screenplay, performances…) and how you watched (4K, dark
+  room, cinema…).
+- **Watchlist**: logging a title takes it off. **Tonight** picks from it by mood, time and decade.
+- **Rewind**: on this day in earlier years, the lines you kept, and your numbers.
 - **Story card**: a clean Instagram story ("Watched · Interstellar · Film #47 of 2026"). Your review isn't on it,
   only a line if you write one.
 - **Sync** (optional): your journal and voice memos in a hidden folder in your own Google Drive that only Rivedi

@@ -47,7 +47,6 @@ enum class StoryTemplate(val label: String) { POSTER("Poster"), TICKET("Ticket")
 data class StoryOptions(
     val template: StoryTemplate = StoryTemplate.POSTER,
     val count: Boolean = true,
-    val tier: Boolean = false,
     val score: Boolean = false,
     val how: Boolean = true,
     val line: Boolean = true,
@@ -79,7 +78,6 @@ object Story {
         val date: String,
         val dateYear: Int,
         val how: List<Pair<String, String>>, // dimension id → option key: only screen and company make the card
-        val tier: Tier?,
         val score: String?, // headline score, "8.5"
         val scoreLabel: String, // "Engagement"
         val line: String,
@@ -118,7 +116,6 @@ object Story {
             },
             dateYear = watch.date.year,
             how = if (opt.how) listOf("screen", "company").mapNotNull { d -> watch.context[d]?.let { d to it } } else emptyList(),
-            tier = null, // verdicts retired in 0.22: the score speaks for itself
             score = Store.settings.headlineOf(watch)?.takeIf { opt.score }?.let(Scores::text),
             scoreLabel = Store.settings.headline?.label.orEmpty(),
             line = if (opt.line) watch.line.trim() else "",
@@ -155,7 +152,7 @@ object Story {
             y += 14f
             y += text(c, meta, f.regular, 36f, withAlpha(CREAM, 0.7f), 90f, y, W - 180, 1, Layout.Alignment.ALIGN_CENTER)
         }
-        listOfNotNull(x.tier?.label, x.score).joinToString("  ·  ").takeIf { it.isNotBlank() }?.let { pillText ->
+        x.score?.let { pillText ->
             y += 40f
             val p = paint(f.medium, 32f, CORAL)
             val tw = p.measureText(pillText)
@@ -309,24 +306,6 @@ object Story {
         c.drawCircle(0f, perf, 30f, clear)
         c.drawCircle(TW.toFloat(), perf, 30f, clear)
 
-        // Your verdict as a coral rubber stamp over the picture's corner.
-        x.tier?.let { tier ->
-            val p = paint(f.bold, 32f, CORAL_DEEP).apply { letterSpacing = 0.18f; textAlign = Paint.Align.CENTER }
-            val label = tier.label.uppercase(Locale.ENGLISH)
-            val tw = p.measureText(label)
-            val cx = art.right - tw / 2 - 70
-            val cy = art.bottom - 30
-            c.save()
-            c.rotate(-8f, cx, cy)
-            val r = RectF(cx - tw / 2 - 30, cy - 44, cx + tw / 2 + 30, cy + 44)
-            c.drawRoundRect(r, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(PAPER, 0.92f) })
-            val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = CORAL_DEEP; strokeWidth = 4f }
-            c.drawRoundRect(r, 14f, 14f, line)
-            val r2 = RectF(r.left + 9, r.top + 9, r.right - 9, r.bottom - 9)
-            c.drawRoundRect(r2, 8f, 8f, line.apply { strokeWidth = 2f })
-            c.drawText(label, cx, cy - (p.descent() + p.ascent()) / 2, p)
-            c.restore()
-        }
         return b to h
     }
 
@@ -362,8 +341,7 @@ object Story {
         val lx = outer.left
         val lw = fw.toInt()
         var y = outer.bottom + 88f
-        listOfNotNull(x.tier?.label?.uppercase(Locale.ENGLISH), x.score)
-            .joinToString("  ·  ").takeIf { it.isNotBlank() }?.let {
+        x.score?.let {
                 c.drawText(it, lx, y, paint(f.bold, 24f, CORAL_DEEP).apply { letterSpacing = 0.3f })
                 y += 26f
             }

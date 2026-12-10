@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.40.0] - 2026-12-11
+**Simpler logging, and a tab for looking back.** Tabs are now **Diary · Watchlist · Rewind**.
+- **Logging in three layers.** First what matters: the title, when, one score and the mic, about ten seconds. Then,
+  if you like: Thoughts (filled in from your voice), state of mind, lines you liked, why this score and a line for
+  your story. The rest is behind **Settings → Advanced logging**, off by default: the other scores (Engaging,
+  Memorable, Direction…) and how you watched, going in and what it asks of you. A watch that already has any of
+  those still shows them when you edit it, and the title page still shows everything you saved.
+- **Lines are part of the log.** Type a line you liked (and who said it) right in the entry, add another, or say
+  "quote" and the line while you record and it lands there instead of in Thoughts. Lines still sit on the film's
+  page and can still be added from its ⋮.
+- **Rewind** replaces the Lines tab: what you watched **on this day** in earlier years (or that week, when the day
+  itself is empty), your **lines** as the deck of cards with **All** opening every line by film with search, and
+  **your numbers**: films, shows, hours of film, most-watched genres, your busiest month, rewatches, and a bar per
+  year.
+- **Verdict tiers are gone for good.** They'd been hidden since 0.22; now they're deleted from the app, the story
+  card and the analysis export (schema 2). Old verdicts in your data are dropped the next time each watch is saved.
+- The Memorable "Rate how it's stayed" link only shows with Advanced logging on.
+
 ## [0.39.0] - 2026-12-11
 **Lines, reorganised** so it stays tidy as it grows:
 - **A deck of cards** at the top: one line per card, swipe sideways through all of them. The order is dealt fresh

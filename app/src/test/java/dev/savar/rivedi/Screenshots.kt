@@ -140,11 +140,22 @@ class Screenshots {
         ExplorePrefs.reset(); ExplorePrefs.view = ExploreView.STAGE; ExplorePrefs.sort = ExploreSort.MINE; WatchlistPrefs.setMode(ctx, WatchMode.LIST); done()
     }
 
+    /** Rewind (0.40): on this day (a watch two years ago today), the lines deck, your numbers, by year. */
     @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
-    fun bigLines() {
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun bigRewind() {
         big(); keepLines()
-        shot("big_lines_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.LINES) }
+        Store.saveWatch(Watch(id = "twoyears", titleId = Fixtures.bigSeen[3].id, day = java.time.LocalDate.now().minusYears(2).toEpochDay(), scores = mapOf("overall" to 81)))
+        shot("big_rewind_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        done()
+    }
+
+    /** All lines, from Rewind's "All n": the poster grid by film, with search. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
+    fun allLines() {
+        big(); keepLines()
+        shot("all_lines_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.AllLines) }
         done()
     }
 
@@ -172,10 +183,9 @@ class Screenshots {
         Store.saveLine(first.id, Line(id = "m2", text = words[1], createdAt = 1_700_000_000_200L))
     }
 
-    @Test fun linesEmpty() {
-        big()
-        shot("lines_empty_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.LINES) }
-        done()
+    @Test fun rewindEmpty() {
+        Fixtures.seed(); Store.seed(emptyList(), emptyList())
+        shot("rewind_empty_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.REWIND) }
     }
 
     @Test fun bigExploreFilters() {
@@ -325,6 +335,22 @@ class Screenshots {
         shot("log_full_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.interstellar.id, "w1") } }
     }
 
+    /** A new log with Advanced off (the default since 0.40): what and when, one score, the mic, then the optional fields. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2200dp-xxhdpi")
+    fun logQuick() {
+        Fixtures.seed()
+        shot("log_quick_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
+    }
+
+    /** The same with Advanced on: the other scores as chips, going in, how you watched, what it asks of you. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h3400dp-xxhdpi")
+    fun logAdvanced() {
+        Fixtures.seed(); Store.seed(Fixtures.titles, Fixtures.watches, Settings(advanced = true))
+        shot("log_advanced_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
+    }
+
     @Test fun logNewShow() {
         Fixtures.seed()
         shot("log_new_show_light", ThemeMode.LIGHT) { WithNav { LogScreen(Fixtures.arcane.id, null) } }
@@ -361,9 +387,9 @@ class Screenshots {
         val w = Fixtures.watchInterstellar
         val show = Fixtures.watches.first { it.titleId == Fixtures.arcane.id }
         val sinners = Fixtures.watches.first { it.titleId == Fixtures.sinners.id }
-        val all = StoryOptions(tier = true, score = true)
+        val all = StoryOptions(score = true)
         listOf(
-            Triple("story_poster", StoryOptions(StoryTemplate.POSTER, tier = true), Fixtures.interstellar to w),
+            Triple("story_poster", StoryOptions(StoryTemplate.POSTER), Fixtures.interstellar to w),
             Triple("story_ticket", all.copy(template = StoryTemplate.TICKET), Fixtures.interstellar to w),
             Triple("story_placard", all.copy(template = StoryTemplate.PLACARD), Fixtures.interstellar to w),
             Triple("story_ticket_sinners", StoryOptions(StoryTemplate.TICKET), Fixtures.sinners to sinners),

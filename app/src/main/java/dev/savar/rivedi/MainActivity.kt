@@ -26,8 +26,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FormatQuote
-import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.AutoStories
@@ -76,8 +76,9 @@ class RivediApp : Application() {
 enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     DIARY("Diary", Icons.Outlined.AutoStories, Icons.Rounded.AutoStories),
     WATCHLIST("Watchlist", Icons.Outlined.BookmarkBorder, Icons.Rounded.Bookmark),
-    // Explore folded into the Watchlist in 0.38 (its Tonight mode); the third tab is Lines.
-    LINES("Lines", Icons.Outlined.FormatQuote, Icons.Rounded.FormatQuote),
+    // Explore folded into the Watchlist in 0.38 (its Tonight mode). The third tab was Lines (0.38–0.39); since 0.40
+    // it's Rewind, for looking back: on this day, your lines, your numbers.
+    REWIND("Rewind", Icons.Outlined.History, Icons.Rounded.History),
 }
 
 /** Full-screen pages that open over the tabs. */
@@ -93,6 +94,8 @@ sealed interface Route {
     data object PickForLine : Route
     /** One film's lines under one header (0.39). */
     data class FilmLines(val titleId: String) : Route
+    /** Every line, by film, with search (0.40: was the Lines tab). */
+    data object AllLines : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -220,7 +223,7 @@ fun RivediRoot(
                                 when (t) {
                                     Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })
                                     Tab.WATCHLIST -> WatchlistTab(onAdd = { search = SearchFor.WATCHLIST }, onPast = { search = SearchFor.PAST })
-                                    Tab.LINES -> LinesScreen(onPast = { search = SearchFor.PAST })
+                                    Tab.REWIND -> RewindScreen(onPast = { search = SearchFor.PAST })
                                 }
                             }
                         }
@@ -247,6 +250,7 @@ fun RivediRoot(
                                 Route.ExploreFilters -> ExploreFiltersPage()
                                 Route.PickForLine -> PickForLinePage()
                                 is Route.FilmLines -> FilmLinesPage(r.titleId)
+                                Route.AllLines -> LinesScreen()
                             }
                         }
                     }

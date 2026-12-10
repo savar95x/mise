@@ -666,7 +666,7 @@ fun WatchCard(
                         var all by remember(w.id) { mutableStateOf(false) }
                         // Memorable is asked a few days after: a "Rate how it's stayed" link under the pill once the film has settled.
                         val days = if (w.dated) java.time.temporal.ChronoUnit.DAYS.between(w.date, java.time.LocalDate.now()) else -1
-                        val nudge = !w.watching && "memorable" !in w.scores && st.activeAxes.any { it.id == "memorable" } && days in 2..60
+                        val nudge = st.advanced && !w.watching && "memorable" !in w.scores && st.activeAxes.any { it.id == "memorable" } && days in 2..60
                         Column {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(

@@ -67,7 +67,6 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
             StoryOptions(
                 template = StoryTemplate.entries.firstOrNull { it.name == prefs.getString("template", null) } ?: StoryTemplate.POSTER,
                 count = prefs.getBoolean("count", true),
-                tier = prefs.getBoolean("tier", false),
                 score = prefs.getBoolean("score", false),
                 how = prefs.getBoolean("setup", true),
                 line = prefs.getBoolean("line", true),
@@ -76,7 +75,7 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
     }
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(opt) {
-        prefs.edit().putString("template", opt.template.name).putBoolean("count", opt.count).putBoolean("tier", opt.tier).putBoolean("score", opt.score)
+        prefs.edit().putString("template", opt.template.name).putBoolean("count", opt.count).putBoolean("score", opt.score)
             .putBoolean("setup", opt.how).putBoolean("line", opt.line).apply()
         bmp = Story.render(ctx, t, w, opt)
     }

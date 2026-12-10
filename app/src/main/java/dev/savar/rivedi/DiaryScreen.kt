@@ -258,7 +258,7 @@ private fun DiaryBody(
                         if (watching.isNotEmpty()) diaryGroup(ix, "Watching", "Watching", watching, view)
                         groups.forEach { (label, ws) -> diaryGroup(ix, label, shortMark(label, ws), ws, view) }
                     } else {
-                        groups.forEach { (label, ws) -> diaryGroup(ix, label, label, ws, view, showTier = false) }
+                        groups.forEach { (label, ws) -> diaryGroup(ix, label, label, ws, view, byDate = false) }
                     }
                 }
                 FastScroller(list, { marks.marks.at(it) })
@@ -288,20 +288,20 @@ private fun shortMark(label: String, ws: List<Watch>): String {
  * it. Rows are the familiar tonal group (big corners at the ends, small between), one list item each so a month of
  * fifty watches scrolls as smoothly as one of five.
  */
-private fun diaryGroup(ix: Indexer, label: String, mark: String, list: List<Watch>, view: DiaryView, showTier: Boolean = true) {
+private fun diaryGroup(ix: Indexer, label: String, mark: String, list: List<Watch>, view: DiaryView, byDate: Boolean = true) {
     val rows = list.mapNotNull { w -> Store.title(w.titleId)?.let { it to w } }
     if (rows.isEmpty()) return
     ix.header("h:$label", mark) { GroupHeading(label) }
     when (view) {
         DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 12.dp) { (t, w), m ->
             val nav = LocalNav.current
-            PosterCell(t, w, showTier, m) { nav.open(Route.TitlePage(t.id)) }
+            PosterCell(t, w, byDate, m) { nav.open(Route.TitlePage(t.id)) }
         }
         DiaryView.LIST -> rows.forEachIndexed { i, (t, w) ->
             ix.item("$label:" + w.id) {
                 val nav = LocalNav.current
                 Box(Modifier.padding(bottom = if (i == rows.lastIndex) 0.dp else ListGap)) {
-                    DiaryRow(t, w, showTier, shape = groupShape(i, rows.size)) { nav.open(Route.TitlePage(t.id)) }
+                    DiaryRow(t, w, byDate, shape = groupShape(i, rows.size)) { nav.open(Route.TitlePage(t.id)) }
                 }
             }
         }
@@ -312,7 +312,7 @@ private fun diaryGroup(ix: Indexer, label: String, mark: String, list: List<Watc
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = groupShape(i, rows.size),
                     modifier = Modifier.fillMaxWidth().padding(bottom = if (i == rows.lastIndex) 0.dp else 2.dp),
-                ) { CompactRow(t, w, showTier) { nav.open(Route.TitlePage(t.id)) } }
+                ) { CompactRow(t, w, byDate) { nav.open(Route.TitlePage(t.id)) } }
             }
         }
     }
@@ -326,19 +326,18 @@ private fun GroupHeading(label: String) {
     }
 }
 
-/** The headline score, unnamed: "7.1" (empty when unrated). [showTier] is kept for callers (verdicts were retired in 0.22). */
+/** The headline score, unnamed: "7.1" (empty when unrated). */
 @Composable
-@Suppress("UNUSED_PARAMETER")
-private fun verdictLine(w: Watch, showTier: Boolean): String = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
+private fun scoreLine(w: Watch): String = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
 
 /** A paper-diary line: the day on the left, the title, the verdict on the right. */
 @Composable
-private fun CompactRow(t: Title, w: Watch, showTier: Boolean, onClick: () -> Unit) {
+private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit) {
     // Sorted by rating, the score leads (0.34: the owner found a full date in the block messy there): the score in
     // the block on the left, where the day is when sorted by date, and the month it was watched, quiet, on the right.
-    val byRating = !showTier
+    val byRating = !byDate
     val scheme = MaterialTheme.colorScheme
-    val v = verdictLine(w, showTier)
+    val v = scoreLine(w)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -394,10 +393,10 @@ internal fun monthOf(w: Watch): String? = when {
  * date, under its month heading; the month and year when sorted by rating).
  */
 @Composable
-private fun PosterCell(t: Title, w: Watch, showTier: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val v = verdictLine(w, showTier)
-    val byRating = !showTier
+    val v = scoreLine(w)
+    val byRating = !byDate
     // Rounded like the poster on top, barely at the foot, with room under the last line so nothing is clipped.
     Column(modifier.clip(RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)).clickable(onClick = onClick).padding(bottom = 6.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -466,7 +465,7 @@ private fun Stat(n: Int, label: String, modifier: Modifier) {
 }
 
 @Composable
-fun DiaryRow(t: Title, w: Watch, showTier: Boolean = true, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp), onClick: () -> Unit) {
+fun DiaryRow(t: Title, w: Watch, byDate: Boolean = true, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp), onClick: () -> Unit) {
     val rewatch = (w.id in Store.rewatchIds())
     Pill(onClick = onClick, shape = shape) {
         Poster(t, 52.dp, corner = 12.dp, showName = false)
@@ -477,7 +476,7 @@ fun DiaryRow(t: Title, w: Watch, showTier: Boolean = true, shape: androidx.compo
                 listOfNotNull(
                     // In "Earlier" and "Sometime in 2019" the group already says when.
                     (if (w.watching) "Since " + Fmt.day(w.date) else Fmt.day(w.date)).takeIf { w.dated }
-                        ?: w.date.year.toString().takeIf { w.precision == Precision.YEAR && !showTier },
+                        ?: w.date.year.toString().takeIf { w.precision == Precision.YEAR && !byDate },
                     Fmt.scope(w).takeIf { t.kind == Kind.TV && it.isNotBlank() },
                     "Rewatch".takeIf { rewatch },
                 ).joinToString(" · ").ifBlank { t.year?.toString() ?: t.kind.label },
@@ -487,7 +486,7 @@ fun DiaryRow(t: Title, w: Watch, showTier: Boolean = true, shape: androidx.compo
                 overflow = TextOverflow.Ellipsis,
             )
             // The headline score, in the accent: "7.1".
-            val verdict = verdictLine(w, showTier)
+            val verdict = scoreLine(w)
             if (verdict.isNotBlank()) Text(verdict, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
         if (w.memos.isNotEmpty()) {

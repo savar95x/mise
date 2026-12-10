@@ -28,7 +28,7 @@ object Fixtures {
     val titles = listOf(interstellar, dunkirk, sinners, arcane, shutter, godfather, odyssey, samurai, severance, chinatown, andor, poets, darkKnight)
 
     val watchInterstellar = Watch(
-        id = "w1", titleId = interstellar.id, day = day(0), tier = Tier.ALL_TIME,
+        id = "w1", titleId = interstellar.id, day = day(0),
         scores = mapOf("overall" to 94, "engagement" to 90, "memorable" to 100, "direction" to 95, "score" to 100),
         context = mapOf("screen" to "4k_oled_tv", "sound" to "headphones", "light" to "dark", "company" to "alone", "attention" to "uninterrupted"),
         wanted = "blown_away", energy = "tired", effort = "demanding", bestWith = "a_cinema",
@@ -40,16 +40,16 @@ object Fixtures {
     )
 
     val watches = listOf(
-        Watch(id = "w0", titleId = interstellar.id, day = day(400), tier = Tier.ALL_TIME, createdAt = 1),
+        Watch(id = "w0", titleId = interstellar.id, day = day(400), createdAt = 1),
         watchInterstellar,
-        Watch(id = "w2", titleId = sinners.id, day = day(3), tier = Tier.GREAT, context = mapOf("screen" to "cinema", "sound" to "cinema", "company" to "friends"), scores = mapOf("overall" to 88), line = "Go in loud.", thoughts = "Loud, sweaty, alive.", createdAt = 2),
-        Watch(id = "w3", titleId = arcane.id, day = day(9), seasons = listOf(2), tier = Tier.ALL_TIME, createdAt = 4),
-        Watch(id = "w3a", titleId = arcane.id, day = day(30), seasons = listOf(1), tier = Tier.GREAT, createdAt = 3),
+        Watch(id = "w2", titleId = sinners.id, day = day(3), context = mapOf("screen" to "cinema", "sound" to "cinema", "company" to "friends"), scores = mapOf("overall" to 88), line = "Go in loud.", thoughts = "Loud, sweaty, alive.", createdAt = 2),
+        Watch(id = "w3", titleId = arcane.id, day = day(9), seasons = listOf(2), createdAt = 4),
+        Watch(id = "w3a", titleId = arcane.id, day = day(30), seasons = listOf(1), createdAt = 3),
         Watch(id = "w6", titleId = andor.id, day = day(5), seasons = listOf(2), episodes = "Ep 1–6", watching = true, createdAt = 7),
-        Watch(id = "w7", titleId = poets.id, day = java.time.LocalDate.of(2019, 1, 1).toEpochDay(), precision = Precision.YEAR, tier = Tier.GREAT, createdAt = 8),
+        Watch(id = "w7", titleId = poets.id, day = java.time.LocalDate.of(2019, 1, 1).toEpochDay(), precision = Precision.YEAR, createdAt = 8),
         Watch(id = "w8", titleId = darkKnight.id, day = 0, precision = Precision.UNKNOWN, createdAt = 9),
-        Watch(id = "w4", titleId = dunkirk.id, day = day(40), tier = Tier.GREAT, scores = mapOf("overall" to 85), createdAt = 5),
-        Watch(id = "w5", titleId = shutter.id, day = day(44), tier = Tier.GOOD, scores = mapOf("overall" to 80), createdAt = 6),
+        Watch(id = "w4", titleId = dunkirk.id, day = day(40), scores = mapOf("overall" to 85), createdAt = 5),
+        Watch(id = "w5", titleId = shutter.id, day = day(44), scores = mapOf("overall" to 80), createdAt = 6),
     )
 
     fun seed() {
@@ -152,33 +152,33 @@ object Fixtures {
     val bigWatches by lazy {
         val t = bigSeen.associateBy { it.name }
         var c = 0L
-        fun w(name: String, daysAgo: Long, tier: Tier?, score: Int? = null, vararg ctx: Pair<String, String>, seasons: List<Int> = emptyList(), watching: Boolean = false, memo: Boolean = false, precision: Precision = Precision.DAY, notes: String = "") =
-            Watch(id = "b${++c}", titleId = t.getValue(name).id, day = d(daysAgo), tier = tier, scores = score?.let { mapOf("overall" to it) } ?: emptyMap(),
+        fun w(name: String, daysAgo: Long, score: Int? = null, vararg ctx: Pair<String, String>, seasons: List<Int> = emptyList(), watching: Boolean = false, memo: Boolean = false, precision: Precision = Precision.DAY, notes: String = "") =
+            Watch(id = "b${++c}", titleId = t.getValue(name).id, day = d(daysAgo), scores = score?.let { mapOf("overall" to it) } ?: emptyMap(),
                 context = ctx.toMap(), seasons = seasons, watching = watching, precision = precision, thoughts = notes,
                 memos = if (memo) listOf(Memo("x.m4a", 90_000, 0)) else emptyList(), createdAt = c)
         listOf(
-            w("Andor", 3, null, null, "company" to "alone", seasons = listOf(2), watching = true),
-            w("Interstellar", 0, Tier.ALL_TIME, 94, "company" to "alone", "screen" to "4k_oled_tv", memo = true, notes = "The docking scene, again."),
-            w("Sinners", 3, Tier.GREAT, 88, "company" to "friends", "screen" to "cinema"),
-            w("The Fugitive", 3, Tier.GOOD, 77, "company" to "alone", "screen" to "laptop"),
-            w("Arcane", 9, Tier.ALL_TIME, 95, "company" to "partner", seasons = listOf(2), memo = true),
-            w("Dune: Part Two", 16, Tier.GREAT, 89, "company" to "friends", "screen" to "imax"),
-            w("Black Panther", 22, Tier.GOOD, 75, "company" to "alone", "screen" to "laptop"),
-            w("Shutter Island", 30, Tier.GOOD, 80, "company" to "alone"),
-            w("Dunkirk", 40, Tier.GREAT, 85, "company" to "alone", "screen" to "4k_oled_tv", memo = true),
-            w("Past Lives", 47, Tier.GREAT, 86, "company" to "partner"),
-            w("Arcane", 55, Tier.GREAT, 87, "company" to "partner", seasons = listOf(1)),
-            w("Top Gun: Maverick", 63, Tier.FINE, 68, "company" to "family", "screen" to "4k_oled_tv"),
-            w("Oppenheimer", 80, Tier.ALL_TIME, 92, "company" to "friends", "screen" to "imax", memo = true),
-            w("Everything Everywhere All at Once", 98, Tier.MISS, 55, "company" to "friends"),
-            w("Succession", 130, Tier.ALL_TIME, 93, "company" to "alone", seasons = listOf(1, 2, 3, 4)),
-            w("The Pianist", 170, Tier.GREAT, 87, "company" to "alone"),
-            w("Inception", 220, Tier.GREAT, 88, "company" to "friends"),
-            w("The Dark Knight", 260, Tier.ALL_TIME, 91, "company" to "friends"),
-            w("Interstellar", 400, Tier.ALL_TIME, 95, "company" to "alone", "screen" to "imax"),
-            w("Eternal Sunshine of the Spotless Mind", 430, Tier.GREAT, 86, "company" to "alone"),
-            w("Inception", 520, Tier.GOOD, 82, "company" to "alone", "screen" to "laptop"),
-            w("Dead Poets Society", 0, Tier.GREAT, null, precision = Precision.UNKNOWN),
+            w("Andor", 3, null, "company" to "alone", seasons = listOf(2), watching = true),
+            w("Interstellar", 0, 94, "company" to "alone", "screen" to "4k_oled_tv", memo = true, notes = "The docking scene, again."),
+            w("Sinners", 3, 88, "company" to "friends", "screen" to "cinema"),
+            w("The Fugitive", 3, 77, "company" to "alone", "screen" to "laptop"),
+            w("Arcane", 9, 95, "company" to "partner", seasons = listOf(2), memo = true),
+            w("Dune: Part Two", 16, 89, "company" to "friends", "screen" to "imax"),
+            w("Black Panther", 22, 75, "company" to "alone", "screen" to "laptop"),
+            w("Shutter Island", 30, 80, "company" to "alone"),
+            w("Dunkirk", 40, 85, "company" to "alone", "screen" to "4k_oled_tv", memo = true),
+            w("Past Lives", 47, 86, "company" to "partner"),
+            w("Arcane", 55, 87, "company" to "partner", seasons = listOf(1)),
+            w("Top Gun: Maverick", 63, 68, "company" to "family", "screen" to "4k_oled_tv"),
+            w("Oppenheimer", 80, 92, "company" to "friends", "screen" to "imax", memo = true),
+            w("Everything Everywhere All at Once", 98, 55, "company" to "friends"),
+            w("Succession", 130, 93, "company" to "alone", seasons = listOf(1, 2, 3, 4)),
+            w("The Pianist", 170, 87, "company" to "alone"),
+            w("Inception", 220, 88, "company" to "friends"),
+            w("The Dark Knight", 260, 91, "company" to "friends"),
+            w("Interstellar", 400, 95, "company" to "alone", "screen" to "imax"),
+            w("Eternal Sunshine of the Spotless Mind", 430, 86, "company" to "alone"),
+            w("Inception", 520, 82, "company" to "alone", "screen" to "laptop"),
+            w("Dead Poets Society", 0, null, precision = Precision.UNKNOWN),
         )
     }
 

@@ -117,25 +117,24 @@ internal fun deal(all: List<Pair<Title, Line>>, seed: Int): List<Pair<Title, Lin
     all.sortedBy { it.second.id }.shuffled(Random(seed))
 
 /**
- * Lines (0.38, reorganised in 0.39 when six lines already read as a wall of text): a deck of cards at the top,
- * one line each, swiped sideways; then the films as a poster grid, each with its count, opening that film's
- * lines under one header. Typing in the search turns the screen into a flat list of the lines that match.
+ * All your lines (0.38 as a tab; a page since 0.40, opened from Rewind, which holds the deck): the films as a
+ * poster grid, each with its count, opening that film's lines under one header. Typing in the search turns the
+ * page into a flat list of the lines that match.
  */
 @Composable
-fun LinesScreen(onPast: () -> Unit) {
+fun LinesScreen() {
     val nav = LocalNav.current
     val all = remember(Store.titles) { Store.lines() }
     val q = Query(LinesPrefs.query)
     val shown = remember(all, LinesPrefs.query) {
         if (q.blank) all else all.filter { (t, l) -> q.hits(haystack(listOf(l.text, l.who, l.note, t.name))) }
     }
-    val deck = remember(all, LinesPrefs.seed) { deal(all, LinesPrefs.seed) }
     val films = remember(all) { linesByFilm(all) }
     var editing by remember { mutableStateOf<Pair<Title, Line>?>(null) }
     editing?.let { (t, l) -> LineDialog(t, l, onDismiss = { editing = null }) { Store.saveLine(t.id, it); editing = null } }
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
-        Page("Lines", actions = { TabMenu(onPast) }) { pad ->
+        Page("Lines", onBack = { nav.back() }) { pad ->
             LazyColumn(
                 Modifier.fillMaxSize().padding(pad),
                 state = rememberLazyListState(),
@@ -146,7 +145,7 @@ fun LinesScreen(onPast: () -> Unit) {
                         Empty(
                             Icons.Rounded.FormatQuote,
                             "No lines yet",
-                            "Keep the lines that stayed with you. Pick a film, or open one and choose Add a line from its menu.",
+                            "Keep the lines that stayed with you when you log, or add one here.",
                             "Add a line",
                             { nav.open(Route.PickForLine) },
                         )
@@ -161,13 +160,12 @@ fun LinesScreen(onPast: () -> Unit) {
                     )
                 }
                 if (q.blank) {
-                    item("deck") { Deck(deck) { t -> nav.open(Route.FilmLines(t.id)) } }
                     item("films") {
                         Text(
                             if (films.size == 1) "By film" else "By film · ${films.size}",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 16.dp, top = 28.dp, bottom = 12.dp),
+                            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp),
                         )
                     }
                     films.chunked(3).forEach { row ->
@@ -216,7 +214,7 @@ internal val QuoteFont = FontFamily(
 
 /** One line per card, swiped sideways; the next card peeks in from the right. Tap for that film's lines. */
 @Composable
-private fun Deck(deck: List<Pair<Title, Line>>, onOpen: (Title) -> Unit) {
+internal fun Deck(deck: List<Pair<Title, Line>>, onOpen: (Title) -> Unit) {
     val pager = rememberPagerState { deck.size }
     HorizontalPager(
         state = pager,

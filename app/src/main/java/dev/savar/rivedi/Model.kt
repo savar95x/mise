@@ -19,8 +19,11 @@ data class Line(
     val who: String = "",
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis(),
+    /** The watch it was kept with (0.40: lines are a field of the log); "" for lines added on their own. */
+    val watchId: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("text", text).put("who", who).put("note", note).put("createdAt", createdAt)
+        .apply { if (watchId.isNotBlank()) put("watchId", watchId) }
 
     companion object {
         fun fromJson(o: JSONObject) = Line(
@@ -29,6 +32,7 @@ data class Line(
             who = o.optString("who"),
             note = o.optString("note"),
             createdAt = o.optLong("createdAt"),
+            watchId = o.optString("watchId"),
         )
     }
 }
@@ -41,18 +45,6 @@ object Critics {
 }
 
 enum class Kind(val label: String, val plural: String) { MOVIE("Film", "Films"), TV("Show", "Shows") }
-
-/**
- * A verdict that isn't a number. "Great in its lane" is how a niche film can be loved without being put next to
- * Interstellar; "All-time" is kept for the ones that are.
- */
-enum class Tier(val label: String) {
-    ALL_TIME("All-time"),
-    GREAT("Great in its lane"),
-    GOOD("Good"),
-    FINE("Fine"),
-    MISS("Not for me"),
-}
 
 /**
  * A score you rate films on (Settings → Scores), 1–10. Built-ins have fixed ids; ones you add are "c:<uuid>".
@@ -309,7 +301,6 @@ data class Watch(
     val whole: Boolean = false, // shows: the whole thing
     val episodes: String = "", // shows: optional note, "Ep 1–4", "finale"
     val watching: Boolean = false, // shows: still in progress
-    val tier: Tier? = null,
     val scores: Map<String, Int> = emptyMap(), // AxisDef id → tenths, 0..100 (77 = 7.7); missing = not rated
     val scoredAt: Map<String, Long> = emptyMap(), // AxisDef id → when that score was last set; missing for pre-0.16 scores
     val context: Map<String, String> = emptyMap(), // Dimension id → option key ("light" → "dark"), see [Opts]
@@ -336,7 +327,6 @@ data class Watch(
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("titleId", titleId).put("day", day).put("precision", precision.name)
         .put("seasons", JSONArray(seasons)).put("whole", whole).put("episodes", episodes).put("watching", watching)
-        .putOpt("tier", tier?.name)
         .put("scores10", JSONObject().apply { scores.forEach { (k, v) -> put(k, v) } })
         // Decimals too, for a while (until 0.18): a phone still on 0.15 reads only these, and would take 77 for 10.
         .put("scores", JSONObject().apply { scores.forEach { (k, v) -> put(k, v / 10.0) } })
@@ -357,7 +347,7 @@ data class Watch(
             whole = o.optBoolean("whole"),
             episodes = o.optString("episodes").ifBlank { o.optString("season") }, // 0.1–0.2 called it "season"
             watching = o.optBoolean("watching"),
-            tier = o.optString("tier").takeIf { it.isNotBlank() }?.let { n -> Tier.entries.firstOrNull { it.name == n } },
+            // "tier" (verdicts, retired in 0.22, deleted in 0.40) is ignored if an old file still has it.
             // Since 0.16, whole tenths in "scores10". Before: decimals in "scores", 1–10 (halves until 0.13, tenths
             // since), and before 0.6 the keys were enum names.
             scores = o.optJSONObject("scores10")?.let { s -> s.keys().asSequence().associateWith { Scores.clamp(s.getInt(it)) } }

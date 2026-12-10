@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -166,19 +167,28 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
 
             Group("Journal") {
                 item {
-                    NavRow(Icons.Rounded.Tune, "Scores", s.activeAxes.let { a -> if (a.isEmpty()) "None" else "${a.first().label} first · ${a.size} on" }) { nav.open(Route.ScoresPage) }
-                }
-                item {
-                    NavRow(Icons.Rounded.Weekend, "How you watch", if (s.presets.isEmpty()) "" else "${s.presets.size} saved ${if (s.presets.size == 1) "setup" else "setups"}") {
-                        nav.open(Route.WatchingPage)
-                    }
-                }
-                item {
                     NavRow(
                         Icons.Rounded.Language,
                         "Transcription language",
                         SPEECH_LANGS.firstOrNull { it.first == s.speechLang }?.second ?: s.speechLang,
                     ) { langDialog = true }
+                }
+                // Off by default (0.40): a log is the headline score and your voice. On, it also asks for the other
+                // scores and how you watched, and their settings appear here.
+                item {
+                    SwitchRow("Advanced logging", s.advanced, icon = Icons.Rounded.Layers, summary = "More scores, how you watched") { on ->
+                        Store.updateSettings(ctx) { it.copy(advanced = on) }
+                    }
+                }
+                if (s.advanced) {
+                    item {
+                        NavRow(Icons.Rounded.Tune, "Scores", s.activeAxes.let { a -> if (a.isEmpty()) "None" else "${a.first().label} first · ${a.size} on" }) { nav.open(Route.ScoresPage) }
+                    }
+                    item {
+                        NavRow(Icons.Rounded.Weekend, "How you watch", if (s.presets.isEmpty()) "" else "${s.presets.size} saved ${if (s.presets.size == 1) "setup" else "setups"}") {
+                            nav.open(Route.WatchingPage)
+                        }
+                    }
                 }
             }
 

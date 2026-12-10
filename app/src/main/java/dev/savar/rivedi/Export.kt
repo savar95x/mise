@@ -14,7 +14,7 @@ import java.time.Instant
  * docs/export-schema.md, and bump [SCHEMA] with any change that breaks a reader.
  */
 object Export {
-    const val SCHEMA = 1
+    const val SCHEMA = 2 // 2 (app 0.40): verdict tiers deleted (`tiers`, `tier`); lines gain `watchId`
 
     fun fileName(): String = "Rivedi-export-" + java.time.LocalDate.now() + ".json"
 
@@ -47,7 +47,6 @@ object Export {
             .put("exportedAt", iso(now)).put("app", app)
             .put("scoreScale", JSONObject().put("version", Scores.SCALE_VERSION).put("unit", "tenths").put("min", 0).put("max", 100))
             .put("axes", JSONArray(settings.axes.map { JSONObject().put("id", it.id).put("label", it.label).put("on", it.on).put("custom", it.custom) }))
-            .put("tiers", JSONArray(Tier.entries.mapIndexed { i, t -> JSONObject().put("key", t.name).put("label", t.label).put("rank", i + 1) }))
             .put("titles", JSONArray(live.sortedBy { it.name.lowercase() }.map { t ->
                 JSONObject()
                     .put("id", t.id).put("kind", t.kind.name).put("name", t.name)
@@ -58,7 +57,7 @@ object Export {
                     .put("credit", t.credit.ifBlank { null } ?: JSONObject.NULL)
                     .put("peopleQids", JSONArray(t.people))
                     .put("genres", JSONArray(t.genres)).put("countries", JSONArray(t.countries)).put("languages", JSONArray(t.languages))
-                    .put("lines", JSONArray(t.lines.map { JSONObject().put("text", it.text).put("who", it.who).put("note", it.note).put("savedAt", iso(it.createdAt)) }))
+                    .put("lines", JSONArray(t.lines.map { JSONObject().put("text", it.text).put("who", it.who).put("note", it.note).put("savedAt", iso(it.createdAt)).put("watchId", it.watchId.ifBlank { null } ?: JSONObject.NULL) }))
                     .put("runtimeMin", t.runtime ?: JSONObject.NULL).put("seasons", t.seasons ?: JSONObject.NULL)
                     .put("onWatchlistSince", t.watchlistAt?.let(::iso) ?: JSONObject.NULL)
                     .put("updatedAt", iso(t.updatedAt))
@@ -77,7 +76,6 @@ object Export {
                     .put("watchNumber", n).put("isRewatch", n > 1)
                     .put("isBackfill", w.backfill).put("scaleVersion", w.scaleVersion)
                     .put("stillWatching", w.watching)
-                    .put("tier", w.tier?.name ?: JSONObject.NULL)
                     .put("overall", w.scores["overall"] ?: JSONObject.NULL)
                     .put("engagement", w.scores["engagement"] ?: JSONObject.NULL)
                     .put("memorable", w.scores["memorable"] ?: JSONObject.NULL)

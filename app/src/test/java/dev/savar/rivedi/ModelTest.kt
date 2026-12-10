@@ -2,6 +2,7 @@ package dev.savar.rivedi
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -251,7 +252,6 @@ class ModelTest {
         assertEquals(emptyMap<String, Long>(), w.scoredAt) // no made-up rating times
         assertEquals(mapOf("screen" to "4k_oled_tv", "light" to "dim_warm", "company" to "partner", "place" to "Grandma's"), w.context)
         assertEquals(listOf("blown_away", "tired", "demanding", "a_cinema"), listOf(w.wanted, w.energy, w.effort, w.bestWith))
-        assertEquals(Tier.GREAT, w.tier)
         assertEquals(1, w.scaleVersion)
         assertEquals(listOf(Memo("a.ogg", 5, 6)), w.memos)
         assertEquals(1765000000001, w.updatedAt) // reading never touches updatedAt, so nothing re-uploads
@@ -405,14 +405,15 @@ class ModelTest {
         val ws = Fixtures.watches + Watch(id = "gone", titleId = Fixtures.dunkirk.id, deleted = true)
         val o = Export.json(Fixtures.titles, ws, Settings(), 0, "0.16.0")
         assertEquals("rivedi-export", o.getString("schema"))
-        assertEquals(1, o.getInt("schemaVersion"))
+        assertEquals(2, o.getInt("schemaVersion"))
         val watches = o.getJSONArray("watches")
         assertEquals(Fixtures.watches.size, watches.length())
         val all = (0 until watches.length()).map { watches.getJSONObject(it) }
         val w1 = all.first { it.getString("id") == "w1" }
         assertEquals(94, w1.getInt("overall")); assertEquals(100, w1.getInt("memorable"))
         assertTrue(w1.isNull("overallRatedAt"))
-        assertEquals("ALL_TIME", w1.getString("tier"))
+        assertFalse(w1.has("tier")) // verdict tiers deleted in 0.40 (schema 2)
+        assertFalse(o.has("tiers"))
         assertEquals("dark", w1.getJSONObject("context").getString("light"))
         // Interstellar: w0 (400 days ago) is the first watch, w1 the rewatch.
         assertEquals(2, w1.getInt("watchNumber")); assertTrue(w1.getBoolean("isRewatch"))
@@ -612,7 +613,7 @@ class ModelTest {
         val note = "Thought about the score and the way the third act lands; the cinematography carried the quiet parts. ".repeat(20)
         val start = java.time.LocalDate.of(2010, 1, 1).toEpochDay()
         val watches = (0 until 6000).map { i ->
-            Watch(id = "w$i", titleId = "t${rnd.nextInt(3000)}", day = start + rnd.nextInt(6000), tier = Tier.entries[i % 5],
+            Watch(id = "w$i", titleId = "t${rnd.nextInt(3000)}", day = start + rnd.nextInt(6000),
                 scores = mapOf("overall" to 50 + i % 50), context = mapOf("company" to "alone", "screen" to "laptop"), thoughts = note, createdAt = i.toLong())
         }
         Store.seed(titles, watches)
@@ -663,15 +664,15 @@ class ModelTest {
     @Test fun rankingByScoreBands() {
         val d = java.time.LocalDate.of(2026, 12, 1).toEpochDay()
         val ws = listOf(
-            Watch(id = "a", titleId = "a", day = d, tier = Tier.ALL_TIME, scores = mapOf("overall" to 70)),
+            Watch(id = "a", titleId = "a", day = d, scores = mapOf("overall" to 70)),
             Watch(id = "b", titleId = "b", day = d, scores = mapOf("overall" to 85)),
             Watch(id = "c", titleId = "c", day = d, scores = mapOf("overall" to 95)),
-            Watch(id = "d", titleId = "d", day = d, tier = Tier.ALL_TIME),
+            Watch(id = "d", titleId = "d", day = d),
             Watch(id = "e", titleId = "e", day = d, scores = mapOf("overall" to 64)),
         )
         val g = groupByRating(ws, "overall")
         assertEquals(listOf("Great", "Decent", "Weak", "Unrated"), g.map { it.first })
-        assertEquals(listOf("c", "b"), g[0].second.map { it.id }) // a verdict alone no longer ranks anything
+        assertEquals(listOf("c", "b"), g[0].second.map { it.id }) // only the score ranks
         assertEquals(Band.HIGH, Band.of(75)); assertEquals(Band.MID, Band.of(74)); assertEquals(Band.NONE, Band.of(null))
     }
 
@@ -742,4 +743,73 @@ class ModelTest {
         assertEquals("On your watchlist since 1 June 2025 · a year and a half", Fmt.waiting(at(java.time.LocalDate.of(2025, 6, 1)), today))
         assertEquals("On your watchlist since 1 January 2023 · 3 years", Fmt.waiting(at(java.time.LocalDate.of(2023, 1, 1)), today))
     }
+
+    // ---------- 0.40: Rewind, lines in the log, Advanced ----------
+
+    @Test fun rewindOnThisDay() {
+        val today = java.time.LocalDate.of(2026, 12, 11)
+        fun w(id: String, date: java.time.LocalDate, p: Precision = Precision.DAY, watching: Boolean = false) =
+            Watch(id = id, titleId = "t", day = date.toEpochDay(), precision = p, watching = watching)
+        val ws = listOf(
+            w("a", today.minusYears(1)), w("b", today.minusYears(3)), w("now", today),
+            w("yr", java.time.LocalDate.of(2024, 1, 1), Precision.YEAR), w("on", today.minusYears(2), watching = true),
+            w("near", today.minusYears(1).plusDays(2)),
+        )
+        val d = Rewind.onThisDay(ws, today)
+        assertTrue(d.exact)
+        assertEquals(listOf("a", "b"), d.watches.map { it.id }) // this year, year-only and in-progress don't count
+        // Nothing on the day: falls back to the same week in earlier years.
+        val week = Rewind.onThisDay(ws.filter { it.id == "near" || it.id == "now" }, today)
+        assertFalse(week.exact)
+        assertEquals(listOf("near"), week.watches.map { it.id })
+        assertEquals("A year ago", Rewind.yearsAgo(ws[0], today)); assertEquals("3 years ago", Rewind.yearsAgo(ws[1], today))
+        // 29 Feb in a leap year lands on 28 Feb, still within the week of 1 March.
+        val leap = Rewind.onThisDay(listOf(w("leap", java.time.LocalDate.of(2024, 2, 29))), java.time.LocalDate.of(2026, 3, 1))
+        assertFalse(leap.exact); assertEquals(listOf("leap"), leap.watches.map { it.id })
+    }
+
+    @Test fun rewindNumbers() {
+        val f = Title(id = "f", kind = Kind.MOVIE, name = "F", runtime = 150, genres = listOf("Drama"))
+        val g = Title(id = "g", kind = Kind.MOVIE, name = "G", runtime = 90, genres = listOf("War film"))
+        val s = Title(id = "s", kind = Kind.TV, name = "S", runtime = 50, genres = listOf("Drama"))
+        val day = java.time.LocalDate.of(2026, 3, 5).toEpochDay()
+        val ws = listOf(
+            Watch(id = "1", titleId = "f", day = day), Watch(id = "2", titleId = "f", day = day + 40),
+            Watch(id = "3", titleId = "g", day = day - 400), Watch(id = "4", titleId = "s", day = day + 1),
+            Watch(id = "5", titleId = "s", day = day, watching = true),
+        )
+        val n = Rewind.numbers(ws, listOf(f, g, s).associateBy { it.id }, setOf("2"))
+        assertEquals(2, n.films); assertEquals(1, n.shows)
+        assertEquals((150 * 2 + 90) / 60, n.filmHours) // shows left out
+        assertEquals(1, n.rewatches)
+        assertEquals(listOf(2026 to 3, 2025 to 1), n.byYear)
+        assertEquals(listOf("Drama", "War"), n.topGenres)
+        assertEquals(java.time.YearMonth.of(2026, 3) to 2, n.busiest)
+    }
+
+    @Test fun spokenLines() {
+        fun said(seg: String) = SPOKEN_LINE.find(seg)?.groupValues?.get(1)?.replace(END_QUOTE, "")
+        assertEquals("I'm the one who knocks", said("Quote I'm the one who knocks"))
+        assertEquals("do not go gentle", said("quote, do not go gentle end quote"))
+        assertEquals("we were here", said("QUOTE: we were here unquote"))
+        assertEquals(null, said("the quote about the sea was great"))
+        assertEquals(null, said("quoted everywhere"))
+    }
+
+    @Test fun lineKeepsItsWatch() {
+        val l = Line(id = "l", text = "x", watchId = "w9")
+        assertEquals("w9", Line.fromJson(l.toJson()).watchId)
+        assertFalse(Line(id = "m", text = "y").toJson().has("watchId"))
+        assertEquals("", Line.fromJson(JSONObject("""{"id":"o","text":"old"}""")).watchId)
+    }
+
+    @Test fun advancedOffAsksForTheHeadlineOnly() {
+        val s = Settings()
+        assertFalse(s.advanced)
+        assertEquals(listOf("overall"), s.logAxes.map { it.id })
+        assertTrue(Settings(advanced = true).logAxes.size > 1)
+        // Old files with a verdict still read.
+        assertEquals(77, Watch.fromJson(JSONObject(v015)).scores["overall"])
+    }
 }
+
