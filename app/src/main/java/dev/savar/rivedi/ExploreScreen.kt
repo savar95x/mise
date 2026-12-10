@@ -402,9 +402,9 @@ private fun Choices() {
         MenuChip(p.seen.label, p.seen != Seen.ALL, Seen.entries.map { it.label to { p.seen = it } }, Seen.entries.indexOf(p.seen))
         val kinds = listOf<Kind?>(null, Kind.MOVIE, Kind.TV)
         MenuChip(
-            when (p.kind) { null -> "Films and shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" },
+            when (p.kind) { null -> "Films & shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" },
             p.kind != null,
-            kinds.map { k -> (when (k) { null -> "Films and shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) to { p.kind = k } },
+            kinds.map { k -> (when (k) { null -> "Films & shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) to { p.kind = k } },
             kinds.indexOf(p.kind),
         )
         // Time and years live on their own page (0.29: the owner wanted no sliders on Explore); this chip says how many are set.
@@ -414,7 +414,6 @@ private fun Choices() {
             selected = set > 0,
             onClick = { nav.open(Route.ExploreFilters) },
             label = { Text(if (set > 0) "Filters · $set" else "Filters") },
-            trailingIcon = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp)) },
         )
         val narrowing = p.seen != Seen.NOT_SEEN || p.kind != null || p.genres.isNotEmpty() || p.stop != TIME_STOPS.lastIndex || p.decades.isNotEmpty() || p.query.isNotBlank()
         AnimatedVisibility(narrowing, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
