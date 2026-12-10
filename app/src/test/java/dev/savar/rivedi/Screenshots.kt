@@ -117,18 +117,18 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
     fun bigExplore() {
-        big(); ExplorePrefs.reset(); WatchlistPrefs.load(ctx); WatchlistPrefs.setMode(ctx, WatchMode.TONIGHT)
-        shot("big_explore_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.setMode(ctx, WatchMode.LIST); done()
+        big(); ExplorePrefs.reset()
+        shot("big_explore_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.Tonight) }
+        done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
     fun bigExplorePicked() {
-        big(); ExplorePrefs.reset(); WatchlistPrefs.load(ctx); WatchlistPrefs.setMode(ctx, WatchMode.TONIGHT)
+        big(); ExplorePrefs.reset()
         ExplorePrefs.genres = setOf("Crime", "Sci-fi"); ExplorePrefs.time = TimeFit.TWO_TO_3H
-        shot("big_explore_picked_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        ExplorePrefs.reset(); WatchlistPrefs.setMode(ctx, WatchMode.LIST); done()
+        shot("big_explore_picked_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.Tonight) }
+        ExplorePrefs.reset(); done()
     }
 
     /** Rewind (0.40): on this day (a watch two years ago today), the lines deck, your numbers, by year. */

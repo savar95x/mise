@@ -2,6 +2,8 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.material.icons.rounded.Theaters
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.ColumnScope
 import android.content.Context
@@ -97,8 +99,6 @@ internal fun nextListSort(current: ListSort, i: Int): ListSort = when {
     else -> LIST_SORTS[i]
 }
 
-/** The Watchlist's two modes (0.38, when Explore folded into it): the list itself, and Tonight, for choosing. */
-enum class WatchMode(val label: String) { LIST("List"), TONIGHT("Tonight") }
 
 /**
  * How the watchlist is laid out (0.41: two views): a row with a small poster (List, the default: you haven't seen
@@ -118,7 +118,6 @@ object WatchlistPrefs {
         private set
     var view by mutableStateOf(ListView.LIST)
         private set
-    var mode by mutableStateOf(WatchMode.LIST)
     private var loaded = false
 
     fun load(ctx: Context) {
@@ -128,13 +127,8 @@ object WatchlistPrefs {
         sort = ListSort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: ListSort.ADDED_NEW
         // Posters by default (0.24): on a watchlist you need them to remember what a film is. "layout" since 0.23.
         view = ListView.entries.firstOrNull { it.name == p.getString("layout", null) } ?: ListView.LIST
-        mode = WatchMode.entries.firstOrNull { it.name == p.getString("mode", null) } ?: WatchMode.LIST
     }
 
-    fun setMode(ctx: Context, m: WatchMode) {
-        mode = m
-        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("mode", m.name).apply()
-    }
 
     fun set(ctx: Context, sort: ListSort = this.sort, view: ListView = this.view) {
         loaded = true
@@ -214,7 +208,7 @@ internal fun monthHeading(at: Long?, today: LocalDate): String {
 }
 
 @Composable
-fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit, header: @Composable () -> Unit = {}) {
+fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     val ctx = LocalContext.current
     remember { WatchlistPrefs.load(ctx) }
     val view = WatchlistPrefs.view
@@ -226,18 +220,28 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit, header: @Composable (
     // The button folds to its icon while you scroll down, like Gmail's Compose.
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
-        Page("Watchlist", actions = { TabMenu(onPast) }) { pad ->
+        val nav = LocalNav.current
+        // Tonight opens as its own page (0.42: the List | Tonight switch is gone); back returns here.
+        Page("Watchlist", actions = {
+            if (all.isNotEmpty()) {
+                FilledTonalButton(onClick = { nav.open(Route.Tonight) }, contentPadding = PaddingValues(start = 12.dp, end = 16.dp), modifier = Modifier.height(36.dp)) {
+                    Icon(Icons.Rounded.Theaters, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Tonight")
+                }
+            }
+            TabMenu(onPast)
+        }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberLazyListState()
                 val marks = remember { MarksRef() }
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = list,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp, top = if (all.isEmpty()) 0.dp else QuickBarSpace),
                 ) {
                     val ix = Indexer(this)
                     marks.marks = ix.marks
-                    ix.item("mode") { header() }
                     if (all.isEmpty()) {
                         ix.item("empty") {
                             Empty(
@@ -249,13 +253,6 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit, header: @Composable (
                             )
                         }
                         return@LazyColumn
-                    }
-                    ix.item("search") {
-                        SearchField(
-                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} titles", Modifier.padding(top = 4.dp, bottom = 8.dp),
-                            options = { close -> WatchlistOptions(close) },
-                            optionsLabel = sort.short,
-                        )
                     }
                     if (searching) ix.item("result") { ResultLine(shown.size, all.size, "titles") }
                     groups.forEach { (heading, titles) ->
@@ -281,6 +278,17 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit, header: @Composable (
                     }
                 }
                 FastScroller(list, { marks.marks.at(it) })
+                // The search bar rides over the list: gone while you scroll down, back as you scroll up (0.42).
+                if (all.isNotEmpty()) {
+                    val atTop by remember { derivedStateOf { !list.canScrollBackward } }
+                    QuickReturnBar(fab.expanded || atTop || searching) {
+                        SearchField(
+                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} titles",
+                            options = { close -> WatchlistOptions(close) },
+                            optionsLabel = sort.short,
+                        )
+                    }
+                }
             }
         }
         if (all.isNotEmpty()) {

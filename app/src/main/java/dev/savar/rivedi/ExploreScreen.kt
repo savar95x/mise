@@ -223,7 +223,8 @@ private class Tick(private val view: android.view.View) {
  * a cylinder; pick how long you have, films or shows, and a mood or two, and the stage reloads. Shuffle spins it.
  */
 @Composable
-fun ExploreScreen(onPast: () -> Unit, header: @Composable () -> Unit = {}) {
+fun ExploreScreen() {
+    val nav = LocalNav.current
     val diary = Store.diary()
     val headline = Store.settings.headline?.id
     val all = remember(Store.titles, diary, headline) { unseen(library(Store.titles.values, diary, headline)) }
@@ -236,15 +237,14 @@ fun ExploreScreen(onPast: () -> Unit, header: @Composable () -> Unit = {}) {
     val narrowed = remember(all, p.kind, p.genres, time) { explore(all, p.genres, time, "", p.kind) }
     val shown = remember(narrowed, p.query) { if (p.query.isBlank()) narrowed else explore(narrowed, emptySet(), query = p.query) }
 
-    // Tonight lives in the Watchlist since 0.38 (the owner found two tabs over one list redundant).
-    Page("Watchlist", actions = { TabMenu(onPast) }) { pad ->
+    // A page of its own since 0.42, opened from the Watchlist's Tonight button (a mode of the tab in 0.38–0.41).
+    Page("Tonight", onBack = { nav.back() }) { pad ->
         val list = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
             state = list,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
         ) {
-            item("mode") { header() }
             if (all.isEmpty()) {
                 item("empty") {
                     Empty(

@@ -59,46 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 
-/**
- * The Watchlist tab (0.38): Explore folded into it, as two modes over the same titles. List is the watchlist as it
- * was (search, sort, views, pinning); Tonight is what Explore was (stage, moods, filters, Surprise me). Nothing
- * from either was dropped. The mode is remembered.
- */
-@Composable
-fun WatchlistTab(onAdd: () -> Unit, onPast: () -> Unit) {
-    val ctx = LocalContext.current
-    remember { WatchlistPrefs.load(ctx) }
-    val header: @Composable () -> Unit = { ModeSwitch(WatchlistPrefs.mode) { WatchlistPrefs.setMode(ctx, it) } }
-    when (WatchlistPrefs.mode) {
-        WatchMode.LIST -> WatchlistScreen(onAdd = onAdd, onPast = onPast, header = header)
-        WatchMode.TONIGHT -> ExploreScreen(onPast = onPast, header = header)
-    }
-}
-
-/** Two soft pills, the chosen one filled: the list itself, or Tonight for choosing. */
-@Composable
-private fun ModeSwitch(mode: WatchMode, onMode: (WatchMode) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WatchMode.entries.forEach { m ->
-            val on = m == mode
-            Surface(
-                onClick = { onMode(m) },
-                shape = CircleShape,
-                color = if (on) scheme.secondaryContainer else scheme.surfaceContainer,
-                contentColor = if (on) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f).height(42.dp),
-            ) {
-                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (m == WatchMode.LIST) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.Theaters, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(m.label, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-    }
-}
-
 /** The lines tab's search, kept while the app is open, and the deck's shuffle for this session. */
 object LinesPrefs {
     var query by mutableStateOf("")

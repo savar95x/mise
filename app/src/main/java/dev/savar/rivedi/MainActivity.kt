@@ -97,6 +97,8 @@ sealed interface Route {
     data object AllLines : Route
     /** A year at a glance, from the Diary's subtitle (0.41). */
     data class YearPage(val year: Int) : Route
+    /** Tonight's stage, from the Watchlist's Tonight button (0.42: a page, no longer a mode of the tab). */
+    data object Tonight : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -223,7 +225,7 @@ fun RivediRoot(
                             AnimatedContent(tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
                                 when (t) {
                                     Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })
-                                    Tab.WATCHLIST -> WatchlistTab(onAdd = { search = SearchFor.WATCHLIST }, onPast = { search = SearchFor.PAST })
+                                    Tab.WATCHLIST -> WatchlistScreen(onAdd = { search = SearchFor.WATCHLIST }, onPast = { search = SearchFor.PAST })
                                     Tab.REWIND -> RewindScreen(onPast = { search = SearchFor.PAST })
                                 }
                             }
@@ -252,6 +254,7 @@ fun RivediRoot(
                                 is Route.FilmLines -> FilmLinesPage(r.titleId)
                                 Route.AllLines -> LinesScreen()
                                 is Route.YearPage -> YearPage(r.year)
+                                Route.Tonight -> ExploreScreen()
                             }
                         }
                     }

@@ -50,7 +50,7 @@ import java.util.Locale
  * else a memory (on this day, or a line you kept), else nothing at all. Pure logic here, tested in ModelTest.
  */
 sealed interface Spot {
-    /** Dismissing hides this exact card for good (a memory only for the day). */
+    /** Dismissing hides this exact action card for good. Memories can't be dismissed (0.42); they rotate daily. */
     val key: String
 
     /** Memorable, a few days on (Advanced logging only: that's where the score lives). */
@@ -206,8 +206,13 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
                     }
                 }
             }
-            IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key) }) {
-                Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp))
+            // Only actions can be closed (0.42): memories aren't a task, they just change each day.
+            if (action) {
+                IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key) }) {
+                    Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp))
+                }
+            } else {
+                Spacer(Modifier.width(12.dp))
             }
         }
     }
@@ -329,12 +334,12 @@ private fun YearStat(n: Int, label: String, modifier: Modifier) {
     }
 }
 
-/** "14 films in 2026", "14 films, 3 shows in 2026", or null with nothing finished this year. */
+/** "14 films in 2026", "12 films · 1 show in 2026", or null with nothing finished this year. */
 internal fun yearLine(films: Int, shows: Int, year: Int): String? {
     if (films == 0 && shows == 0) return null
     val parts = listOfNotNull(
         films.takeIf { it > 0 }?.let { "$it " + if (it == 1) "film" else "films" },
         shows.takeIf { it > 0 }?.let { "$it " + if (it == 1) "show" else "shows" },
     )
-    return parts.joinToString(", ") + " in $year"
+    return parts.joinToString(" · ") + " in $year"
 }

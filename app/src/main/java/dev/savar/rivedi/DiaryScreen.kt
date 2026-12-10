@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -216,18 +217,19 @@ private fun DiaryBody(
 ) {
     val nav = LocalNav.current
     val year = LocalDate.now().year
-    // The year in one line under the title (0.41: the big card never changed what the owner did); it opens the year.
+    // The year in one line at the top of the list (0.41: the big card never changed what the owner did; 0.42: out
+    // of the title bar so it scrolls away); it opens the year.
     val films = Store.countThisYear(Kind.MOVIE, year)
     val shows = Store.countThisYear(Kind.TV, year)
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
-        Page("Diary", subtitle = yearLine(films, shows, year), onSubtitle = { nav.open(Route.YearPage(year)) }, actions = { TabMenu(onPast) }) { pad ->
+        Page("Diary", actions = { TabMenu(onPast) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberLazyListState()
                 val marks = remember { MarksRef() }
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = list,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp, top = if (diary.isEmpty()) 0.dp else QuickBarSpace),
                 ) {
                     val ix = Indexer(this)
                     marks.marks = ix.marks
@@ -246,17 +248,20 @@ private fun DiaryBody(
                         }
                         return@LazyColumn
                     }
-                    // One card slot: something pending, else a memory, else nothing (0.41).
-                    if (!searching) ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 4.dp, bottom = 8.dp)) }
-                    ix.item("search") {
-                        // Short, like the other tabs. Notes and people are still searched.
-                        val titles = remember(diary) { diary.mapTo(HashSet()) { it.titleId }.size }
-                        SearchField(
-                            DiaryPrefs.query, { DiaryPrefs.query = it }, "Search $titles " + if (titles == 1) "title" else "titles",
-                            Modifier.padding(top = 4.dp, bottom = 8.dp),
-                            options = { close -> DiaryOptions(close) },
-                            optionsLabel = sort.short,
-                        )
+                    if (!searching) {
+                        yearLine(films, shows, year)?.let { line ->
+                            ix.item("year") {
+                                Text(
+                                    "$line  ›",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                        // One card slot: something pending, else a memory, else nothing (0.41).
+                        ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 4.dp, bottom = 8.dp)) }
                     }
                     if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
                     if (shown.isEmpty()) return@LazyColumn
@@ -268,6 +273,18 @@ private fun DiaryBody(
                     }
                 }
                 FastScroller(list, { marks.marks.at(it) })
+                // The search bar rides over the list: gone while you scroll down, back as you scroll up (0.42).
+                if (diary.isNotEmpty()) {
+                    val atTop by remember { derivedStateOf { !list.canScrollBackward } }
+                    QuickReturnBar(fab.expanded || atTop || searching) {
+                        val titles = remember(diary) { diary.mapTo(HashSet()) { it.titleId }.size }
+                        SearchField(
+                            DiaryPrefs.query, { DiaryPrefs.query = it }, "Search $titles " + if (titles == 1) "title" else "titles",
+                            options = { close -> DiaryOptions(close) },
+                            optionsLabel = sort.short,
+                        )
+                    }
+                }
             }
         }
         if (diary.isNotEmpty()) {

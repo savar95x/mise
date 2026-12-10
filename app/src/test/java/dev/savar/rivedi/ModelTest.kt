@@ -868,7 +868,7 @@ class ModelTest {
 
     @Test fun diaryYearLine() {
         assertEquals("14 films in 2026", yearLine(14, 0, 2026))
-        assertEquals("1 film, 3 shows in 2026", yearLine(1, 3, 2026))
+        assertEquals("1 film · 3 shows in 2026", yearLine(1, 3, 2026))
         assertEquals(null, yearLine(0, 0, 2026))
     }
 }

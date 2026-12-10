@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.42.0] - 2026-12-11
+- **The Diary's year line** ("12 films · 1 show in 2026 ›") moved out of the title bar to the top of the list, so it
+  scrolls away with it. It still opens the year page.
+- **Memory cards can't be closed:** on this day and the line of the day just change each day. Cards asking you to do
+  something (rate it, finished it) keep their ×.
+- **Search bars hide while you scroll down** and come back as soon as you scroll up, in the Diary and the Watchlist.
+  They stay put while you're searching.
+- **Tonight is its own page.** The List | Tonight switch is gone from the Watchlist; a **Tonight** button at the top
+  opens the stage, and back returns you to the list.
+
 ## [0.41.0] - 2026-12-11
 **Leaner.** At most two views and three sorts on any screen; the defaults are the design.
 - **Diary:** the "2026 so far" card is gone. The year is now one line under the title ("14 films in 2026 ›"); tap

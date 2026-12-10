@@ -470,3 +470,25 @@ private fun ScrollThumb(scrolling: Boolean, total: Int, visible: Int, first: Int
         }
     }
 }
+
+/** Room the quick-return bar takes at the top of a list (its 44 dp field and padding). */
+internal val QuickBarSpace = 56.dp
+
+/**
+ * A bar (the search field) over the top of a list that slides away while you scroll down and comes back as soon as
+ * you scroll up (0.42, the owner's ask), like the folding Log / Add button. The list pads its top by [QuickBarSpace].
+ */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(visible: Boolean, content: @Composable () -> Unit) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible,
+        Modifier.align(Alignment.TopCenter),
+        enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut(),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+        ) { content() }
+    }
+}
+
