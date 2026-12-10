@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.33.0] - 2026-12-10
+- **Explore's stage is far more sensitive.** Sliding on the title now moves one title every 6 dp instead of 18 (three
+  times as fast). A quick fling on the posters can carry the cylinder up to 12 titles instead of stopping after one.
+
 ## [0.32.0] - 2026-12-10
 - **The faintest tick:** Explore's stage now uses the vibrator's "low tick" at a quarter strength (Android 12+), at most
   one every 90 ms. Phones without it get Android's lightest touch haptic. It follows the system's touch-haptics

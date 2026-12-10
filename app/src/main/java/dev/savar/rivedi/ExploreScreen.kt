@@ -468,14 +468,14 @@ private fun Stage(shown: List<Found>) {
                 }
             }
         }
-        // Sliding sideways on the title runs through the titles, one per 18 dp: the fast way through a long set
+        // Sliding sideways on the title runs through the titles, one per 6 dp (0.33: the owner wanted it far more sensitive; 18 dp felt slow): the fast way through a long set
         // (0.32: no visible scrubber; the owner wanted the dots gone). Only sideways drags count, so the page
         // still scrolls up and down from here. While sliding, the facts line becomes "12 / 45".
         var sliding by remember { mutableStateOf(false) }
         val slide = Modifier.pointerInput(n, looped) {
             var acc = 0f
             var at = 0
-            val step = 18.dp.toPx()
+            val step = 6.dp.toPx()
             fun go(d: Int) {
                 at = if (looped) at + d else (at + d).coerceIn(0, n - 1)
                 val to = at
@@ -501,6 +501,11 @@ private fun Stage(shown: List<Found>) {
                     pageSize = PageSize.Fixed(w),
                     contentPadding = PaddingValues(horizontal = (maxWidth - w) / 2),
                     beyondViewportPageCount = 2,
+                    // A fling can carry the cylinder several posters, not just one (0.33: more sensitive).
+                    flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
+                        state = pager,
+                        pagerSnapDistance = androidx.compose.foundation.pager.PagerSnapDistance.atMost(if (looped) 12 else n),
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 ) { page ->
                     val f = shown[page % n]
