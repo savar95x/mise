@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.32.0] - 2026-12-10
+- **The faintest tick:** Explore's stage now uses the vibrator's "low tick" at a quarter strength (Android 12+), at most
+  one every 90 ms. Phones without it get Android's lightest touch haptic. It follows the system's touch-haptics
+  switch.
+- **No dots under the stage.** To run through many titles fast, slide sideways on the title under the posters: one
+  title every short step, with "12 / 45" in place of the year while you slide. Only sideways slides count, so
+  scrolling the page up and down from there still works.
+
 ## [0.31.0] - 2026-12-10
 - **Explore's dots go round like the stage does.** The current dot always sits in the middle and the rest roll past it
   with the posters, shrinking and fading toward the edges. There's no first or last dot any more. Press and slide

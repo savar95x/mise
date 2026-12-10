@@ -16,6 +16,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.ui.input.pointer.pointerInput
@@ -170,65 +171,33 @@ internal fun explore(
 }
 
 /**
- * The stage's dots. The stage goes round for ever, so the dots do too (0.31: Instagram's run from first to last,
- * which felt wrong for a cylinder): the current one always sits in the middle, bigger and coloured, and the rest
- * roll past it with the posters, shrinking and fading toward the edges, so there is never a first or a last dot.
- * Two titles (no loop) just get two dots. Press anywhere along the strip and slide to run through every title at
- * once; while held, a small "12 / 45" shows above.
+ * The faintest tick the phone can make: the vibrator's "low tick" primitive at a quarter strength where it has one
+ * (Android 12+, most recent phones), played as touch feedback so the system's touch-haptics switch still applies;
+ * otherwise the platform's lightest view haptic.
  */
-@Composable
-private fun Scrubber(n: Int, index: Int, looped: Boolean, position: () -> Float, modifier: Modifier = Modifier, onIndex: (Int) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    var held by remember { mutableStateOf(false) }
-    val count by animateFloatAsState(if (held) 1f else 0f, label = "count")
-    val on = scheme.primary
-    val off = scheme.onSurfaceVariant.copy(alpha = 0.45f)
-    Box(
-        modifier.width(240.dp).height(40.dp)
-            .pointerInput(n) {
-                fun pick(x: Float) = onIndex((x / size.width * n).toInt().coerceIn(0, n - 1))
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    held = true
-                    pick(down.position.x)
-                    drag(down.id) { c -> pick(c.position.x); c.consume() }
-                    held = false
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-            val step = 12.dp.toPx()
-            val cy = size.height / 2
-            val grow = if (held) 1.15f else 1f
-            if (!looped) {
-                val x0 = size.width / 2 - (n - 1) * step / 2
-                for (i in 0 until n) {
-                    drawCircle(if (i == index) on else off, (if (i == index) 3.5f else 2.6f).dp.toPx() * grow, androidx.compose.ui.geometry.Offset(x0 + i * step, cy))
-                }
-                return@Canvas
+private class Tick(private val view: android.view.View) {
+    private val vibrator: android.os.Vibrator? =
+        if (android.os.Build.VERSION.SDK_INT >= 31) view.context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator else null
+    private val low = android.os.Build.VERSION.SDK_INT >= 31 &&
+        vibrator?.areAllPrimitivesSupported(android.os.VibrationEffect.Composition.PRIMITIVE_LOW_TICK) == true
+
+    operator fun invoke() {
+        val v = vibrator
+        if (low && v != null && android.os.Build.VERSION.SDK_INT >= 31) {
+            val effect = android.os.VibrationEffect.startComposition()
+                .addPrimitive(android.os.VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.25f)
+                .compose()
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                v.vibrate(effect, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_TOUCH))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(effect)
             }
-            // Read the pager's live position here, in drawing only, so the dots glide with a swipe without
-            // recomposing anything.
-            val p = position()
-            val frac = p - kotlin.math.floor(p)
-            val reach = 4.5f
-            for (k in -5..5) {
-                val d = k - frac
-                val a = abs(d)
-                if (a > reach) continue
-                val t = a / reach
-                val r = (3.6f - 2.4f * t).dp.toPx() * grow
-                val c = androidx.compose.ui.graphics.lerp(on, off, (a * 2f).coerceAtMost(1f))
-                drawCircle(c.copy(alpha = c.alpha * (1f - t * t)), r, androidx.compose.ui.geometry.Offset(size.width / 2 + d * step, cy))
-            }
+        } else {
+            view.performHapticFeedback(
+                if (android.os.Build.VERSION.SDK_INT >= 27) android.view.HapticFeedbackConstants.TEXT_HANDLE_MOVE else android.view.HapticFeedbackConstants.CLOCK_TICK,
+            )
         }
-        Text(
-            "${index + 1} / $n",
-            style = MaterialTheme.typography.labelMedium,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = count; translationY = -14.dp.toPx() * count },
-        )
     }
 }
 
@@ -485,17 +454,43 @@ private fun Stage(shown: List<Found>) {
         val start = if (looped) (Int.MAX_VALUE / 2).let { it - it % n } else 0
         val pager = rememberPagerState(initialPage = start) { if (looped) Int.MAX_VALUE else n }
         val scope = rememberCoroutineScope()
-        val haptics = LocalHapticFeedback.current
-        // The lightest tick there is, and at most one every 70 ms (0.31: the owner found SegmentTick on every title
-        // far too strong while scrubbing).
+        val view = androidx.compose.ui.platform.LocalView.current
+        val tick = remember(view) { Tick(view) }
+        // The faintest tick the phone has, at most one every 90 ms (0.32: even SegmentFrequentTick was too strong for
+        // the owner).
         LaunchedEffect(pager) {
             var last = 0L
             snapshotFlow { pager.currentPage }.drop(1).collect {
                 val now = android.os.SystemClock.uptimeMillis()
-                if (now - last >= 70) {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                if (now - last >= 90) {
+                    tick()
                     last = now
                 }
+            }
+        }
+        // Sliding sideways on the title runs through the titles, one per 18 dp: the fast way through a long set
+        // (0.32: no visible scrubber; the owner wanted the dots gone). Only sideways drags count, so the page
+        // still scrolls up and down from here. While sliding, the facts line becomes "12 / 45".
+        var sliding by remember { mutableStateOf(false) }
+        val slide = Modifier.pointerInput(n, looped) {
+            var acc = 0f
+            var at = 0
+            val step = 18.dp.toPx()
+            fun go(d: Int) {
+                at = if (looped) at + d else (at + d).coerceIn(0, n - 1)
+                val to = at
+                scope.launch { pager.scrollToPage(to) }
+            }
+            detectHorizontalDragGestures(
+                onDragStart = { acc = 0f; at = pager.currentPage; sliding = true },
+                onDragEnd = { sliding = false },
+                onDragCancel = { sliding = false },
+            ) { change, dx ->
+                change.consume()
+                acc += dx
+                // Drag left for the next title, as the posters move.
+                while (acc <= -step) { acc += step; go(1) }
+                while (acc >= step) { acc -= step; go(-1) }
             }
         }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -531,19 +526,13 @@ private fun Stage(shown: List<Found>) {
                     }
                 }
             }
-            // Instagram's dots, right under the posters: quiet until you press them, then slide to run through
-            // every title at once (0.30: the owner found the 0.28 capsule loud).
-            if (n > 1) Scrubber(n, pager.currentPage % n, looped, { pager.currentPage + pager.currentPageOffsetFraction }, Modifier.padding(top = 10.dp)) { i ->
-                val base = pager.currentPage - pager.currentPage % n
-                scope.launch { pager.scrollToPage(base + i) }
-            }
             val now = shown[pager.currentPage % n]
             // A crossfade, not AnimatedContent: no size animation, so nothing below jumps or overlaps mid-scrub.
-            androidx.compose.animation.Crossfade(now, animationSpec = tween(180), label = "spotlight") { f ->
-                Column(Modifier.fillMaxWidth().padding(top = 6.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.animation.Crossfade(now, Modifier.then(if (n > 1) slide else Modifier), animationSpec = tween(180), label = "spotlight") { f ->
+                Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(f.title.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        listOfNotNull(
+                        if (sliding) "${pager.currentPage % n + 1} / $n" else listOfNotNull(
                             Fmt.years(f.title, short = true),
                             if (f.title.kind == Kind.MOVIE) Fmt.runtime(f.title.runtime) else f.title.seasons?.let { "$it season" + if (it == 1) "" else "s" },
                             f.score?.let { "Rated " + Scores.text(it) },
