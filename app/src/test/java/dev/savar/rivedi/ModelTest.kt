@@ -571,9 +571,9 @@ class ModelTest {
         assertEquals(listOf("b", "a"), explore(lib, Seen.ALL, emptySet(), null, kind = Kind.MOVIE).map { it.title.id })
         assertEquals(listOf("c"), explore(lib, Seen.ALL, emptySet(), null, kind = Kind.TV).map { it.title.id })
         val dated = library(listOf(film.copy(year = 1995), short.copy(year = 2014), show.copy(year = 2002)), listOf(seen), "overall")
-        assertEquals(listOf("b"), explore(dated, Seen.ALL, emptySet(), null, years = 2010..2020).map { it.title.id })
-        assertEquals(listOf("a", "c"), explore(dated, Seen.ALL, emptySet(), null, years = 1990..2005).map { it.title.id })
-        assertEquals(emptyList<String>(), explore(lib, Seen.ALL, emptySet(), null, years = 1900..2100).map { it.title.id })
+        assertEquals(listOf("b"), explore(dated, Seen.ALL, emptySet(), null, decades = setOf(2010)).map { it.title.id })
+        assertEquals(listOf("a", "c"), explore(dated, Seen.ALL, emptySet(), null, decades = setOf(1990, 2000)).map { it.title.id })
+        assertEquals(emptyList<String>(), explore(lib, Seen.ALL, emptySet(), null, decades = setOf(1990)).map { it.title.id })
         assertEquals("2h 30m", hours(150))
         assertEquals("2h", hours(120))
     }
@@ -670,7 +670,7 @@ class ModelTest {
             Watch(id = "e", titleId = "e", day = d, scores = mapOf("overall" to 64)),
         )
         val g = groupByRating(ws, "overall")
-        assertEquals(listOf("8.5 and up", "6.5 – 7.4", "Below 6.5", "Unrated"), g.map { it.first })
+        assertEquals(listOf("Great", "Decent", "Weak", "Unrated"), g.map { it.first })
         assertEquals(listOf("c", "b"), g[0].second.map { it.id }) // a verdict alone no longer ranks anything
         assertEquals(Band.HIGH, Band.of(75)); assertEquals(Band.MID, Band.of(74)); assertEquals(Band.NONE, Band.of(null))
     }

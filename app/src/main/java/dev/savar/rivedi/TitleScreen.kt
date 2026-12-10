@@ -389,63 +389,84 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
 }
 
 /**
- * A title you haven't watched yet (0.27, the owner's ask): one fixed screen, nothing to scroll and nothing to bounce.
- * The blurred poster fills the back; the poster itself, sharp, takes whatever height is left after the title, the
- * scores and the buttons, so it's as big as the screen allows. Tap it for the full poster.
+ * A title you haven't watched yet: one fixed screen, nothing to scroll and nothing to bounce (0.27). Since 0.28 it
+ * is laid out like a film's own page rather than a centred card (the owner found that too symmetric, too generic):
+ * the blurred poster fills the top, and over its foot the poster itself sits on the left, at a size a Wikipedia
+ * poster holds sharply, with the title, the facts and the critics stacked beside it on the right. Then the
+ * buttons, then how long it has waited. Tap the poster for the full view.
  */
 @Composable
 private fun Unwatched(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
     var viewer by remember { mutableStateOf(false) }
     if (viewer) PosterViewer(t) { viewer = false }
     val surface = MaterialTheme.colorScheme.surface
-    Box(Modifier.fillMaxSize().background(surface)) {
-        if (t.poster.isNotBlank()) {
-            PosterBackdrop(t, Modifier.fillMaxSize(), blur = 32.dp)
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to surface.copy(alpha = 0.55f),
-                        0.45f to surface.copy(alpha = 0.7f),
-                        0.7f to surface.copy(alpha = 0.95f),
-                        1f to surface,
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().background(surface)) {
+        // The stage: whatever height the buttons leave. The poster and its words sit at its foot.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (t.poster.isNotBlank()) {
+                PosterBackdrop(t, Modifier.matchParentSize(), blur = 24.dp)
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(
+                            0f to surface.copy(alpha = 0.55f),
+                            0.18f to surface.copy(alpha = 0.2f),
+                            0.5f to surface.copy(alpha = 0.45f),
+                            0.8f to surface.copy(alpha = 0.92f),
+                            1f to surface,
+                        ),
                     ),
-                ),
-            )
-        }
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            TitleBar(t, onDelete, onLink)
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-                val w = minOf(maxWidth, maxHeight / 1.5f)
-                if (w >= 48.dp) {
+                )
+            }
+            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding()) { TitleBar(t, onDelete, onLink) }
+            BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp)) {
+                val w = minOf(maxWidth * 0.42f, 172.dp)
+                Row(verticalAlignment = Alignment.Bottom) {
                     Poster(
-                        t, w, corner = 16.dp,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "View poster") { viewer = true },
+                        t, w, corner = 14.dp,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "View poster") { viewer = true },
                     )
+                    Spacer(Modifier.width(18.dp))
+                    Column(Modifier.weight(1f)) {
+                        if (Genres.of(t).isNotEmpty()) {
+                            Text(
+                                Genres.of(t).take(2).joinToString("  ·  ").uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                letterSpacing = 1.5.sp,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        Text(t.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        val facts = listOfNotNull(
+                            Fmt.years(t, short = true),
+                            if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else Fmt.runtime(t.runtime),
+                        ).joinToString(" · ")
+                        if (facts.isNotBlank()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(facts, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        if (t.credit.isNotBlank()) {
+                            Text(t.credit, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        val scores = listOfNotNull(Imdb.rating(t.imdb)?.let { Score("IMDb", it) }) + t.scores
+                        if (scores.isNotEmpty()) {
+                            Spacer(Modifier.height(14.dp))
+                            scores.take(3).forEach { sc ->
+                                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.Bottom) {
+                                    Text(sc.value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(sc.source, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (Genres.of(t).isNotEmpty()) {
-                    Text(
-                        Genres.of(t).take(2).joinToString("  ·  ").uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 1.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                }
-                Text(t.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val meta = Fmt.meta(t)
-                if (meta.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            val scores = listOfNotNull(Imdb.rating(t.imdb)?.let { Score("IMDb", it) }) + t.scores
-            if (scores.isNotEmpty()) Scores(scores, Modifier.padding(horizontal = 40.dp).padding(top = 20.dp))
-            TitleActions(t, emptyList(), Modifier.padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 12.dp), gap = 18.dp) {}
         }
+        TitleActions(t, emptyList(), Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(top = 24.dp, bottom = 12.dp), gap = 18.dp) {}
     }
 }
 

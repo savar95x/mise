@@ -243,7 +243,8 @@ object Genres {
  * up, 7.5 – 8.4, 6.5 – 7.4, below 6.5, unrated. Names are filter keys: keep them stable.
  */
 enum class Band(val label: String) {
-    TOP("8.5 and up"), HIGH("7.5 – 8.4"), MID("6.5 – 7.4"), LOW("Below 6.5"), NONE("Unrated");
+    // Words, not ranges (0.28, the owner's ask): the score itself is on every row.
+    TOP("Great"), HIGH("Good"), MID("Decent"), LOW("Weak"), NONE("Unrated");
 
     companion object {
         fun of(tenths: Int?): Band = when {
@@ -289,16 +290,18 @@ internal fun SearchField(
     modifier: Modifier = Modifier,
     /** Sort and view for the list, as a small menu off the button at the bar's end (no sheet, no page). */
     options: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    /** What the options button says: the current sort ("Date", "A–Z") or view ("Stage"). */
+    optionsLabel: String = "",
 ) {
     val focus = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodyLarge
-    // Aria's search pill, to the dp: 56 tall, fully round, 4 dp inside the edge, then 12 dp, the icon, 14 dp, text.
-    Surface(shape = CircleShape, color = scheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth().height(56.dp)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // 0.28: lighter than Aria's pill (the owner found the big icon and the three-line button heavy). 52 tall, a
+    // 20 dp glass in from the edge, and the list's options as a small labelled capsule inside the bar's end.
+    Surface(shape = CircleShape, color = scheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth().height(52.dp)) {
+        Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Search, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
-            Icon(Icons.Rounded.Search, null, tint = scheme.onSurfaceVariant)
-            Spacer(Modifier.width(14.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) Text(placeholder, style = style, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicTextField(
@@ -312,17 +315,26 @@ internal fun SearchField(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Clear search", tint = scheme.onSurfaceVariant) }
+            if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Clear search", tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
             if (options != null) {
                 var open by remember { mutableStateOf(false) }
                 Box {
-                    IconButton(onClick = { focus.clearFocus(); open = true }) {
-                        Icon(Icons.AutoMirrored.Rounded.Sort, "Sort and view", tint = scheme.onSurfaceVariant)
+                    Surface(
+                        onClick = { focus.clearFocus(); open = true },
+                        shape = CircleShape,
+                        color = scheme.surfaceContainerHighest,
+                        modifier = Modifier.height(36.dp),
+                    ) {
+                        Row(Modifier.padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(optionsLabel, style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, maxLines = 1)
+                            Spacer(Modifier.width(2.dp))
+                            Icon(Icons.Rounded.ExpandMore, "Sort and view", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                        }
                     }
                     DropdownMenu(open, onDismissRequest = { open = false }) { options { open = false } }
                 }
             } else {
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
             }
         }
     }

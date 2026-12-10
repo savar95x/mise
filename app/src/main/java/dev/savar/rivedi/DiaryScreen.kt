@@ -74,7 +74,7 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 
 /** Diary order: by when you watched (months), or by your verdict and headline score (a ranking). Names are saved. */
-enum class DiarySort(val label: String) { DATE("Date watched"), RATING("Rating") }
+enum class DiarySort(val label: String, val short: String) { DATE("Date watched", "Date"), RATING("Rating", "Rating") }
 
 /**
  * Diary layouts: a pill per watch, a dense list like a paper diary, or a wall of posters. Names are saved in
@@ -242,10 +242,13 @@ private fun DiaryBody(
                         return@LazyColumn
                     }
                     ix.item("search") {
+                        // Short, like the other tabs. Notes and people are still searched.
+                        val titles = remember(diary) { diary.mapTo(HashSet()) { it.titleId }.size }
                         SearchField(
-                            DiaryPrefs.query, { DiaryPrefs.query = it }, "Search titles, people, your notes",
+                            DiaryPrefs.query, { DiaryPrefs.query = it }, "Search $titles " + if (titles == 1) "title" else "titles",
                             Modifier.padding(top = 4.dp, bottom = 8.dp),
                             options = { close -> DiaryOptions(close) },
+                            optionsLabel = sort.short,
                         )
                     }
                     if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
@@ -331,6 +334,8 @@ private fun verdictLine(w: Watch, showTier: Boolean): String = Store.settings.he
 /** A paper-diary line: the day on the left, the title, the verdict on the right. */
 @Composable
 private fun CompactRow(t: Title, w: Watch, showTier: Boolean, onClick: () -> Unit) {
+    // Sorted by rating there's no month heading above, so the block carries the month and year too (0.28).
+    val byRating = !showTier
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -338,8 +343,17 @@ private fun CompactRow(t: Title, w: Watch, showTier: Boolean, onClick: () -> Uni
     ) {
         // A fixed block, everything centred in it, so every row is the same height and the title starts at the same
         // place: the day over its weekday, or just the year ("2019"), or a dash when even that isn't known.
-        Box(Modifier.width(48.dp).height(40.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(if (byRating) 56.dp else 48.dp).height(40.dp), contentAlignment = Alignment.Center) {
             when {
+                byRating && w.dated -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "${w.date.dayOfMonth} " + w.date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                    )
+                    Text(w.date.year.toString(), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                }
+                byRating && w.precision == Precision.YEAR -> Text(w.date.year.toString(), style = MaterialTheme.typography.titleSmall)
                 w.dated -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(w.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -437,7 +451,8 @@ fun DiaryRow(t: Title, w: Watch, showTier: Boolean = true, shape: androidx.compo
             Text(
                 listOfNotNull(
                     // In "Earlier" and "Sometime in 2019" the group already says when.
-                    (if (w.watching) "Since " + Fmt.day(w.date) else Fmt.day(w.date)).takeIf { w.dated },
+                    (if (w.watching) "Since " + Fmt.day(w.date) else Fmt.day(w.date)).takeIf { w.dated }
+                        ?: w.date.year.toString().takeIf { w.precision == Precision.YEAR && !showTier },
                     Fmt.scope(w).takeIf { t.kind == Kind.TV && it.isNotBlank() },
                     "Rewatch".takeIf { rewatch },
                 ).joinToString(" · ").ifBlank { t.year?.toString() ?: t.kind.label },

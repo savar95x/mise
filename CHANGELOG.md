@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.28.0] - 2026-12-10
+- **A title you haven't watched yet, redone:** the blurred poster fills the top. The poster itself sits at the
+  bottom-left, at a size it holds sharply, with the genres, title, year · length, director and the critics' scores
+  stacked beside it. The buttons and when you added it are below. It still doesn't scroll.
+- **Explore's stage has a scrubber.** Press and slide the capsule under the posters to run through every title at
+  once, a tick per title. It shows where you are ("12 / 45"), and a tap jumps straight there.
+- **Released is decade chips** (2020s, 2010s, …, Older) instead of the two-thumb slider. Pick one or several.
+- **The search bar is lighter.** It's 52 dp with a smaller glass. The three-line button is now a small capsule that
+  says the current sort or view ("Date", "A–Z", "Stage") and opens the same menu. The placeholder is short and
+  counts: "Search 56 titles". In Explore it counts what your choices leave, which is also what it searches.
+- **The Diary by rating** heads its groups Great, Good, Decent, Weak and Unrated instead of number ranges. With no
+  month heading above them, Compact rows show the full date ("19 Apr" over "2025"), and a watch with only a year shows
+  its year.
+
 ## [0.27.0] - 2026-12-10
 - **A title you haven't watched yet is one fixed screen**, with nothing to scroll and no bounce. The poster shows sharp and
   as large as the screen allows, over its own blurred colours. The title, scores, Log, Watchlist · Trailer · Streaming

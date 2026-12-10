@@ -16,6 +16,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +30,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,7 +60,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -110,10 +114,10 @@ object ExplorePrefs {
     var kind by mutableStateOf<Kind?>(null)
     var genres by mutableStateOf<Set<String>>(emptySet())
     var stop by mutableStateOf(TIME_STOPS.lastIndex)
-    /** Release years; null is any. */
-    var years by mutableStateOf<IntRange?>(null)
+    /** Release decades by their first year (1990 = the 1990s); empty is any. */
+    var decades by mutableStateOf<Set<Int>>(emptySet())
     var view by mutableStateOf(ExploreView.STAGE)
-    fun reset() { query = ""; seen = Seen.NOT_SEEN; kind = null; genres = emptySet(); stop = TIME_STOPS.lastIndex; years = null }
+    fun reset() { query = ""; seen = Seen.NOT_SEEN; kind = null; genres = emptySet(); stop = TIME_STOPS.lastIndex; decades = emptySet() }
 }
 
 /** One title in Explore: whether it's seen, and its headline score from the latest watch that has one. */
@@ -141,7 +145,7 @@ internal fun library(titles: Collection<Title>, diary: List<Watch>, headline: St
 
 /**
  * Explore's narrowing: seen or not, films or shows, any of the picked moods, what fits the time (shows fit: an
- * episode is short), the release years (titles without a year drop out once you pick years), and the search.
+ * episode is short), the release decades (titles without a year drop out once you pick one), and the search.
  */
 internal fun explore(
     all: List<Found>,
@@ -150,7 +154,7 @@ internal fun explore(
     minutes: Int?,
     query: String = "",
     kind: Kind? = null,
-    years: IntRange? = null,
+    decades: Set<Int> = emptySet(),
 ): List<Found> {
     val q = Query(query)
     return all.filter { f ->
@@ -159,8 +163,46 @@ internal fun explore(
             (kind == null || t.kind == kind) &&
             (genres.isEmpty() || Genres.of(t).any { it in genres }) &&
             (minutes == null || t.kind == Kind.TV || (t.runtime != null && t.runtime in 1..minutes)) &&
-            (years == null || (t.year != null && t.year in years)) &&
+            (decades.isEmpty() || (t.year != null && t.year / 10 * 10 in decades)) &&
             (q.blank || q.hits(haystack(titleText(t))))
+    }
+}
+
+/**
+ * A capsule to press and slide along: its thumb says where you are ("12 / 45") and follows your finger, and the
+ * stage jumps with it, a tick per title. A tap jumps straight there.
+ */
+@Composable
+private fun Scrubber(n: Int, index: Int, modifier: Modifier = Modifier, onIndex: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var held by remember { mutableStateOf(false) }
+    BoxWithConstraints(
+        modifier.height(40.dp).clip(CircleShape).background(scheme.surfaceContainerHigh)
+            .pointerInput(n) {
+                fun pick(x: Float) {
+                    val i = (x / size.width * n).toInt().coerceIn(0, n - 1)
+                    onIndex(i)
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    held = true
+                    pick(down.position.x)
+                    drag(down.id) { c -> pick(c.position.x); c.consume() }
+                    held = false
+                }
+            },
+    ) {
+        val thumb = maxOf(64.dp, maxWidth / n)
+        val x = if (n > 1) (maxWidth - thumb) * (index.toFloat() / (n - 1)) else 0.dp
+        val at by animateDpAsState(x, if (held) spring(stiffness = 3000f) else spring(dampingRatio = 0.8f, stiffness = 500f), label = "thumb")
+        val grow by animateFloatAsState(if (held) 1f else 0.86f, label = "grow")
+        Box(
+            Modifier.padding(start = at).width(thumb).fillMaxHeight().padding(3.dp).graphicsLayer { scaleY = grow }
+                .clip(CircleShape).background(scheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("${index + 1} / $n", style = MaterialTheme.typography.labelMedium, color = scheme.onPrimary, maxLines = 1)
+        }
     }
 }
 
@@ -187,10 +229,13 @@ fun ExploreScreen(onPast: () -> Unit) {
             .map { (g, ts) -> Mood(g, ts.size, ts.firstOrNull { it.poster.isNotBlank() }) }
             .sortedByDescending { it.count }
     }
-    val span = remember(all) { all.mapNotNull { it.title.year }.let { if (it.isEmpty()) null else it.min()..it.max() } }
-    val shown = remember(all, p.seen, p.kind, p.genres, minutes, p.years, p.query) {
-        explore(all, p.seen, p.genres, minutes, p.query, p.kind, p.years)
-    }
+    // The newest five decades in your library get a chip each; anything earlier shares one, "Older".
+    val eras = remember(all) { all.mapNotNull { it.title.year?.let { y -> y / 10 * 10 } }.distinct().sortedDescending() }
+    val recent = eras.take(5)
+    val older = eras.drop(5).toSet()
+    // Everything the choices leave, before the search; the search bar counts these, and searches only these.
+    val narrowed = remember(all, p.seen, p.kind, p.genres, minutes, p.decades) { explore(all, p.seen, p.genres, minutes, "", p.kind, p.decades) }
+    val shown = remember(narrowed, p.query) { if (p.query.isBlank()) narrowed else explore(narrowed, Seen.ALL, emptySet(), null, p.query) }
     val stage = p.view == ExploreView.STAGE
 
     Page("Explore", actions = { TabMenu(onPast) }) { pad ->
@@ -214,8 +259,9 @@ fun ExploreScreen(onPast: () -> Unit) {
             }
             item("search") {
                 SearchField(
-                    p.query, { p.query = it }, "Search all ${all.size} titles", Modifier.padding(top = 4.dp, bottom = 8.dp),
+                    p.query, { p.query = it }, "Search ${narrowed.size} " + if (narrowed.size == 1) "title" else "titles", Modifier.padding(top = 4.dp, bottom = 8.dp),
                     options = { close -> ExploreOptions(close) },
+                    optionsLabel = p.view.label,
                 )
             }
             item("chips") { Choices() }
@@ -259,20 +305,31 @@ fun ExploreScreen(onPast: () -> Unit) {
                     }
                 }
             }
-            if (span != null && span.first < span.last) {
+            // Decades as chips (0.28: the owner found the two-thumb year slider clumsy). Pick one or several.
+            if (eras.size > 1) {
                 item("years") {
-                    val r = p.years ?: span
-                    Column(Modifier.padding(top = 12.dp)) {
-                        SliderHead("Released", if (p.years == null) "Any year" else if (r.first == r.last) "${r.first}" else "${r.first}${Fmt.RANGE}${r.last}")
-                        RangeSlider(
-                            value = r.first.toFloat()..r.last.toFloat(),
-                            onValueChange = { v ->
-                                val lo = v.start.roundToInt().coerceIn(span.first, span.last)
-                                val hi = v.endInclusive.roundToInt().coerceIn(lo, span.last)
-                                p.years = if (lo == span.first && hi == span.last) null else lo..hi
-                            },
-                            valueRange = span.first.toFloat()..span.last.toFloat(),
-                        )
+                    Column(Modifier.padding(top = 16.dp)) {
+                        SliderHead("Released", if (p.decades.isEmpty()) "Any year" else "")
+                        Row(
+                            Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            recent.forEach { d ->
+                                FilterChip(
+                                    selected = d in p.decades,
+                                    onClick = { p.decades = if (d in p.decades) p.decades - d else p.decades + d },
+                                    label = { Text("${d}s") },
+                                )
+                            }
+                            if (older.isNotEmpty()) {
+                                val on = p.decades.containsAll(older)
+                                FilterChip(
+                                    selected = on,
+                                    onClick = { p.decades = if (on) p.decades - older else p.decades + older },
+                                    label = { Text("Older") },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -338,7 +395,7 @@ private fun Choices() {
             kinds.map { k -> (when (k) { null -> "Films and shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) to { p.kind = k } },
             kinds.indexOf(p.kind),
         )
-        val narrowing = p.seen != Seen.NOT_SEEN || p.kind != null || p.genres.isNotEmpty() || p.stop != TIME_STOPS.lastIndex || p.years != null || p.query.isNotBlank()
+        val narrowing = p.seen != Seen.NOT_SEEN || p.kind != null || p.genres.isNotEmpty() || p.stop != TIME_STOPS.lastIndex || p.decades.isNotEmpty() || p.query.isNotBlank()
         AnimatedVisibility(narrowing, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             TextButton(onClick = { p.reset() }) { Text("Reset") }
         }
@@ -434,13 +491,13 @@ private fun Stage(shown: List<Found>) {
                     )
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${pager.currentPage % n + 1} of $n",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Press and slide to run through every title at once, like the dots under a long Instagram post.
+                Scrubber(n, pager.currentPage % n, Modifier.weight(1f)) { i ->
+                    val base = pager.currentPage - pager.currentPage % n
+                    scope.launch { pager.scrollToPage(base + i) }
+                }
+                Spacer(Modifier.width(12.dp))
                 FilledTonalButton(
                     onClick = {
                         // A real spin: at least once round (a few chambers for a big set), landing anywhere.

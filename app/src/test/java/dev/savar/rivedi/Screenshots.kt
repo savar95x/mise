@@ -104,6 +104,10 @@ class Screenshots {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun bigDiaryCompactRating() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.COMPACT); shot("big_diary_compact_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
     fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS); shot("big_diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
     @Test
@@ -118,7 +122,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
     fun bigExplorePicked() {
         big(); ExplorePrefs.reset()
-        ExplorePrefs.seen = Seen.ALL; ExplorePrefs.genres = setOf("Crime", "Sci-fi"); ExplorePrefs.stop = 2; ExplorePrefs.years = 1990..2026
+        ExplorePrefs.seen = Seen.ALL; ExplorePrefs.genres = setOf("Crime", "Sci-fi"); ExplorePrefs.stop = 2; ExplorePrefs.decades = setOf(1990, 2000)
         shot("big_explore_picked_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.EXPLORE) }
         ExplorePrefs.reset(); done()
     }

@@ -74,13 +74,14 @@ import java.util.Locale
 import kotlin.random.Random
 
 /** How the watchlist is ordered. Names are saved in prefs: never rename one. */
-enum class ListSort(val label: String) {
-    ADDED_NEW("Recently added"),
-    ADDED_OLD("First added"),
-    TITLE("Title, A to Z"),
-    YEAR_NEW("Newest release"),
-    YEAR_OLD("Oldest release"),
-    SHORTEST("Shortest first"),
+/** [short] is what the search bar's capsule says. */
+enum class ListSort(val label: String, val short: String) {
+    ADDED_NEW("Recently added", "Recent"),
+    ADDED_OLD("First added", "First added"),
+    TITLE("Title, A to Z", "A–Z"),
+    YEAR_NEW("Newest release", "Newest"),
+    YEAR_OLD("Oldest release", "Oldest"),
+    SHORTEST("Shortest first", "Shortest"),
 }
 
 /**
@@ -232,6 +233,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         SearchField(
                             WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} titles", Modifier.padding(top = 4.dp, bottom = 8.dp),
                             options = { close -> WatchlistOptions(close) },
+                            optionsLabel = sort.short,
                         )
                     }
                     if (searching) ix.item("result") { ResultLine(shown.size, all.size, "titles") }
