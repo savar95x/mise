@@ -306,8 +306,8 @@ internal fun rememberWatchlistSearch(): WatchlistShown {
 internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
     val ctx = LocalContext.current
     OptionsPanel(
-        ListSort.entries.map { it.short }, WatchlistPrefs.sort.ordinal, { WatchlistPrefs.set(ctx, sort = ListSort.entries[it]); close() },
-        ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]); close() },
+        ListSort.entries.map { it.short }, WatchlistPrefs.sort.ordinal, { WatchlistPrefs.set(ctx, sort = ListSort.entries[it]) },
+        ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]) },
     )
 }
 

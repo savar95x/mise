@@ -570,7 +570,7 @@ internal fun Badge(text: String? = null, icon: ImageVector? = null, desc: String
 /**
  * Sort and view in one small panel (0.29: the owner found the menu of headings, ticks and icon rows cluttered).
  * Sorts are words in pills, the chosen one filled; views are three or four tiles, icon over a short name. A pick
- * applies at once and closes the panel.
+ * applies at once and the panel stays open (0.35, the owner's ask: set sort and view together, then tap outside).
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable

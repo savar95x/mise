@@ -378,7 +378,7 @@ private fun FilterHead(text: String) =
 /** The view, in the menu at the end of Explore's search bar, like the other tabs' sort and view. */
 @Composable
 private fun ColumnScope.ExploreOptions(close: () -> Unit) {
-    OptionsPanel(emptyList(), 0, {}, ExploreView.entries.map { it.icon to it.label }, ExplorePrefs.view.ordinal) { ExplorePrefs.view = ExploreView.entries[it]; close() }
+    OptionsPanel(emptyList(), 0, {}, ExploreView.entries.map { it.icon to it.label }, ExplorePrefs.view.ordinal) { ExplorePrefs.view = ExploreView.entries[it] }
 }
 
 /**

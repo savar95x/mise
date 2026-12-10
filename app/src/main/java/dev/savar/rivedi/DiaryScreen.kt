@@ -196,8 +196,8 @@ internal fun rememberDiarySearch(): DiaryShown {
 internal fun ColumnScope.DiaryOptions(close: () -> Unit) {
     val ctx = LocalContext.current
     OptionsPanel(
-        DiarySort.entries.map { it.label }, DiaryPrefs.sort.ordinal, { DiaryPrefs.set(ctx, sort = DiarySort.entries[it]); close() },
-        DiaryView.entries.map { it.icon to it.label }, DiaryPrefs.view.ordinal, { DiaryPrefs.set(ctx, view = DiaryView.entries[it]); close() },
+        DiarySort.entries.map { it.label }, DiaryPrefs.sort.ordinal, { DiaryPrefs.set(ctx, sort = DiarySort.entries[it]) },
+        DiaryView.entries.map { it.icon to it.label }, DiaryPrefs.view.ordinal, { DiaryPrefs.set(ctx, view = DiaryView.entries[it]) },
     )
 }
 

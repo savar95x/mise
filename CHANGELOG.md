@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.35.0] - 2026-12-10
+- **The sort and view panel stays open** while you pick, so you can set both and see the list change behind it. Tap
+  anywhere else, or press Back, to close it. Same in the Diary, the Watchlist and Explore.
+
 ## [0.34.0] - 2026-12-10
 - **Diary · Posters, redone:** each poster wears its score as a small badge, with the title under it and a quiet line
   saying when: the day when sorted by date, the month and year when sorted by rating. Fixed the corner clip that cut
