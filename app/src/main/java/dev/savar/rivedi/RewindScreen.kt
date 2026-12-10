@@ -107,7 +107,7 @@ fun RewindScreen(onPast: () -> Unit) {
     val day = remember(diary) { Rewind.onThisDay(diary, today) }
     val lines = remember(Store.titles) { Store.lines() }
     val deck = remember(lines, LinesPrefs.seed) { deal(lines, LinesPrefs.seed) }
-    val numbers = remember(diary) { Rewind.numbers(diary, Store.titles, Store.rewatchIds()) }
+    val insights = rememberInsights(InsightPrefs.span)
 
     Page("Rewind", actions = { TabMenu(onPast) }) { pad ->
         LazyColumn(
@@ -160,29 +160,25 @@ fun RewindScreen(onPast: () -> Unit) {
                 item("lines:deck") { Deck(deck) { t -> nav.open(Route.FilmLines(t.id)) } }
             }
 
+            // Insights (0.45): the most interesting first, each hidden until there's enough to say something true.
             if (diary.isNotEmpty()) {
-                item("numbers:head") { Heading("Your numbers") }
-                item("numbers:card") { NumbersCard(numbers) }
-                val facts = listOfNotNull(
-                    numbers.topGenres.takeIf { it.isNotEmpty() }?.let { "Most watched" to it.joinToString(", ") },
-                    numbers.busiest?.let { (m, n) -> "Busiest month" to "${m.format(MONTH)} · $n" },
-                    numbers.rewatches.takeIf { it > 0 }?.let { "Rewatches" to it.toString() },
-                )
-                if (facts.isNotEmpty()) {
-                    item("numbers:gap") { Spacer(Modifier.height(12.dp)) }
-                    facts.forEachIndexed { i, (k, v) ->
-                        item(key = "fact:$k") {
-                            Column(Modifier.padding(bottom = if (i == facts.lastIndex) 0.dp else ListGap)) { FactRow(k, v, groupShape(i, facts.size)) }
-                        }
+                item("insights:head") {
+                    Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Insights",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f).padding(start = 16.dp),
+                        )
+                        SpanSwitch(InsightPrefs.span) { InsightPrefs.span = it }
                     }
                 }
-                if (numbers.byYear.size > 1) {
-                    item("years:head") { Heading("By year") }
-                    val top = numbers.byYear.maxOf { it.second }
-                    numbers.byYear.forEachIndexed { i, (year, n) ->
-                        item(key = "year:$year") {
-                            Column(Modifier.padding(bottom = if (i == numbers.byYear.lastIndex) 0.dp else ListGap)) {
-                                YearBar(year, n, n.toFloat() / top, groupShape(i, numbers.byYear.size))
+                val shown = insights
+                if (shown != null) {
+                    shown.forEach { ins ->
+                        item(key = "ins:" + ins.id) {
+                            Box(Modifier.padding(bottom = 12.dp)) {
+                                InsightCard(ins) { nav.open(Route.InsightDetail(ins.id, InsightPrefs.span)) }
                             }
                         }
                     }
@@ -212,48 +208,3 @@ private fun Heading(label: String, trailing: String? = null, onTrailing: () -> U
     }
 }
 
-@Composable
-private fun NumbersCard(n: Rewind.Numbers) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
-            Figure(n.films, if (n.films == 1) "film" else "films", Modifier.weight(1f))
-            Figure(n.shows, if (n.shows == 1) "show" else "shows", Modifier.weight(1f))
-            Figure(n.filmHours, if (n.filmHours == 1) "hour of film" else "hours of film", Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun Figure(n: Int, label: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(n.toString(), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-}
-
-@Composable
-private fun FactRow(label: String, value: String, shape: androidx.compose.ui.graphics.Shape) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = shape, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(12.dp))
-            Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-/** A year, a quiet bar for how full it was next to your fullest, and the count. */
-@Composable
-private fun YearBar(year: Int, n: Int, share: Float, shape: androidx.compose.ui.graphics.Shape) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(color = scheme.surfaceContainer, shape = shape, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(year.toString(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.width(56.dp))
-            Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(scheme.surfaceContainerHighest)) {
-                Box(Modifier.fillMaxWidth(share.coerceIn(0.03f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(scheme.primary))
-            }
-            Spacer(Modifier.width(16.dp))
-            Text(n.toString(), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(32.dp), maxLines = 1)
-        }
-    }
-}

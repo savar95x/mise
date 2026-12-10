@@ -54,12 +54,13 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | `Voice.kt` | `Recorder` (pause/resume since 0.37: while paused the mic is read and dropped, timestamps follow samples written so the memo has no gap, the transcriber is fed silence; AudioRecord 16 kHz → Opus .ogg at 16 kbps via MediaCodec/MediaMuxer, AAC .m4a fallback, PCM tee), `Transcriber` (SpeechRecognizer with `EXTRA_AUDIO_SOURCE` pipe + segmented session, on-device first; Android 13+), `Pcm.decode` (transcribe a saved memo; `To16k` brings Opus's 48 kHz down), `Player`. Untested on hardware beyond CI: the recognizer path is the least certain piece and fails soft (memo still saved). |
 | `Drive.kt` | All sync, in the user's own Google Drive app folder: Google Identity `AuthorizationClient` (scope `drive.appdata` + `email`, non-sensitive) and plain Drive REST v3. One JSON file per title/watch (`title-<id>.json`, `watch-<id>.json`, `appProperties.u` = updatedAt) beside the memo audio files; local index `files/drive-index.json` (ids, u, cursor), incremental `modifiedTime >` listings, a full listing daily (dedupe, orphan memos older than a week). Pull newer → `Store.merge`, push newer, then audio. Other phones download a memo on first play (`fetch`). Needs the Cloud setup below. |
 | `Backup.kt` | Zip export/import of journal.json + memos (merge on import). |
-| `Export.kt`, `Ladder.kt` | Export for analysis: one flat JSON via the file picker, schema in `docs/export-schema.md` (bump `Export.SCHEMA` on breaking changes). `Ladder`: the "nearest films on this score" line under each slider (sorted once, binary search). No analytics UI yet; that is the owner's later project. |
+| `Export.kt`, `Ladder.kt` | Export for analysis: one flat JSON via the file picker, schema in `docs/export-schema.md` (bump `Export.SCHEMA` on breaking changes). `Ladder`: the "nearest films on this score" line under each slider (sorted once, binary search). Analytics UI: Rewind's insights (0.45). |
 | `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette, three `StoryTemplate`s (Poster, Ticket, Placard), all clear of Instagram's top bar and reply bar; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Rivedi. Opens by itself after a new log (`Nav.storyFor`) and from the title page's Story button: the card is the app's reason to exist, keep it discoverable and beautiful. |
 | `LogScreen.kt` (layers) | **Three layers (0.40, the owner's spec):** quick (title/date group, the score(s), Talk about it), "If you like" (Thoughts, State of mind, lines, Why this score, story line), then Advanced (Going in, How you watched, What it asks of you) only when `settings.advanced` or the watch has data there. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
 | `Waves.kt` | `Brand` palette, `Waves` (bars, wave from audio, cached), `LiveWave`, `WaveBars`, `MemoPlayer(s)`, `MemoChip` (0.44). |
+| `Insights.kt`, `InsightsUi.kt` | Rewind's insights (0.45): pure engine with thresholds, cards and charts, `InsightPage`. |
 | `Spotlight.kt` | The Diary's card slot (`Spotlight.pick`, pure and tested; `SpotlightCard`; `SpotPrefs`) and `YearPage`. See **Screens today**. |
 | `JournalSettings.kt` | Settings → Scores (toggle/reorder/rename/add) and Settings → How you watch (options per dimension, saved setups). |
 | `DiaryScreen.kt`, `WatchlistScreen.kt`, `ExploreScreen.kt`, `TitleScreen.kt`, `LogScreen.kt`, `LinesScreen.kt`, `Search.kt`, `SettingsScreen.kt` | Screens; see **Screens today** below. `MainActivity.kt` holds the tabs + a small route stack (`Route`, `Nav`, `LocalNav`). |
@@ -67,7 +68,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterGlow`, the blurred-poster header). |
 
-## Screens today (0.44)
+## Screens today (0.45)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -123,8 +124,16 @@ titles are taken, the purest repeats); a mood with nothing fitting gets a plain 
 
 **Rewind** (`RewindScreen.kt`): on this day in earlier years (falls back to ±3 days: "This week, years ago"), your
 lines as a `Deck` (swipe; dealt by `LinesPrefs.seed` once per launch) with "All n" → `Route.AllLines` (`LinesScreen`:
-search + "By film" poster grid with counts → `FilmLinesPage`), and your numbers (films, shows, hours of film, top
-genres, busiest month, rewatches, a bar per year). The owner's later analysis belongs here.
+search + "By film" poster grid with counts → `FilmLinesPage`), then **Insights (0.45)**: `Insights.all` (Insights.kt,
+pure, tested) ranks ~19 insights, each a function returning null below its threshold (`MIN_FILMS` 5 for averages,
+`MIN_GROUP` 3 per group, `MIN_DIRECTOR` 2): hot takes, genres by score, grew/faded, scale, love words, vs IMDb,
+directors, talk length vs score, words, runtime sweet spot, context (hidden if < 0.3 apart), rewatch changes, memo
+time, decades, weekdays, months (all time only), streaks, films vs shows, watchlist health (`Watch.listedAt`, stamped
+in `Store.saveWatch` since 0.45). `Span` This year / All time (`InsightPrefs`). Cards (`InsightsUi.kt`): coral topic,
+one sentence in `QuoteFont`, a small chart (`Chart`: Bars, Columns, Versus, Change, Words, TwoWords, Figures); tap →
+`Route.InsightDetail` (`InsightPage`: sentence, chart, the films behind it with notes). Computed off the main thread
+(`rememberInsights`). One decimal everywhere (`Insights.f1`); no averaged score shown as "your rating". No "not
+enough data" text: hidden instead. Raw counts live on the year page.
 
 **Lines** (`Title.lines`, `Line`: text, who, note, `watchId`): typed by the owner, never fetched. Mostly added in the
 log; also from a title's ⋮ or a film's lines page. Quotes use `QuoteFont` (Newsreader bundled in `res/font`;

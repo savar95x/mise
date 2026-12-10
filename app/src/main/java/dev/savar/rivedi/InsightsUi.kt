@@ -1,0 +1,293 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package dev.savar.rivedi
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+/** Which span Rewind's insights cover; kept while the app is open. */
+object InsightPrefs {
+    var span by mutableStateOf(Span.YEAR)
+}
+
+/** Everything the insights need, from the live store. */
+fun insightInput(span: Span): InsightInput = InsightInput(
+    diary = Store.diary(),
+    titles = Store.titles,
+    headline = Store.settings.headline?.id,
+    imdb = { t -> Critics.imdb(t) },
+    watchlist = Store.watchlist(),
+    rewatchIds = Store.rewatchIds(),
+    today = LocalDate.now(),
+    span = span,
+)
+
+/** The insights for [span], worked out off the main thread whenever the journal changes. Null while working. */
+@Composable
+fun rememberInsights(span: Span): List<Insight>? {
+    val state by produceState<List<Insight>?>(null, Store.watches, Store.titles, Store.settings, span) {
+        val input = insightInput(span)
+        value = withContext(Dispatchers.Default) { Insights.all(input) }
+    }
+    return state
+}
+
+/** The serif for the insights' sentences: the story cards' voice. */
+@Composable
+private fun sentenceStyle() = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont)
+
+/** One insight: its topic in coral capitals, one plain sentence in the serif, a small chart. Tap for the films. */
+@Composable
+fun InsightCard(insight: Insight, onOpen: () -> Unit) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)) {
+            Topic(insight.topic)
+            Spacer(Modifier.height(8.dp))
+            Text(insight.sentence, style = sentenceStyle())
+            Spacer(Modifier.height(16.dp))
+            InsightChart(insight.chart)
+        }
+    }
+}
+
+@Composable
+private fun Topic(text: String) = Text(
+    text.uppercase(),
+    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = TextUnit(1.8f, TextUnitType.Sp)),
+    color = Brand.Coral,
+)
+
+@Composable
+fun InsightChart(c: Chart) {
+    when (c) {
+        is Chart.Bars -> BarsChart(c)
+        is Chart.Columns -> ColumnsChart(c)
+        is Chart.Versus -> VersusChart(c)
+        is Chart.Change -> ChangeChart(c)
+        is Chart.Words -> WordsChart(c)
+        is Chart.TwoWords -> TwoWordsChart(c)
+        is Chart.Figures -> FiguresChart(c)
+    }
+}
+
+@Composable
+private fun BarsChart(c: Chart.Bars) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        c.rows.forEach { r ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(r.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.42f))
+                Box(Modifier.weight(0.58f).height(10.dp).clip(CircleShape).background(scheme.surfaceContainerHighest)) {
+                    Box(
+                        Modifier.fillMaxWidth((r.value / c.max).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().clip(CircleShape)
+                            .background(if (r.hot) Brand.Coral else Brand.Coral.copy(alpha = 0.4f)),
+                    )
+                }
+                Text(r.text, style = MaterialTheme.typography.labelMedium, color = if (r.hot) scheme.onSurface else scheme.onSurfaceVariant, modifier = Modifier.width(72.dp).padding(start = 10.dp), maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnsChart(c: Chart.Columns) {
+    val scheme = MaterialTheme.colorScheme
+    val max = (c.counts.maxOrNull() ?: 0).coerceAtLeast(1)
+    Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+        c.counts.forEachIndexed { i, n ->
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                Box(
+                    Modifier.fillMaxWidth().height((64f * n / max).coerceAtLeast(3f).dp)
+                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                        .background(if (i == c.hot) Brand.Coral else if (n == 0) scheme.surfaceContainerHighest else Brand.Coral.copy(alpha = 0.4f)),
+                )
+                Text(c.labels[i], style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Two dots on a 1–10 track: you in coral, the crowd in a quiet tone, joined by a line. */
+@Composable
+private fun VersusChart(c: Chart.Versus) {
+    val scheme = MaterialTheme.colorScheme
+    val crowd = scheme.onSurfaceVariant
+    val track = scheme.surfaceContainerHighest
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        c.rows.forEach { r ->
+            Column {
+                Row {
+                    Text(r.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("you ${Insights.f1(r.me)}", style = MaterialTheme.typography.labelMedium, color = Brand.Coral)
+                    Text("  ·  IMDb ${Insights.f1(r.crowd)}", style = MaterialTheme.typography.labelMedium, color = crowd)
+                }
+                Canvas(Modifier.fillMaxWidth().height(16.dp).padding(top = 6.dp)) {
+                    val y = size.height / 2
+                    fun x(v: Double) = ((v - 1) / 9).toFloat().coerceIn(0f, 1f) * size.width
+                    drawLine(track, Offset(0f, y), Offset(size.width, y), strokeWidth = 4f, cap = StrokeCap.Round)
+                    drawLine(Brand.Coral.copy(alpha = 0.5f), Offset(x(r.crowd), y), Offset(x(r.me), y), strokeWidth = 6f, cap = StrokeCap.Round)
+                    drawCircle(crowd, 7f, Offset(x(r.crowd), y))
+                    drawCircle(Brand.Coral, 9f, Offset(x(r.me), y))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChangeChart(c: Chart.Change) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        c.rows.forEach { r ->
+            val up = r.to >= r.from
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(r.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(Insights.f1(r.from), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                Text("  →  ", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                Text(Insights.f1(r.to), style = MaterialTheme.typography.labelLarge, color = if (up) Brand.Coral else scheme.onSurface)
+            }
+        }
+    }
+}
+
+/** Words sized by how often you say them, the top three in coral. */
+@Composable
+private fun WordsChart(c: Chart.Words) {
+    val scheme = MaterialTheme.colorScheme
+    val max = c.words.maxOf { it.second }.toFloat()
+    val min = c.words.minOf { it.second }.toFloat()
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        c.words.forEachIndexed { i, (w, n) ->
+            val t = if (max == min) 1f else (n - min) / (max - min)
+            Text(
+                w,
+                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic, fontSize = (15 + 13 * t).sp),
+                color = if (i < 3) Brand.Coral else scheme.onSurface.copy(alpha = 0.55f + 0.45f * t),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TwoWordsChart(c: Chart.TwoWords) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth()) {
+        listOf("Films you love" to c.high, "Films you don't" to c.low).forEachIndexed { k, (head, ws) ->
+            Column(Modifier.weight(1f)) {
+                Text(head, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                if (ws.isEmpty()) Text("–", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
+                ws.forEach { w ->
+                    Text(w, style = MaterialTheme.typography.titleMedium.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic), color = if (k == 0) Brand.Coral else scheme.onSurface)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FiguresChart(c: Chart.Figures) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth()) {
+        c.figures.forEachIndexed { i, (v, l) ->
+            Column(Modifier.weight(1f)) {
+                Text(v, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = QuoteFont), color = if (i == 0) Brand.Coral else scheme.onSurface)
+                Text(l, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** The span switch: This year / All time, two soft pills. */
+@Composable
+fun SpanSwitch(span: Span, onSpan: (Span) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Span.entries.forEach { s ->
+            val on = s == span
+            Surface(
+                onClick = { onSpan(s) },
+                shape = CircleShape,
+                color = if (on) Brand.Coral else scheme.surfaceContainerHigh,
+                contentColor = if (on) Brand.Ink else scheme.onSurfaceVariant,
+            ) {
+                Text(s.label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+        }
+    }
+}
+
+/** An insight in full, then the films behind it, each with what it contributed. Tap one to open it. */
+@Composable
+fun InsightPage(id: String, span: Span) {
+    val nav = LocalNav.current
+    val list = rememberInsights(span)
+    val insight = list?.firstOrNull { it.id == id }
+    Page(insight?.topic ?: "Insight", onBack = { nav.back() }) { pad ->
+        if (insight == null) return@Page
+        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+            item("head") {
+                Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 24.dp)) {
+                    Text(span.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    Text(insight.sentence, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont))
+                    Spacer(Modifier.height(20.dp))
+                    InsightChart(insight.chart)
+                }
+            }
+            val rows = insight.behind.mapNotNull { b -> Store.title(b.titleId)?.let { it to b.note } }
+            rows.forEachIndexed { i, (t, note) ->
+                item(key = "b:$i:" + t.id) {
+                    Box(Modifier.padding(bottom = if (i == rows.lastIndex) 0.dp else ListGap)) {
+                        Pill(onClick = { nav.open(Route.TitlePage(t.id)) }, shape = groupShape(i, rows.size)) {
+                            Poster(t, 40.dp, corner = 8.dp, showName = false)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

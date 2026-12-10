@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.45.0] - 2026-12-11
+**Insights, in Rewind.** Everything is worked out on your phone, from what you've scored and said. Each insight is a
+card with one plain sentence in the serif and a small chart; tap it for the films behind it. Switch between **This
+year** and **All time**. A card only appears once there's enough to say something true (5 films for averages, 3 per
+group for comparisons, 2 films per director), so there's no "not enough data" anywhere. The most interesting come
+first:
+- **Your hot takes** (the biggest gaps from IMDb, either way) and **how far you sit from IMDb** on average.
+- **Genres by score**, not just count ("You watch the most Drama, but rate Sci-fi highest").
+- **What grew on you or faded** (Overall vs Memorable) and **what changed on a rewatch**.
+- **Your scale:** average, how generous or harsh, how spread out, with the spread of your scores.
+- **What you say:** the words you use most, the words in reviews of films you love vs ones you don't, whether you
+  talk longer about films you love, and how long you've talked (and about what).
+- **Directors** you rate highest, **decades** you favour, your **runtime sweet spot**, **films vs shows**, and where
+  and with whom you rate higher (with Advanced's "how you watched").
+- **When you watch:** your film night, your busiest month, your longest run and longest gap.
+- **Watchlist health:** added vs watched, the title that's waited longest, and (from now on) how long titles wait
+  before you watch them.
+- Logging a title from your watchlist now remembers when you added it, for that last one. It's in the analysis
+  export too (`listedAt`).
+- Rewind's raw counts moved out; the year page still has them.
+
 ## [0.44.0] - 2026-12-11
 **Talking about a film is the main event.**
 - **Tap the mic and the log becomes a recording view:** the film's poster blurred and dimmed behind, its title in the

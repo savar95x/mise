@@ -911,5 +911,102 @@ class ModelTest {
         assertEquals(listOf("It was loud.", "Too loud?", "No"), sentences("It was loud. Too loud? No"))
         assertEquals(emptyList<String>(), sentences("  "))
     }
+
+    // ---------- 0.45: insights ----------
+
+    private fun ins(titles: List<Title>, ws: List<Watch>, imdb: Map<String, Double> = emptyMap(), watchlist: List<Title> = emptyList(), span: Span = Span.ALL, today: java.time.LocalDate = java.time.LocalDate.of(2026, 12, 11)) =
+        InsightInput(ws.sortedByDescending { it.day }, titles.associateBy { it.id }, "overall", { t -> imdb[t.id] }, watchlist, emptySet(), today, span)
+
+    private fun film(id: String, vararg g: String, credit: String = "", year: Int? = 2010, runtime: Int? = 120) =
+        Title(id = id, kind = Kind.MOVIE, name = id.uppercase(), genres = g.toList(), credit = credit, year = year, runtime = runtime)
+
+    private fun seen(t: Title, score: Int?, daysAgo: Long = 10, thoughts: String = "", mem: Int? = null, id: String = "w" + t.id) =
+        Watch(id = id, titleId = t.id, day = java.time.LocalDate.of(2026, 12, 11).minusDays(daysAgo).toEpochDay(),
+            scores = listOfNotNull(score?.let { "overall" to it }, mem?.let { "memorable" to it }).toMap(), thoughts = thoughts)
+
+    @Test fun insightsWaitForEnoughData() {
+        val ts = (1..4).map { film("f$it", "drama film") }
+        val few = ins(ts, ts.mapIndexed { i, t -> seen(t, 70 + i) })
+        assertEquals(null, Insights.scale(few)) // 4 films: no averages yet
+        val more = (1..5).map { film("f$it", "drama film") }
+        val s = Insights.scale(ins(more, more.mapIndexed { i, t -> seen(t, 80 + i * 2) }))!!
+        assertTrue(s.sentence, s.sentence.startsWith("You score generously: 8.4 on average"))
+        assertTrue(s.sentence.contains("8.2") && s.sentence.contains("8.6")) // one decimal, quartiles
+    }
+
+    @Test fun genresByScoreNotCount() {
+        val drama = (1..4).map { film("d$it", "drama film") }
+        val scifi = (1..3).map { film("s$it", "science fiction film") }
+        val ws = drama.map { seen(it, 70) } + scifi.map { seen(it, 88) }
+        val g = Insights.genres(ins(drama + scifi, ws))!!
+        assertEquals("You watch the most Drama, but rate Sci-fi highest: 8.8 on average.", g.sentence)
+        // Two films in a genre isn't enough to compare.
+        assertEquals(null, Insights.genres(ins(drama + scifi.take(2), drama.map { seen(it, 70) } + scifi.take(2).map { seen(it, 88) })))
+    }
+
+    @Test fun directorsNeedTwoFilms() {
+        val a = film("a", credit = "Christopher Nolan"); val b = film("b", credit = "Christopher Nolan"); val c = film("c", credit = "Joel Coen and Ethan Coen")
+        val d = Insights.directors(ins(listOf(a, b, c), listOf(seen(a, 90), seen(b, 88), seen(c, 95))))!!
+        assertEquals("Christopher Nolan is your highest-rated director: 8.9 across 2 films.", d.sentence)
+        assertEquals(listOf("Joel Coen", "Ethan Coen"), Insights.people("Joel Coen and Ethan Coen"))
+    }
+
+    @Test fun hotTakesAndCrowd() {
+        val ts = (1..6).map { film("t$it") }
+        val ws = ts.mapIndexed { i, t -> seen(t, listOf(85, 70, 72, 74, 60, 80)[i]) }
+        val imdb = mapOf("t1" to 7.0, "t2" to 7.1, "t3" to 7.2, "t4" to 7.3, "t5" to 8.4, "t6" to 7.9)
+        val h = Insights.hotTakes(ins(ts, ws, imdb))!!
+        assertEquals("Everyone loved it, you didn't: T5, 6.0 to IMDb's 8.4.", h.sentence)
+        val c = Insights.crowd(ins(ts, ws, imdb))!!
+        assertTrue(c.sentence, c.sentence.contains("lower than IMDb") || c.sentence.contains("higher than IMDb") || c.sentence.contains("almost exactly"))
+        assertEquals(null, Insights.hotTakes(ins(ts, ws, imdb.filterKeys { it != "t6" && it != "t5" }))) // under 5 with IMDb
+    }
+
+    @Test fun grewOnYou() {
+        val ts = (1..3).map { film("g$it") }
+        val ws = listOf(seen(ts[0], 75, mem = 87), seen(ts[1], 80, mem = 82), seen(ts[2], 70, mem = 71))
+        assertEquals("G1 grew on you most: 7.5 → 8.7 a few days later, and most films do.", Insights.grewOnYou(ins(ts, ws))!!.sentence)
+    }
+
+    @Test fun wordsSkipFillerAndTitles() {
+        val ts = (1..5).map { film("w$it") }
+        val ws = ts.mapIndexed { i, t -> seen(t, 80, thoughts = "The score was haunting and really beautiful. W${i + 1} is just a film, the ending haunting.") }
+        val w = Insights.words(ins(ts, ws))!!
+        assertTrue(w.sentence, w.sentence.startsWith("Your most-used word is \u201chaunting\u201d (10 times)"))
+        val chart = w.chart as Chart.Words
+        assertFalse(chart.words.any { it.first in setOf("the", "really", "just", "film", "w1") })
+    }
+
+    @Test fun loveWords() {
+        val ts = (1..9).map { film("l$it") }
+        val ws = ts.mapIndexed { i, t ->
+            val sc = listOf(92, 90, 88, 75, 74, 73, 55, 52, 50)[i]
+            seen(t, sc, thoughts = when { sc >= 88 -> "gorgeous score, gorgeous ending"; sc <= 55 -> "slow and tedious"; else -> "fine enough" })
+        }
+        val l = Insights.loveWords(ins(ts, ws))!!
+        val c = l.chart as Chart.TwoWords
+        assertTrue(c.high.contains("gorgeous")); assertTrue(c.low.contains("slow") || c.low.contains("tedious"))
+    }
+
+    @Test fun spanAndWatchlist() {
+        val old = film("o"); val now = film("n")
+        val wOld = seen(old, 80, daysAgo = 400)
+        val year = ins(listOf(old, now), listOf(wOld, seen(now, 80, daysAgo = 3)), span = Span.YEAR)
+        assertEquals(null, Insights.scale(year))
+        // Watchlist: 5 waiting, growing faster than watched.
+        val at = java.time.LocalDate.of(2026, 3, 1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val list = (1..5).map { film("q$it").copy(watchlistAt = at + it) }
+        val wl = Insights.watchlist(ins(list, emptyList(), watchlist = list))!!
+        assertTrue(wl.sentence, wl.sentence.startsWith("Your watchlist is growing faster than you watch it: 5 added, 0 watched from it."))
+        assertTrue(wl.sentence.contains("Q1 has waited longest"))
+    }
+
+    @Test fun loggingKeepsWhenItWasListed() {
+        val t = film("x").copy(watchlistAt = 1_700_000_000_000)
+        Store.seed(listOf(t), emptyList())
+        Store.saveWatch(Watch(id = "lx", titleId = "x"))
+        assertEquals(1_700_000_000_000, Store.watches.single().listedAt)
+        assertEquals(1_700_000_000_000, Watch.fromJson(Store.watches.single().toJson()).listedAt)
+    }
 }
 

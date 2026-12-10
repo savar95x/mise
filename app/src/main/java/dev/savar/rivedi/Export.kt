@@ -75,6 +75,7 @@ object Export {
                     .put("loggedAt", iso(w.createdAt)).put("updatedAt", iso(w.updatedAt))
                     .put("watchNumber", n).put("isRewatch", n > 1)
                     .put("isBackfill", w.backfill).put("scaleVersion", w.scaleVersion)
+                    .put("listedAt", w.listedAt?.let(::iso) ?: JSONObject.NULL)
                     .put("stillWatching", w.watching)
                     .put("overall", w.scores["overall"] ?: JSONObject.NULL)
                     .put("engagement", w.scores["engagement"] ?: JSONObject.NULL)

@@ -66,6 +66,7 @@ have them empty until then.
 | `watchNumber` | int | 1 = first time for this title, 2 = first rewatch… (by `watchedAt`, undated first, then `loggedAt`) |
 | `isRewatch` | bool | `watchNumber > 1` |
 | `isBackfill` | bool | Logged from memory: watched well before logging (more than 14 days, or only the year known), or switched on by hand. Watches from before 0.16 got it by that rule. |
+| `listedAt` | string \| null | When the title went on your watchlist, if it was on it when you logged this (since app 0.45) |
 | `scaleVersion` | int | Scale the scores use; `1` = tenths, 0–100 |
 | `stillWatching` | bool | Shows in progress |
 | `overall`, `engagement`, `memorable` | int \| null | Tenths. `null` = not rated (never 0 as a stand-in). Engagement is rated while watching, Memorable a few days later. |

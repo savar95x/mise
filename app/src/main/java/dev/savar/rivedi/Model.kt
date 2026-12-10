@@ -332,6 +332,8 @@ data class Watch(
     val line: String = "", // optional public line for the story card
     val memos: List<Memo> = emptyList(),
     val backfill: Boolean = false, // logged from memory, well after watching ("isBackfill")
+    /** When the title went on the watchlist, if it was on it when this was logged (0.45, for "how long titles wait"). */
+    val listedAt: Long? = null,
     val scaleVersion: Int = Scores.SCALE_VERSION,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
@@ -350,6 +352,7 @@ data class Watch(
         .put("scores", JSONObject().apply { scores.forEach { (k, v) -> put(k, v / 10.0) } })
         .put("scoredAt", JSONObject().apply { scoredAt.forEach { (k, v) -> put(k, v) } })
         .put("isBackfill", backfill).put("scaleVersion", scaleVersion).put("v", Title.FORMAT)
+        .putOpt("listedAt", listedAt)
         .put("context", JSONObject(context as Map<*, *>)).put("wanted", wanted).put("energy", energy)
         .put("effort", effort).put("bestWith", bestWith).put("mood", mood).put("thoughts", thoughts).put("why", why).put("line", line)
         .put("memos", JSONArray(memos.map { it.toJson() })).put("createdAt", createdAt).put("updatedAt", updatedAt)
@@ -386,6 +389,7 @@ data class Watch(
             line = o.optString("line"),
             memos = o.optJSONArray("memos")?.let { a -> (0 until a.length()).map { Memo.fromJson(a.getJSONObject(it)) } }
                 ?: emptyList(),
+            listedAt = if (o.has("listedAt")) o.optLong("listedAt") else null,
             backfill = if (o.has("isBackfill")) o.optBoolean("isBackfill") else
                 looksBackfilled(o.optLong("day", LocalDate.now().toEpochDay()), Precision.entries.firstOrNull { it.name == o.optString("precision") } ?: Precision.DAY, o.optLong("createdAt")),
             scaleVersion = o.optInt("scaleVersion", Scores.SCALE_VERSION),

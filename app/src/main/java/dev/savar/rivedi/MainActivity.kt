@@ -99,6 +99,8 @@ sealed interface Route {
     data class YearPage(val year: Int) : Route
     /** Tonight's stage, from the Watchlist's Tonight button (0.42: a page, no longer a mode of the tab). */
     data object Tonight : Route
+    /** One insight and the films behind it (0.45). */
+    data class InsightDetail(val id: String, val span: Span) : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -255,6 +257,7 @@ fun RivediRoot(
                                 Route.AllLines -> LinesScreen()
                                 is Route.YearPage -> YearPage(r.year)
                                 Route.Tonight -> ExploreScreen()
+                                is Route.InsightDetail -> InsightPage(r.id, r.span)
                             }
                         }
                     }

@@ -270,7 +270,9 @@ object Store {
 
     fun saveWatch(w: Watch) {
         val now = System.currentTimeMillis()
-        val saved = w.copy(updatedAt = now, scoredAt = stamp(watches.firstOrNull { it.id == w.id }, w, now))
+        // How long it waited (0.45): if it's on the watchlist as you log it, keep when it went on.
+        val listed = w.listedAt ?: titles[w.titleId]?.takeIf { it.onWatchlist }?.watchlistAt
+        val saved = w.copy(updatedAt = now, listedAt = listed, scoredAt = stamp(watches.firstOrNull { it.id == w.id }, w, now))
         watches = watches.filter { it.id != w.id } + saved
         // Logged it: it's watched, so it leaves the watchlist.
         titles[w.titleId]?.takeIf { it.onWatchlist }?.let {
