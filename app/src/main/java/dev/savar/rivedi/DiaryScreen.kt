@@ -157,7 +157,7 @@ internal fun diaryText(w: Watch, t: Title?): List<String> = listOfNotNull(
 ) + t?.genres.orEmpty() + w.context.values.map(Opts::label)
 
 /** The few filters worth a tap, shared by both modes: what it is, your verdict, its genre, the year you saw it. */
-private fun <T> diaryFacets(items: List<T>, picks: Picks, keys: (T, String) -> Collection<String>): List<Facet> {
+internal fun <T> diaryFacets(items: List<T>, picks: Picks, keys: (T, String) -> Collection<String>): List<Facet> {
     val byTier = compareBy<Facet.Option> { o -> Tier.entries.indexOfFirst { it.name == o.key }.let { if (it < 0) 99 else it } }
     return listOf(
         facetOf("kind", "Show", items, picks, keys, { k -> Kind.entries.firstOrNull { it.name == k }?.plural ?: k }, compareBy<Facet.Option> { it.key }),

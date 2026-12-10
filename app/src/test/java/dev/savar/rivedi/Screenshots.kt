@@ -157,7 +157,7 @@ class Screenshots {
         val diary = Store.diary()
         val keys = diaryFacetKeys(diary, Store::title) { false }
         val picks = mapOf("genre" to setOf("Drama"))
-        val facets = listOf("kind", "tier", "genre", "year").map { id -> facetOf(id, mapOf("kind" to "Show", "tier" to "Verdict", "genre" to "Genre", "year" to "Year watched").getValue(id), diary, picks, { w: Watch, f: String -> keys[w.id]?.get(f).orEmpty() }) }
+        val facets = diaryFacets(diary, picks) { w: Watch, f: String -> keys[w.id]?.get(f).orEmpty() }
         shot("big_filter_sheet_dark", ThemeMode.DARK) {
             FilterSheet(facets, picks, {}, 12, "watches", {}) {
                 ChoiceRow("Order", DiarySort.entries, DiarySort.DATE, { it.label }) {}
