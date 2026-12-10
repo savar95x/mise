@@ -274,6 +274,8 @@ internal fun Page(
     /** A line under the big title (Material 3 Expressive's flexible large bar), "6 films in 2026". */
     subtitle: String? = null,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    /** The bar keeps the page's colour when scrolled, so headers that stick under it read as part of it. */
+    flat: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -284,7 +286,7 @@ internal fun Page(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = scheme.surface,
         topBar = {
-            val colors = if (black) {
+            val colors = if (black || flat) {
                 TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
             } else {
                 TopAppBarDefaults.topAppBarColors()

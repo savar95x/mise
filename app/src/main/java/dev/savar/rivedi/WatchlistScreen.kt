@@ -132,7 +132,7 @@ internal fun defaultGroup(sort: ListSort): ListGroup = when (sort) {
 /** Everything a watchlist title can be filtered by. */
 internal fun titleKeys(t: Title, facet: String): Collection<String> = when (facet) {
     "kind" -> listOf(t.kind.name)
-    "genre" -> t.genres
+    "genre" -> Genres.of(t)
     "decade" -> listOfNotNull(decade(t.year))
     "length" -> listOfNotNull(Length.of(t)?.name)
     "credit" -> t.credit.split(",", " and ").map { it.trim() }.filter { it.isNotEmpty() }
@@ -183,7 +183,7 @@ private fun grouped(titles: List<Title>, sort: ListSort, group: ListGroup, today
                 .sortedBy { (k, _) -> k.removeSuffix("s").toIntOrNull()?.let { if (old) it else -it } ?: Int.MAX_VALUE }
         }
         // Each title under its first genre, so it appears once: the biggest genres first.
-        ListGroup.GENRE -> list.groupBy { it.genres.firstOrNull() ?: "No genre" }.toList()
+        ListGroup.GENRE -> list.groupBy { Genres.of(it).firstOrNull() ?: "No genre" }.toList()
             .sortedWith(compareBy<Pair<String, List<Title>>> { it.first == "No genre" }.thenByDescending { it.second.size }.thenBy { it.first })
         ListGroup.KIND -> list.groupBy { it.kind }.toList().sortedBy { it.first.ordinal }.map { (k, ts) -> k.plural to ts }
         ListGroup.LENGTH -> list.groupBy { Length.of(it) }.toList()
@@ -229,11 +229,9 @@ fun WatchlistScreen(onAdd: () -> Unit) {
     }
     val facets = remember(all, picks) {
         listOf(
-            facetOf("kind", "Type", all, picks, ::titleKeys, { k -> Kind.entries.firstOrNull { it.name == k }?.plural ?: k }, compareBy<Facet.Option> { it.key }),
+            facetOf("kind", "Show", all, picks, ::titleKeys, { k -> Kind.entries.firstOrNull { it.name == k }?.plural ?: k }, compareBy<Facet.Option> { it.key }),
             facetOf("genre", "Genre", all, picks, ::titleKeys),
-            facetOf("decade", "Decade", all, picks, ::titleKeys, order = newestDecade),
             facetOf("length", "Length", all, picks, ::titleKeys, { k -> Length.entries.firstOrNull { it.name == k }?.label ?: k }, compareBy<Facet.Option> { o -> Length.entries.indexOfFirst { it.name == o.key } }),
-            facetOf("credit", "Director", all, picks, ::titleKeys),
         )
     }
     val groups = remember(shown, sort, group) {
@@ -247,10 +245,8 @@ fun WatchlistScreen(onAdd: () -> Unit) {
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page(
             "Watchlist",
-            actions = {
-                if (all.isNotEmpty()) IconButton(onClick = { picker = true }) { Icon(Icons.Rounded.Casino, "What to watch") }
-                SettingsAction()
-            },
+            flat = true,
+            actions = { if (all.isNotEmpty()) IconButton(onClick = { picker = true }) { Icon(Icons.Rounded.Casino, "What to watch") } },
         ) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberLazyListState()
@@ -275,20 +271,19 @@ fun WatchlistScreen(onAdd: () -> Unit) {
                         return@LazyColumn
                     }
                     ix.item("search") {
-                        SearchField(WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} titles", Modifier.padding(top = 4.dp, bottom = 8.dp))
+                        SearchField(
+                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} titles", Modifier.padding(top = 4.dp, bottom = 8.dp),
+                            filtering = picks.active().isNotEmpty(), onFilter = { options = true },
+                        )
                     }
-                    ix.item("filters") {
-                        FilterRow(facets, picks, { WatchlistPrefs.picks = it }) {
-                            IconButton(onClick = { options = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort, group and view") }
-                        }
-                    }
-                    if (filtering) {
-                        ix.item("result") { ResultLine(shown.size, all.size, "titles") { WatchlistPrefs.picks = emptyMap(); WatchlistPrefs.query = "" } }
-                    }
+                    ix.item("active") { ActiveFilters(facets, picks) { WatchlistPrefs.picks = it } }
+                    if (filtering) ix.item("result") { ResultLine(shown.size, all.size, "titles") }
+                    // A lone section ("This month 54") goes unheaded: a heading over everything says nothing.
+                    val lone = groups.size == 1 && groups[0].first != "Pinned"
                     groups.forEach { (heading, titles) ->
                         val key = "${group.name}:$heading"
-                        val folded = heading != null && key in folds
-                        if (heading != null) {
+                        val folded = heading != null && !lone && key in folds
+                        if (heading != null && !lone) {
                             ix.header("h:$key", heading) {
                                 SectionHeader(heading, titles.size, folded = folded, onToggle = { folds.toggle(ctx, key) })
                             }
@@ -315,10 +310,10 @@ fun WatchlistScreen(onAdd: () -> Unit) {
         }
     }
     if (options) {
-        OptionsSheet({ options = false }) {
-            ViewChoice(ListView.entries, view, { it.label }, { it.icon }) { WatchlistPrefs.set(ctx, view = it) }
-            ChoiceRow("Group by", ListGroup.entries, group, { it.label }) { WatchlistPrefs.set(ctx, group = it) }
+        FilterSheet(facets, picks, { WatchlistPrefs.picks = it }, shown.size, if (shown.size == 1) "title" else "titles", { options = false }) {
             ChoiceRow("Sort by", ListSort.entries, sort, { it.label }) { WatchlistPrefs.set(ctx, sort = it) }
+            ChoiceRow("Sections", ListGroup.entries, group, { it.label }) { WatchlistPrefs.set(ctx, group = it) }
+            ViewChoice(ListView.entries, view, { it.label }, { it.icon }) { WatchlistPrefs.set(ctx, view = it) }
         }
     }
     if (picker) WhatToWatch(all) { picker = false }
@@ -403,7 +398,7 @@ private fun TitleRow(t: Title, onClick: () -> Unit, onLongClick: () -> Unit) {
 
 /** How much time you have tonight, for [WhatToWatch]. */
 internal enum class TimeFit(val label: String) {
-    ANY("Any length"), SHORT("Under 1h 45m"), MID("Up to 2h 30m"), LONG("A long one"), EPISODE("A show");
+    ANY("Any length"), SHORT("Under 2h"), MID("Up to 3h"), LONG("Over 3h"), EPISODE("A show");
 
     fun fits(t: Title): Boolean = when (this) {
         ANY -> true
@@ -424,8 +419,8 @@ internal fun WhatToWatch(all: List<Title>, onDismiss: () -> Unit) {
     var time by remember { mutableStateOf(TimeFit.ANY) }
     var genre by remember { mutableStateOf<String?>(null) }
     var seed by remember { mutableIntStateOf(Random.nextInt()) }
-    val genres = remember(all) { all.flatMap { it.genres }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(10).map { it.key } }
-    val pool = all.filter { time.fits(it) && (genre == null || genre in it.genres) }
+    val genres = remember(all) { all.flatMap { Genres.of(it) }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(10).map { it.key } }
+    val pool = all.filter { time.fits(it) && (genre == null || genre in Genres.of(it)) }
     val offer = remember(pool, seed) { pool.shuffled(Random(seed)).take(3) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {

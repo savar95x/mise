@@ -509,21 +509,6 @@ class ModelTest {
         assertEquals("First aired Jan 2008", Story.releaseLine(t.copy(kind = Kind.TV, released = "2008-01"), java.time.LocalDate.of(2026, 12, 8)))
     }
 
-    @Test fun rankingByVerdictThenHeadline() {
-        val d = java.time.LocalDate.of(2026, 12, 1).toEpochDay()
-        val ws = listOf(
-            Watch(id = "a", titleId = "a", day = d, tier = Tier.GOOD, scores = mapOf("engagement" to 90)),
-            Watch(id = "b", titleId = "b", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 70)),
-            Watch(id = "c", titleId = "c", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 95)),
-            Watch(id = "d", titleId = "d", day = d, scores = mapOf("engagement" to 100)),
-            Watch(id = "e", titleId = "e", day = d, tier = Tier.GOOD),
-        )
-        val g = groupByRating(ws, "engagement")
-        assertEquals(listOf("All-time", "Good", "No verdict"), g.map { it.first })
-        assertEquals(listOf("c", "b"), g[0].second.map { it.id })
-        assertEquals(listOf("a", "e"), g[1].second.map { it.id })
-    }
-
     @Test fun filtersCombine() {
         data class I(val kind: String, val genres: List<String>)
         val items = listOf(I("F", listOf("Drama")), I("F", listOf("Crime", "Drama")), I("S", listOf("Crime")), I("S", emptyList()))
@@ -556,8 +541,9 @@ class ModelTest {
     @Test fun lengthsAndDecades() {
         val f = Title(id = "f", kind = Kind.MOVIE, name = "F", runtime = 104)
         assertEquals(Length.SHORT, Length.of(f))
-        assertEquals(Length.MID, Length.of(f.copy(runtime = 150)))
-        assertEquals(Length.LONG, Length.of(f.copy(runtime = 151)))
+        assertEquals(Length.SHORT, Length.of(f.copy(runtime = 119)))
+        assertEquals(Length.MID, Length.of(f.copy(runtime = 180)))
+        assertEquals(Length.LONG, Length.of(f.copy(runtime = 181)))
         assertEquals(Length.UNKNOWN, Length.of(f.copy(runtime = null)))
         assertEquals(null, Length.of(f.copy(kind = Kind.TV)))
         assertEquals("1990s", decade(1999))
@@ -567,13 +553,13 @@ class ModelTest {
     @Test fun watchlistGroups() {
         val ts = listOf(
             Title(id = "a", kind = Kind.MOVIE, name = "Alpha", year = 1952, runtime = 90, genres = listOf("Drama")),
-            Title(id = "b", kind = Kind.MOVIE, name = "Beta", year = 2017, runtime = 170, genres = listOf("Crime", "Drama")),
+            Title(id = "b", kind = Kind.MOVIE, name = "Beta", year = 2017, runtime = 170, genres = listOf("Crime film", "Drama")),
             Title(id = "c", kind = Kind.TV, name = "Gamma", year = 2014, genres = listOf("Crime")),
             Title(id = "d", kind = Kind.MOVIE, name = "Delta", year = 2015),
         )
         assertEquals(listOf("Crime", "Drama", "No genre"), sections(ts, ListSort.TITLE, group = ListGroup.GENRE).map { it.first })
         assertEquals(listOf("Films", "Shows"), sections(ts, ListSort.TITLE, group = ListGroup.KIND).map { it.first })
-        assertEquals(listOf("Under 1h 45m", "Over 2h 30m", "Shows", "Length unknown"), sections(ts, ListSort.TITLE, group = ListGroup.LENGTH).map { it.first })
+        assertEquals(listOf("Under 2h", "2–3h", "Shows", "Length unknown"), sections(ts, ListSort.TITLE, group = ListGroup.LENGTH).map { it.first })
         assertEquals(listOf("1950s", "2010s"), sections(ts, ListSort.YEAR_OLD, group = ListGroup.DECADE).map { it.first })
         assertEquals(listOf("Beta", "Delta", "Gamma"), sections(ts, ListSort.TITLE, group = ListGroup.DECADE).first().second.map { it.name })
     }
@@ -645,8 +631,8 @@ class ModelTest {
         val (keys, c) = time("facet keys") { diaryFacetKeys(diary, Store::title) { it.id in rw } }
         val (hay, d) = time("search index") { diary.associate { it.id to haystack(diaryText(it, Store.title(it.titleId))) } }
         val keyOf: (Watch, String) -> Collection<String> = { w, f -> keys[w.id]?.get(f).orEmpty() }
-        val picks = mapOf("genre" to setOf("Crime"), "company" to setOf("alone"))
-        val (_, e) = time("facets") { listOf("kind", "tier", "year", "genre", "company", "screen", "place", "more").map { facetOf(it, it, diary, picks, keyOf) } }
+        val picks = mapOf("genre" to setOf("Crime"), "tier" to setOf("GREAT"))
+        val (_, e) = time("facets") { listOf("kind", "tier", "year", "genre").map { facetOf(it, it, diary, picks, keyOf) } }
         val (hits, f) = time("keystroke") { val q = Query("third act"); diary.narrow(picks, keyOf).filter { q.hits(hay[it.id]!!) } }
         assertTrue(hits.isNotEmpty())
         val (_, g) = time("diary groups") { groupDiary(diary) }
@@ -657,5 +643,25 @@ class ModelTest {
         assertTrue("per keystroke took ${f}ms", f < 150)
         assertTrue("search index took ${d}ms", d < 400)
         assertTrue("on change took ${a + b + c + d + e + g + h + i}ms", a + b + c + d + e + g + h + i < 4000)
+    }
+
+    @Test fun genresFoldIntoAShortList() {
+        assertEquals(listOf("Comedy", "Drama"), Genres.of("Comedy drama"))
+        assertEquals(listOf("Action", "Thriller"), Genres.of("Action thriller"))
+        assertEquals(listOf("Comedy", "Romance"), Genres.of("Romantic comedy"))
+        assertEquals(listOf("Sci-fi"), Genres.of("Science fiction"))
+        assertEquals(listOf("Sci-fi"), Genres.of("science fiction film"))
+        assertEquals(listOf("History"), Genres.of("Biographical"))
+        assertEquals(listOf("Drama"), Genres.of("Coming-of-age"))
+        assertEquals(listOf("Action"), Genres.of("Superhero"))
+        assertEquals(listOf("Sport"), Genres.of("Boxing"))
+        assertEquals(listOf("Comedy", "Crime"), Genres.of("Black comedy").plus(Genres.of("Crime drama")).filter { it != "Drama" })
+        assertEquals(emptyList<String>(), Genres.of("Flashback"))
+        assertEquals(emptyList<String>(), Genres.of("Epic"))
+        assertEquals(listOf("War"), Genres.of("War"))
+        assertEquals(emptyList<String>(), Genres.of("Software"))
+        val t = Title(id = "x", kind = Kind.MOVIE, name = "X", genres = listOf("Comedy drama", "Drama", "Flashback"))
+        assertEquals(listOf("Comedy", "Drama"), Genres.of(t))
+        assertTrue(Genres.ALL.containsAll(listOf("Comedy", "Drama", "Sci-fi")))
     }
 }

@@ -71,8 +71,8 @@ class Screenshots {
 
     @Test fun diaryPostersRating() {
         Fixtures.seed()
-        DiaryPrefs.reset(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS)
-        shot("diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        DiaryPrefs.reset(); DiaryPrefs.set(ctx, mode = DiaryMode.COLLECTION)
+        shot("diary_collection_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
         DiaryPrefs.reset()
     }
 
@@ -83,7 +83,6 @@ class Screenshots {
         Images.fake = { url -> posters.getOrPut(url) { fakePoster(url) } }
         DiaryPrefs.reset()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
-        LibraryPrefs.query = ""; LibraryPrefs.picks = emptyMap()
         ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).edit().clear().commit()
     }
     private fun done() { Images.fake = null; DiaryPrefs.reset() }
@@ -102,7 +101,7 @@ class Screenshots {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS); shot("big_diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryOldest() { big(); DiaryPrefs.set(ctx, DiarySort.OLDEST); shot("big_diary_oldest_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
@@ -110,7 +109,7 @@ class Screenshots {
 
     @Test fun bigDiaryFiltered() {
         big()
-        DiaryPrefs.picks = mapOf("genre" to setOf("Science Fiction"), "company" to setOf("alone"))
+        DiaryPrefs.picks = mapOf("genre" to setOf("Sci-fi"), "tier" to setOf("ALL_TIME"))
         shot("big_diary_filtered_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
         done()
     }
@@ -147,8 +146,25 @@ class Screenshots {
 
     @Test fun bigWatchlistFiltered() {
         big(); WatchlistPrefs.set(ctx, ListSort.YEAR_OLD, ListView.GRID, ListGroup.DECADE)
-        WatchlistPrefs.picks = mapOf("length" to setOf("SHORT", "MID"), "genre" to setOf("Crime"))
+        WatchlistPrefs.picks = mapOf("length" to setOf("MID"), "genre" to setOf("Crime"))
         shot("big_watchlist_filtered_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1100dp-xxhdpi")
+    fun bigFilterSheet() {
+        big()
+        val diary = Store.diary()
+        val keys = diaryFacetKeys(diary, Store::title) { false }
+        val picks = mapOf("genre" to setOf("Drama"))
+        val facets = listOf("kind", "tier", "genre", "year").map { id -> facetOf(id, mapOf("kind" to "Show", "tier" to "Verdict", "genre" to "Genre", "year" to "Year watched").getValue(id), diary, picks, { w: Watch, f: String -> keys[w.id]?.get(f).orEmpty() }) }
+        shot("big_filter_sheet_dark", ThemeMode.DARK) {
+            FilterSheet(facets, picks, {}, 12, "watches", {}) {
+                ChoiceRow("Order", DiarySort.entries, DiarySort.DATE, { it.label }) {}
+                ViewChoice(DiaryView.entries, DiaryView.LIST, { it.label }, { it.icon }) {}
+            }
+        }
+        done()
     }
 
     @Test fun bigWhatToWatch() {
@@ -159,15 +175,16 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigLibrary() {
-        big(); LibraryPrefs.set(ctx, ShelfSort.RATING, ShelfGroup.VERDICT, ShelfView.GRID)
-        shot("big_library_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.LIBRARY) }; done()
+        big(); LibraryPrefs.set(ctx, ShelfSort.RATING, ShelfGroup.VERDICT, ShelfView.GRID); DiaryPrefs.set(ctx, mode = DiaryMode.COLLECTION)
+        shot("big_collection_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigLibraryList() {
-        big(); LibraryPrefs.set(ctx, ShelfSort.LATEST, ShelfGroup.WATCHED, ShelfView.LIST)
-        shot("big_library_list_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startTab = Tab.LIBRARY) }
+        big(); LibraryPrefs.set(ctx, ShelfSort.LATEST, ShelfGroup.WATCHED, ShelfView.LIST); DiaryPrefs.set(ctx, mode = DiaryMode.COLLECTION)
+        DiaryPrefs.picks = mapOf("genre" to setOf("Drama"))
+        shot("big_collection_list_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }
         LibraryPrefs.set(ctx, ShelfSort.RATING, ShelfGroup.VERDICT, ShelfView.GRID); done()
     }
 
@@ -244,11 +261,11 @@ class Screenshots {
     @Test fun settingsDrive() {
         Fixtures.seed()
         Drive.seed(on = true, email = "savar@gmail.com", inDrive = 23, lastSync = System.currentTimeMillis() - 120_000)
-        shot("settings_drive_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) }
+        shot("settings_drive_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.SETTINGS) }
         Drive.seed(on = false)
     }
 
-    @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
+    @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.SETTINGS) } }
 
     @Test fun scoresPage() { Fixtures.seed(); shot("scores_dark", ThemeMode.DARK, black = true) { WithNav { ScoresScreen() } } }
 

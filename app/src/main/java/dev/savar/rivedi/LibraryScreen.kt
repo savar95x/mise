@@ -61,7 +61,7 @@ enum class ShelfSort(val label: String) {
 }
 
 /** Library sections. Names are saved in prefs: never rename one. */
-enum class ShelfGroup(val label: String) { VERDICT("Verdict"), KIND("Type"), GENRE("Genre"), DECADE("Decade"), WATCHED("Year watched"), NONE("None") }
+enum class ShelfGroup(val label: String) { VERDICT("Verdict"), GENRE("Genre"), DECADE("Decade"), WATCHED("Year watched"), KIND("Type"), NONE("None") }
 
 enum class ShelfView(val label: String, val columns: Int, val icon: ImageVector) {
     LIST("List", 1, Icons.AutoMirrored.Rounded.ViewList),
@@ -69,9 +69,8 @@ enum class ShelfView(val label: String, val columns: Int, val icon: ImageVector)
     DENSE("Dense", 4, Icons.Rounded.Apps),
 }
 
+/** The Diary's Collection: its order, sections and layout, kept across launches (prefs "library", from 0.19). */
 object LibraryPrefs {
-    var query by mutableStateOf("")
-    var picks by mutableStateOf<Picks>(emptyMap())
     var sort by mutableStateOf(ShelfSort.RATING)
         private set
     var group by mutableStateOf(ShelfGroup.VERDICT)
@@ -107,7 +106,7 @@ internal fun shelves(diary: List<Watch>, title: (String) -> Title?): List<Shelf>
 
 internal fun shelfKeys(s: Shelf, facet: String): Collection<String> = when (facet) {
     "tier" -> listOf(s.tier?.name ?: "none")
-    "more" -> buildList { if (s.times > 1) add("rewatched"); if (s.watching) add("watching") }
+    "year" -> s.watches.map { it.year?.toString() ?: "?" }.distinct()
     else -> titleKeys(s.title, facet)
 }
 
@@ -128,7 +127,7 @@ internal fun shelfSections(list: List<Shelf>, sort: ShelfSort, group: ShelfGroup
         ShelfGroup.NONE -> if (sort == ShelfSort.TITLE) sorted.groupBy { initial(it.title.name) }.toList() else listOf(null to sorted)
         ShelfGroup.VERDICT -> sorted.groupBy { it.tier }.toList().sortedBy { it.first?.ordinal ?: Int.MAX_VALUE }.map { (t, l) -> (t?.label ?: "No verdict") to l }
         ShelfGroup.KIND -> sorted.groupBy { it.title.kind }.toList().sortedBy { it.first.ordinal }.map { (k, l) -> k.plural to l }
-        ShelfGroup.GENRE -> sorted.groupBy { it.title.genres.firstOrNull() ?: "No genre" }.toList()
+        ShelfGroup.GENRE -> sorted.groupBy { Genres.of(it.title).firstOrNull() ?: "No genre" }.toList()
             .sortedWith(compareBy<Pair<String, List<Shelf>>> { it.first == "No genre" }.thenByDescending { it.second.size }.thenBy { it.first })
         ShelfGroup.DECADE -> sorted.groupBy { decade(it.title.year) ?: "Year unknown" }.toList()
             .sortedBy { (k, _) -> k.removeSuffix("s").toIntOrNull()?.let { if (sort == ShelfSort.RELEASE_OLD) it else -it } ?: Int.MAX_VALUE }
@@ -138,100 +137,28 @@ internal fun shelfSections(list: List<Shelf>, sort: ShelfSort, group: ShelfGroup
 }
 
 /**
- * The Library: every film and show you've seen, once each, like a game's roster. Sections by verdict (or type,
- * genre, decade, the year you saw it), each foldable; search and filters to find one in a few taps.
+ * The Diary's Collection: every film and show you've seen, once each, like a game's roster. Sections by verdict
+ * (or genre, decade, the year you saw it), each foldable. A lone section goes unheaded: a heading over everything
+ * says nothing.
  */
-@Composable
-fun LibraryScreen(onPast: () -> Unit) {
-    val ctx = LocalContext.current
-    remember { LibraryPrefs.load(ctx) }
-    var options by remember { mutableStateOf(false) }
-    val diary = Store.diary()
-    val all = remember(diary) { shelves(diary, Store::title) }
-    val picks = LibraryPrefs.picks
-    val query = LibraryPrefs.query
-    val sort = LibraryPrefs.sort
+internal fun collectionItems(ix: Indexer, ctx: Context, groups: List<Pair<String?, List<Shelf>>>, headline: String?) {
     val group = LibraryPrefs.group
     val view = LibraryPrefs.view
     val folds = LibraryPrefs.folds
-    val headline = Store.settings.headline?.id
-    val more = mapOf("rewatched" to "Seen more than once", "watching" to "Still watching")
-    val facets = remember(all, picks) {
-        val byTier = compareBy<Facet.Option> { o -> Tier.entries.indexOfFirst { it.name == o.key }.let { if (it < 0) 99 else it } }
-        listOf(
-            facetOf("kind", "Type", all, picks, ::shelfKeys, { k -> Kind.entries.firstOrNull { it.name == k }?.plural ?: k }, compareBy<Facet.Option> { it.key }),
-            facetOf("tier", "Verdict", all, picks, ::shelfKeys, { k -> Tier.entries.firstOrNull { it.name == k }?.label ?: "No verdict" }, byTier),
-            facetOf("genre", "Genre", all, picks, ::shelfKeys),
-            facetOf("decade", "Decade", all, picks, ::shelfKeys, order = newestDecade),
-            facetOf("credit", "Director", all, picks, ::shelfKeys),
-            facetOf("more", "More", all, picks, ::shelfKeys, { more[it] ?: it }),
-        )
-    }
-    val hay = remember(all) { all.associate { it.title.id to haystack(titleText(it.title)) } }
-    val shown = remember(all, picks, query) {
-        val q = Query(query)
-        all.narrow(picks, ::shelfKeys).let { l -> if (q.blank) l else l.filter { q.hits(hay[it.title.id].orEmpty()) } }
-    }
-    val groups = remember(shown, sort, group, headline) { shelfSections(shown, sort, group, headline) }
-    val filtering = picks.active().isNotEmpty() || query.isNotBlank()
-    Page(
-        "Library",
-        actions = {
-            IconButton(onClick = onPast) { Icon(Icons.Rounded.History, "Add past watches") }
-            SettingsAction()
-        },
-    ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            val list = rememberLazyListState()
-            val marks = remember { MarksRef() }
-            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
-                val ix = Indexer(this)
-                marks.marks = ix.marks
-                if (all.isEmpty()) {
-                    ix.item("empty") {
-                        Empty(
-                            Icons.Rounded.VideoLibrary,
-                            "Nothing here yet",
-                            "Everything you log lands here, once per title, sorted by what you thought of it.",
-                            "Add what you've already seen",
-                            onPast,
-                        )
-                    }
-                    return@LazyColumn
-                }
-                ix.item("search") {
-                    SearchField(LibraryPrefs.query, { LibraryPrefs.query = it }, "Search ${all.size} titles you've seen", Modifier.padding(top = 4.dp, bottom = 8.dp))
-                }
-                ix.item("filters") {
-                    FilterRow(facets, picks, { LibraryPrefs.picks = it }) {
-                        IconButton(onClick = { options = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort, group and view") }
-                    }
-                }
-                if (filtering) ix.item("result") { ResultLine(shown.size, all.size, "titles") { LibraryPrefs.picks = emptyMap(); LibraryPrefs.query = "" } }
-                groups.forEach { (heading, items) ->
-                    val key = "${group.name}:$heading"
-                    val folded = heading != null && key in folds
-                    if (heading != null) {
-                        ix.header("h:$key", heading) { SectionHeader(heading, items.size, folded = folded, onToggle = { folds.toggle(ctx, key) }) }
-                    } else {
-                        ix.item("pad") { Spacer(Modifier.height(8.dp)) }
-                    }
-                    if (!folded) {
-                        // In a verdict section the verdict goes without saying: just the score.
-                        val showTier = group != ShelfGroup.VERDICT
-                        if (view == ShelfView.LIST) ix.rows(items, { it.title.id }) { s -> ShelfRow(s, headline, showTier) }
-                        else ix.grid(items, view.columns, { it.title.id }, gap = if (view == ShelfView.DENSE) 8.dp else 12.dp) { s, m -> ShelfTile(s, headline, showTier, view == ShelfView.DENSE, m) }
-                    }
-                }
-            }
-            FastScroller(list, { marks.marks.at(it) })
+    val lone = groups.size == 1
+    groups.forEach { (heading, items) ->
+        val key = "${group.name}:$heading"
+        val folded = heading != null && !lone && key in folds
+        if (heading != null && !lone) {
+            ix.header("c:$key", heading) { SectionHeader(heading, items.size, folded = folded, onToggle = { folds.toggle(ctx, key) }) }
+        } else {
+            ix.item("c:pad") { Spacer(Modifier.height(8.dp)) }
         }
-    }
-    if (options) {
-        OptionsSheet({ options = false }) {
-            ViewChoice(ShelfView.entries, view, { it.label }, { it.icon }) { LibraryPrefs.set(ctx, view = it) }
-            ChoiceRow("Group by", ShelfGroup.entries, group, { it.label }) { LibraryPrefs.set(ctx, group = it) }
-            ChoiceRow("Sort by", ShelfSort.entries, sort, { it.label }) { LibraryPrefs.set(ctx, sort = it) }
+        if (!folded) {
+            // In a verdict section the verdict goes without saying: just the score.
+            val showTier = group != ShelfGroup.VERDICT || lone
+            if (view == ShelfView.LIST) ix.rows(items, { "c:" + it.title.id }) { s -> ShelfRow(s, headline, showTier) }
+            else ix.grid(items, view.columns, { "c:" + it.title.id }, gap = if (view == ShelfView.DENSE) 8.dp else 12.dp) { s, m -> ShelfTile(s, headline, showTier, view == ShelfView.DENSE, m) }
         }
     }
 }

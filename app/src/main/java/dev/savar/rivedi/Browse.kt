@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -39,7 +40,12 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -166,19 +172,59 @@ internal class Query(text: String) {
 internal inline fun <T> List<T>.sortedByName(crossinline name: (T) -> String): List<T> =
     map { it to sortName(name(it)) }.sortedBy { it.second }.map { it.first }
 
-/** Runtime buckets, for "what fits tonight". */
+/** Runtime buckets for films (shows have none). Names are saved in nothing, but keep them stable for tests. */
 enum class Length(val label: String) {
-    SHORT("Under 1h 45m"), MID("1h 45m – 2h 30m"), LONG("Over 2h 30m"), UNKNOWN("Length unknown");
+    SHORT("Under 2h"), MID("2–3h"), LONG("Over 3h"), UNKNOWN("Length unknown");
 
     companion object {
         fun of(t: Title): Length? = when {
             t.kind == Kind.TV -> null
             t.runtime == null || t.runtime <= 0 -> UNKNOWN
-            t.runtime < 105 -> SHORT
-            t.runtime <= 150 -> MID
+            t.runtime < 120 -> SHORT
+            t.runtime <= 180 -> MID
             else -> LONG
         }
     }
+}
+
+/**
+ * Wikidata's genres are too fine for browsing ("Comedy drama", "Action thriller", "Flashback", "Epic"): they fold
+ * into one short, familiar list here, for display only (saved titles keep what Wikidata said). A compound becomes
+ * both parts; a style that isn't a genre ("Flashback", "Epic", "Independent") is dropped.
+ */
+object Genres {
+    val ALL = listOf(
+        "Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy",
+        "History", "Horror", "Music", "Mystery", "Romance", "Sci-fi", "Sport", "Thriller", "War", "Western",
+    )
+    private val RULES: List<Pair<Regex, String>> = listOf(
+        "science.?fiction|sci.?fi|cyberpunk|space opera|dystopi|post.?apocalyptic|time.?travel" to "Sci-fi",
+        "action|superhero|martial arts|disaster" to "Action",
+        "adventure|swashbuckl" to "Adventure",
+        "animat|anime|stop.?motion" to "Animation",
+        "comedy|sitcom|satir|parody|spoof|mockumentary" to "Comedy",
+        "crime|gangster|heist|noir|detective|police|legal|courtroom|mafia" to "Crime",
+        "documentar|docuseries" to "Documentary",
+        "drama|coming.?of.?age|melodrama|tragedy" to "Drama",
+        "family|children" to "Family",
+        "fantasy|fairy|sword and sorcery" to "Fantasy",
+        "histor|period|biograph|biopic|costume" to "History",
+        "horror|slasher|zombie|vampire|monster" to "Horror",
+        "music" to "Music",
+        "mystery|whodunit" to "Mystery",
+        "romance|romantic|love" to "Romance",
+        "sport|boxing|football|cricket|baseball|basketball|racing" to "Sport",
+        "thriller|suspense|psychological|spy|espionage|conspiracy" to "Thriller",
+        "\\bwar\\b|military|anti.?war" to "War",
+        "western" to "Western",
+    ).map { (p, g) -> Regex(p, RegexOption.IGNORE_CASE) to g }
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    /** The plain genres a Wikidata genre stands for: "Comedy drama" → Comedy, Drama; "Flashback" → none. */
+    fun of(raw: String): List<String> = cache.getOrPut(raw) { RULES.filter { it.first.containsMatchIn(raw) }.map { it.second } }
+
+    /** A title's plain genres, in the order of its own list, no repeats. */
+    fun of(t: Title): List<String> = t.genres.flatMap(::of).distinct()
 }
 
 /** "1990s"; null when the year isn't known. */
@@ -221,9 +267,19 @@ class Folds(private val name: String) {
 // ---------------------------------------------------------------------------------------------------------------
 // Components
 
-/** A pill search bar for the list below it. The keyboard's search key just closes the keyboard: results are live. */
+/**
+ * A pill search bar for the list below it, with a filter button at its end (a dot on it while filters are on).
+ * The keyboard's search key just closes the keyboard: results are live.
+ */
 @Composable
-internal fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+internal fun SearchField(
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    filtering: Boolean = false,
+    onFilter: (() -> Unit)? = null,
+) {
     val focus = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
     TextField(
@@ -232,7 +288,19 @@ internal fun SearchField(value: String, onChange: (String) -> Unit, placeholder:
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
         placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        trailingIcon = if (value.isNotEmpty()) ({ IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Clear search") } }) else null,
+        trailingIcon = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Clear search") }
+                if (onFilter != null) {
+                    IconButton(onClick = { focus.clearFocus(); onFilter() }) {
+                        Box {
+                            Icon(Icons.Rounded.Tune, "Filter, sort and view", tint = if (filtering) scheme.primary else scheme.onSurfaceVariant)
+                            if (filtering) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(8.dp).background(scheme.primary, CircleShape))
+                        }
+                    }
+                }
+            }
+        },
         singleLine = true,
         shape = CircleShape,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -248,100 +316,109 @@ internal fun SearchField(value: String, onChange: (String) -> Unit, placeholder:
 }
 
 /**
- * The filter row: a clear chip when anything is on, [quick] facets as plain chips (Films 12, Shows 4), every other
- * facet as a drop-down chip that opens its options in a sheet ("Genre" → "Drama +1"), and [trailing] at the end
- * (sort and view). Facets with fewer than two options are left out: nothing to choose between.
+ * Only the filters that are on, each a chip you can tap away; nothing at all when none are. The rest live behind
+ * the filter button, so the screen shows what matters and no more.
  */
 @Composable
-internal fun FilterRow(
+internal fun ActiveFilters(facets: List<Facet>, picks: Picks, onPicks: (Picks) -> Unit) {
+    val on = facets.flatMap { f -> picks[f.id].orEmpty().map { k -> Triple(f.id, k, f.options.firstOrNull { it.key == k }?.label ?: k) } }
+    if (on.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        on.forEach { (facet, key, label) ->
+            InputChip(
+                selected = true,
+                onClick = { onPicks(picks.toggle(facet, key)) },
+                label = { Text(label, maxLines = 1) },
+                trailingIcon = { Icon(Icons.Rounded.Close, "Remove $label", Modifier.size(InputChipDefaults.IconSize)) },
+            )
+        }
+        if (on.size > 1) TextButton(onClick = { onPicks(emptyMap()) }) { Text("Clear all") }
+    }
+}
+
+/**
+ * Everything about what the list shows, in one short sheet: the filters ([facets]: "kind" and "length" as one-tap
+ * segments, the rest as chips with the first few showing), then [arrange] (sort, grouping, view). Changes apply as
+ * you tap; the button at the bottom says how many are left and closes it.
+ */
+@Composable
+internal fun FilterSheet(
     facets: List<Facet>,
     picks: Picks,
     onPicks: (Picks) -> Unit,
-    quick: Set<String> = setOf("kind"),
-    trailing: @Composable RowScope.() -> Unit = {},
+    shown: Int,
+    noun: String,
+    onDismiss: () -> Unit,
+    arrange: @Composable () -> Unit,
 ) {
-    var open by remember { mutableStateOf<String?>(null) }
-    val on = picks.active()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            if (on.isNotEmpty()) {
-                FilterChip(
-                    selected = true,
-                    onClick = { onPicks(emptyMap()) },
-                    label = { Text("Clear") },
-                    leadingIcon = { Icon(Icons.Rounded.Close, null, Modifier.size(FilterChipDefaults.IconSize)) },
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Filter", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (picks.active().isNotEmpty()) TextButton(onClick = { onPicks(emptyMap()) }) { Text("Reset") }
             }
             facets.forEach { f ->
                 val chosen = picks[f.id].orEmpty()
                 if (f.options.size < 2 && chosen.isEmpty()) return@forEach
-                if (f.id in quick) {
-                    f.options.forEach { o -> Chip(o.key in chosen, { onPicks(picks.toggle(f.id, o.key)) }) { Text("${o.label} ${o.count}") } }
-                } else {
-                    val first = f.options.firstOrNull { it.key in chosen }?.label
-                    FilterChip(
-                        selected = chosen.isNotEmpty(),
-                        onClick = { open = f.id },
-                        label = { Text(if (first == null) f.label else if (chosen.size > 1) "$first +${chosen.size - 1}" else first, maxLines = 1) },
-                        trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
-                    )
-                }
-            }
-        }
-        trailing()
-    }
-    open?.let { id ->
-        facets.firstOrNull { it.id == id }?.let { f ->
-            FacetSheet(f, picks[f.id].orEmpty(), onToggle = { onPicks(picks.toggle(f.id, it)) }, onClear = { onPicks(picks - f.id) }) { open = null }
-        }
-    }
-}
-
-/** A facet's options as chips with counts. Ticks apply straight away; the list behind updates as you go. */
-@Composable
-private fun FacetSheet(f: Facet, chosen: Set<String>, onToggle: (String) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(f.label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                if (chosen.isNotEmpty()) TextButton(onClick = onClear) { Text("Clear") }
-            }
-            Spacer(Modifier.height(12.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                f.options.forEach { o ->
-                    val dim = MaterialTheme.colorScheme.onSurfaceVariant
-                    Chip(o.key in chosen, { onToggle(o.key) }) {
-                        Text(
-                            androidx.compose.ui.text.buildAnnotatedString {
-                                append(o.label)
-                                pushStyle(androidx.compose.ui.text.SpanStyle(color = dim))
-                                append("  ${o.count}")
-                                pop()
-                            },
-                        )
+                when (f.id) {
+                    // One at a time: "All" plus each option, as segments.
+                    "kind", "length" -> Column {
+                        SheetLabel(f.label)
+                        val opts = listOf<Facet.Option?>(null) + f.options.filter { it.key != Length.UNKNOWN.name }
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            opts.forEachIndexed { i, o ->
+                                SegmentedButton(
+                                    selected = if (o == null) chosen.isEmpty() else o.key in chosen,
+                                    onClick = { onPicks(if (o == null) picks - f.id else picks + (f.id to setOf(o.key))) },
+                                    shape = SegmentedButtonDefaults.itemShape(i, opts.size),
+                                    icon = {},
+                                ) { Text(o?.label ?: "All", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            }
+                        }
+                    }
+                    else -> Column {
+                        SheetLabel(f.label)
+                        var more by remember { mutableStateOf(false) }
+                        val few = 8
+                        val visible = if (more || f.options.size <= few + 2) f.options else f.options.take(few).let { top -> top + f.options.drop(few).filter { it.key in chosen } }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            visible.forEach { o -> Chip(o.key in chosen, { onPicks(picks.toggle(f.id, o.key)) }) { Text(o.label) } }
+                            if (visible.size < f.options.size) {
+                                TextButton(onClick = { more = true }) { Text("${f.options.size - visible.size} more") }
+                            }
+                        }
                     }
                 }
             }
+            HorizontalDivider()
+            arrange()
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text(if (shown == 0) "Nothing matches" else "Show $shown $noun")
+            }
         }
     }
 }
 
-/** "6 of 48 · Clear", under the filters while they're narrowing things. */
 @Composable
-internal fun ResultLine(shown: Int, total: Int, noun: String, onClear: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            if (shown == 0) "Nothing matches" else "$shown of $total $noun",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = onClear) { Text("Clear all") }
-    }
+private fun SheetLabel(text: String) =
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+
+/** "6 of 48", quietly, under the search while it's narrowing things. */
+@Composable
+internal fun ResultLine(shown: Int, total: Int, noun: String) {
+    Text(
+        if (shown == 0) "Nothing matches" else "$shown of $total $noun",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+    )
 }
 
 /**
@@ -431,38 +508,30 @@ internal fun Badge(text: String? = null, icon: ImageVector? = null, desc: String
     }
 }
 
-/** A settings-style sheet for sort, grouping and view: [content] fills it with [ChoiceRow]s and [ViewChoice]. */
-@Composable
-internal fun OptionsSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) { content() }
-    }
-}
-
 /** One single-choice setting as chips: compact, and every option visible at once. */
 @Composable
 internal fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     Column {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
+        SheetLabel(title)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             options.forEach { o -> Chip(o == selected, { onSelect(o) }) { Text(label(o)) } }
         }
     }
 }
 
-/** Layouts as a segmented row with icons. */
+/** Layouts as a row of icon segments: icons only, so four fit without cutting a word in half. */
 @Composable
 internal fun <T> ViewChoice(options: List<T>, selected: T, label: (T) -> String, icon: (T) -> ImageVector, onSelect: (T) -> Unit) {
     Column {
-        Text("View", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
+        SheetLabel("View")
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             options.forEachIndexed { i, v ->
                 SegmentedButton(
                     selected = v == selected,
                     onClick = { onSelect(v) },
                     shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                    icon = { Icon(icon(v), null, Modifier.size(18.dp)) },
-                ) { Text(label(v), maxLines = 1) }
+                    icon = {},
+                ) { Icon(icon(v), label(v), Modifier.size(20.dp)) }
             }
         }
     }

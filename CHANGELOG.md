@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.20.0] - 2026-12-10
+Simpler, and one place to look back.
+- **The Library is part of the Diary now.** One Diary, two ways to see it: **Timeline** (every watch on its day,
+  with the calendar) and **Collection** (every title once, sectioned by your verdict). One search and one set of
+  filters serve both. Settings is a tab again.
+- **Filters are one button.** The filter icon at the end of the search bar opens a short sheet: Films or shows,
+  verdict, genre, the year you watched (length on the Watchlist), then order, sections and view. The only chips on
+  screen are the filters you've turned on, each one tap to remove.
+- **Genres you'd actually pick.** Wikidata's long tail ("Comedy drama", "Action thriller", "Flashback", "Epic")
+  folds into about a dozen plain ones: a comedy drama counts as both Comedy and Drama, and a style isn't a genre.
+- Lengths are simpler: under 2h, 2–3h, over 3h.
+- The view picker shows icons, so nothing gets cut off ("Compac", "Calenda").
+- Headings that stay at the top while you scroll now sit flush with the title bar instead of as a grey band, and a
+  list with only one section ("This month 54") doesn't show a heading at all.
+
 ## [0.19.0] - 2026-12-10
 A new look for finding things, built for a journal with hundreds of entries rather than five.
 - **Library**, a new tab: every film and show you've seen, once each, sectioned by verdict (or type, genre, decade,

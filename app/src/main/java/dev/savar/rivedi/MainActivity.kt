@@ -28,10 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -72,7 +72,7 @@ class RivediApp : Application() {
 enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     DIARY("Diary", Icons.Outlined.AutoStories, Icons.Rounded.AutoStories),
     WATCHLIST("Watchlist", Icons.Outlined.BookmarkBorder, Icons.Rounded.Bookmark),
-    LIBRARY("Library", Icons.Outlined.VideoLibrary, Icons.Rounded.VideoLibrary),
+    SETTINGS("Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
 }
 
 /** Full-screen pages that open over the tabs. */
@@ -82,7 +82,6 @@ sealed interface Route {
     data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
     data object ScoresPage : Route
     data object WatchingPage : Route
-    data object SettingsPage : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -210,7 +209,7 @@ fun RivediRoot(
                                 when (t) {
                                     Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })
                                     Tab.WATCHLIST -> WatchlistScreen(onAdd = { search = SearchFor.WATCHLIST })
-                                    Tab.LIBRARY -> LibraryScreen(onPast = { search = SearchFor.PAST })
+                                    Tab.SETTINGS -> SettingsScreen()
                                 }
                             }
                         }
@@ -233,7 +232,6 @@ fun RivediRoot(
                                 is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
                                 Route.ScoresPage -> ScoresScreen()
                                 Route.WatchingPage -> WatchingScreen()
-                                Route.SettingsPage -> SettingsScreen(onBack = { nav.back() })
                             }
                         }
                     }
