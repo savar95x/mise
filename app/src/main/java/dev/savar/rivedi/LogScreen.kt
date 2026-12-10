@@ -376,11 +376,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         if (recording) "Listening…" else "Talk about it",
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    Text(
-                        if (recording) Fmt.duration(recorder.elapsedMs) else "What worked, what didn't, how you felt walking out",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (recording) {
+                        Text(Fmt.duration(recorder.elapsedMs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Spacer(Modifier.height(16.dp))
                     val pulse by animateFloatAsState(if (recording) 1f + recorder.level * 0.35f else 1f, label = "pulse")
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(104.dp)) {
