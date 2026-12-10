@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.18.1] - 2026-12-10
+- Pin titles to the top of your watchlist: long-press a poster or row (or use ⋮ on its page) and choose Pin to top.
+  Pinned ones sit in their own section above the rest, whatever the sort, with a small pin on them. The same menu
+  can take a title off the watchlist.
+- A scrollbar on the Diary and the Watchlist: it shows while you scroll, and you can drag it to jump through a long
+  list.
+- Tapping Done while titles are still loading in "Add to watchlist" (or "Add past watches") no longer loses them:
+  they finish adding after the sheet closes.
+
 ## [0.18.0] - 2026-12-10
 Search that finds what you mean.
 - Forgiving: "pianist" finds The Pianist, "eternal sun" finds Eternal Sunshine of the Spotless Mind, "spiderverse"

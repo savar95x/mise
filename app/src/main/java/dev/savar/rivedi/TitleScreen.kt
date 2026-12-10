@@ -88,6 +88,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -351,6 +352,13 @@ private fun Hero(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
                                             .onFailure { nav.toast(describeLookup(it)) }
                                     }
                                 },
+                            )
+                        }
+                        if (t.onWatchlist) {
+                            DropdownMenuItem(
+                                text = { Text(if (t.pinnedAt != null) "Unpin from watchlist" else "Pin to top of watchlist") },
+                                leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
+                                onClick = { menu = false; Store.setPinned(t.id, t.pinnedAt == null) },
                             )
                         }
                         if (t.qid.isBlank()) {

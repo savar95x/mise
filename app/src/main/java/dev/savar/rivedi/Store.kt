@@ -170,6 +170,7 @@ object Store {
         val old = titles[t.id]
         val merged = t.copy(
             watchlistAt = if (old != null && !old.deleted) old.watchlistAt else t.watchlistAt,
+            pinnedAt = if (old != null && !old.deleted) old.pinnedAt else t.pinnedAt,
             note = if (old != null && !old.deleted) old.note else t.note,
             updatedAt = System.currentTimeMillis(),
             deleted = false,
@@ -182,7 +183,15 @@ object Store {
     fun setWatchlist(id: String, on: Boolean) {
         val t = titles[id] ?: return
         if (t.onWatchlist == on) return
-        titles = titles + (id to t.copy(watchlistAt = if (on) System.currentTimeMillis() else null, updatedAt = System.currentTimeMillis()))
+        titles = titles + (id to t.copy(watchlistAt = if (on) System.currentTimeMillis() else null, pinnedAt = null, updatedAt = System.currentTimeMillis()))
+        changed()
+    }
+
+    /** Pinned titles sit above the rest of the watchlist, whatever the sort. Only for titles on it. */
+    fun setPinned(id: String, on: Boolean) {
+        val t = titles[id]?.takeIf { it.onWatchlist } ?: return
+        if ((t.pinnedAt != null) == on) return
+        titles = titles + (id to t.copy(pinnedAt = if (on) System.currentTimeMillis() else null, updatedAt = System.currentTimeMillis()))
         changed()
     }
 
@@ -199,7 +208,7 @@ object Store {
         watches = watches.filter { it.id != w.id } + saved
         // Logged it: it's watched, so it leaves the watchlist.
         titles[w.titleId]?.takeIf { it.onWatchlist }?.let {
-            titles = titles + (it.id to it.copy(watchlistAt = null, updatedAt = now))
+            titles = titles + (it.id to it.copy(watchlistAt = null, pinnedAt = null, updatedAt = now))
         }
         changed()
     }
@@ -226,7 +235,7 @@ object Store {
     /** Removes the title and every watch of it. */
     fun deleteTitle(id: String) {
         watches.filter { it.titleId == id && !it.deleted }.forEach { deleteWatch(it.id) }
-        titles[id]?.let { titles = titles + (id to it.copy(deleted = true, watchlistAt = null, updatedAt = System.currentTimeMillis())) }
+        titles[id]?.let { titles = titles + (id to it.copy(deleted = true, watchlistAt = null, pinnedAt = null, updatedAt = System.currentTimeMillis())) }
         changed()
     }
 

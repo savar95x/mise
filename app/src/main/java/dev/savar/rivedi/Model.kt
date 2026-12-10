@@ -185,6 +185,7 @@ data class Title(
     val genres: List<String> = emptyList(),
     val overview: String = "",
     val watchlistAt: Long? = null, // on the watchlist since
+    val pinnedAt: Long? = null, // pinned to the top of the watchlist since (0.18.1); cleared when it leaves the list
     val note: String = "", // unused since 0.4.2 (the note was dropped); kept so old data still reads
     val scores: List<Score> = emptyList(), // Rotten Tomatoes, Metacritic (from Wikidata)
     val trailer: String = "", // YouTube video id
@@ -206,7 +207,7 @@ data class Title(
         .put("id", id).put("kind", kind.name).put("name", name).putOpt("year", year).put("qid", qid).put("wiki", wiki)
         .put("poster", poster).put("credit", credit).putOpt("runtime", runtime)
         .putOpt("seasons", seasons).put("genres", JSONArray(genres)).put("overview", overview)
-        .putOpt("watchlistAt", watchlistAt).put("note", note)
+        .putOpt("watchlistAt", watchlistAt).putOpt("pinnedAt", pinnedAt).put("note", note)
         .put("scores", JSONArray(scores.map { JSONObject().put("source", it.source).put("value", it.value) }))
         .put("trailer", trailer).put("imdb", imdb).put("released", released).put("detailsAt", detailsAt).put("detailsV", detailsV)
         .put("countries", JSONArray(countries)).put("languages", JSONArray(languages)).put("people", JSONArray(people))
@@ -227,6 +228,7 @@ data class Title(
             genres = o.optJSONArray("genres")?.strings() ?: emptyList(),
             overview = o.optString("overview"),
             watchlistAt = if (o.has("watchlistAt") && !o.isNull("watchlistAt")) o.getLong("watchlistAt") else null,
+            pinnedAt = if (o.has("pinnedAt") && !o.isNull("pinnedAt")) o.getLong("pinnedAt") else null,
             note = o.optString("note"),
             scores = o.optJSONArray("scores").mapObjects { Score(it.optString("source"), it.optString("value")) },
             trailer = o.optString("trailer"),

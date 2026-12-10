@@ -18,6 +18,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -367,6 +374,88 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
             ) {
                 Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
             }
+        }
+    }
+}
+
+/** A scope that outlives screens and sheets: work started there finishes even if the sheet that started it closes. */
+internal object Bg {
+    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
+}
+
+/**
+ * A scrollbar for long lists: a slim thumb on the right edge that appears while you scroll and fades a second
+ * after. Drag it to jump through the list; it widens while held. Hidden (and out of the way of taps) the rest of the
+ * time, and absent when everything fits on screen.
+ */
+@Composable
+internal fun ScrollThumb(state: androidx.compose.foundation.lazy.grid.LazyGridState, modifier: Modifier = Modifier) = ScrollThumb(
+    scrolling = state.isScrollInProgress,
+    total = state.layoutInfo.totalItemsCount,
+    visible = state.layoutInfo.visibleItemsInfo.size,
+    first = state.firstVisibleItemIndex,
+    jump = { state.scrollToItem(it) },
+    modifier = modifier,
+)
+
+@Composable
+internal fun ScrollThumb(state: androidx.compose.foundation.lazy.LazyListState, modifier: Modifier = Modifier) = ScrollThumb(
+    scrolling = state.isScrollInProgress,
+    total = state.layoutInfo.totalItemsCount,
+    visible = state.layoutInfo.visibleItemsInfo.size,
+    first = state.firstVisibleItemIndex,
+    jump = { state.scrollToItem(it) },
+    modifier = modifier,
+)
+
+@Composable
+private fun ScrollThumb(scrolling: Boolean, total: Int, visible: Int, first: Int, jump: suspend (Int) -> Unit, modifier: Modifier) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var dragging by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(scrolling, dragging) {
+        if (scrolling || dragging) shown = true else { kotlinx.coroutines.delay(1200); shown = false }
+    }
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, label = "thumb")
+    val span = (total - visible).coerceAtLeast(0)
+    if (span == 0 || visible == 0) return
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val thumbPx = with(density) { 56.dp.toPx() }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxHeight().width(28.dp)) {
+        val range = (constraints.maxHeight - thumbPx).coerceAtLeast(1f)
+        var held by remember { mutableStateOf(0f) }
+        val fraction = if (dragging) held else (first.toFloat() / span).coerceIn(0f, 1f)
+        val latestSpan = androidx.compose.runtime.rememberUpdatedState(span)
+        val latestRange = androidx.compose.runtime.rememberUpdatedState(range)
+        Box(
+            Modifier.align(Alignment.TopEnd)
+                .offset { androidx.compose.ui.unit.IntOffset(0, (fraction * range).toInt()) }
+                .padding(end = 3.dp)
+                .width(if (dragging) 8.dp else 4.dp)
+                .height(56.dp)
+                .graphicsLayer { this.alpha = alpha }
+                .background(
+                    if (dragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    androidx.compose.foundation.shape.CircleShape,
+                ),
+        )
+        if (shown) {
+            Box(
+                Modifier.matchParentSize().pointerInput(Unit) {
+                    fun go(f: Float) {
+                        held = f.coerceIn(0f, 1f)
+                        scope.launch { jump(kotlin.math.round(held * latestSpan.value).toInt()) }
+                    }
+                    detectVerticalDragGestures(
+                        onDragStart = { o -> dragging = true; go((o.y - thumbPx / 2) / latestRange.value) },
+                        onDragEnd = { dragging = false },
+                        onDragCancel = { dragging = false },
+                    ) { change, dy ->
+                        change.consume()
+                        go(held + dy / latestRange.value)
+                    }
+                },
+            )
         }
     }
 }

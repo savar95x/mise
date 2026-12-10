@@ -435,6 +435,21 @@ class ModelTest {
         assertEquals(2000, r.short.toInt())
     }
 
+    @Test fun pinnedComeFirst() {
+        val ts = listOf(
+            Title(id = "a", kind = Kind.MOVIE, name = "Alpha", watchlistAt = 2_000_000_000_000),
+            Title(id = "b", kind = Kind.MOVIE, name = "Beta", watchlistAt = 2_000_000_000_001, pinnedAt = 5),
+            Title(id = "c", kind = Kind.MOVIE, name = "Gamma", watchlistAt = 2_000_000_000_002, pinnedAt = 9),
+        )
+        val s = sections(ts, ListSort.TITLE)
+        assertEquals(listOf("Pinned", "Everything else"), s.map { it.first })
+        assertEquals(listOf("c", "b"), s[0].second.map { it.id }) // most recently pinned on top
+        assertEquals(listOf("a"), s[1].second.map { it.id })
+        assertEquals(listOf<String?>(null), sections(ts.map { it.copy(pinnedAt = null) }, ListSort.TITLE).map { it.first })
+        val t = ts[1]
+        assertEquals(t, Title.fromJson(t.toJson()))
+    }
+
     @Test fun watchlistSections() {
         val today = java.time.LocalDate.of(2026, 12, 8)
         fun at(y: Int, m: Int) = java.time.LocalDate.of(y, m, 3).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()

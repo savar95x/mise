@@ -103,7 +103,8 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
     val many = purpose != SearchFor.LOG
     val haptics = LocalHapticFeedback.current
     fun close() {
-        if (past && added.isNotEmpty()) nav.toast("Added ${added.size} past ${if (added.size == 1) "watch" else "watches"}")
+        val n = added.size + opening.size // still loading counts: they finish after the sheet closes
+        if (past && n > 0) nav.toast("Added $n past ${if (n == 1) "watch" else "watches"}")
         onDismiss()
     }
 
@@ -145,7 +146,9 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
         if (purpose == SearchFor.WATCHLIST && Store.title(h.id)?.onWatchlist == true) return // already there
         val known = Store.title(h.id)
         opening += h.id
-        scope.launch {
+        // Adding several (watchlist, past watches) runs outside the sheet, so tapping Done before a title has
+        // finished loading still adds it. The log waits in the sheet: it opens the log screen next.
+        (if (many) Bg.scope else scope).launch {
             val r = withContext(Dispatchers.IO) { runCatching { Wiki.details(h) } }
             // Offline or a hiccup: keep what the search gave us; "Refresh details" can fill the rest in later.
             val t = r.getOrNull() ?: known ?: Title(h.id, h.kind, h.name, h.year, qid = h.qid, wiki = h.wiki, poster = h.poster)
@@ -177,7 +180,8 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
                 }
                 if (many) {
                     androidx.compose.material3.Button(onClick = { close() }) {
-                        Text(if (added.isEmpty()) "Done" else "Done · ${added.size}")
+                        val n = added.size + opening.size
+                        Text(if (n == 0) "Done" else "Done · $n")
                     }
                 }
             }

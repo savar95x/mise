@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -103,38 +104,44 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                 IconButton(onClick = onPast) { Icon(Icons.Rounded.History, "Add past watches") }
             },
         ) { pad ->
-            LazyColumn(
-                Modifier.fillMaxSize().padding(pad),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                item { UpdateCard() }
-                if (diary.isEmpty()) {
-                    item {
-                        Empty(
-                            Icons.Rounded.AutoStories,
-                            "Your diary is empty",
-                            "Log what you watch, talk through what you thought, and keep it for later.",
-                            "Log a watch",
-                            onLog,
-                            secondary = "Add films you've already seen",
-                            onSecondary = onPast,
-                        )
-                    }
-                } else if (sort == DiarySort.RATING) {
-                    // A ranking: one year at a time, or everything.
-                    item(key = "years") {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Chip(year == null, { year = null }) { Text("All time") }
-                            years.forEach { y -> Chip(year == y, { year = if (year == y) null else y }) { Text(y.toString()) } }
+            Box(Modifier.fillMaxSize().padding(pad)) {
+                val list = rememberLazyListState()
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    state = list,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    item { UpdateCard() }
+                    if (diary.isEmpty()) {
+                        item {
+                            Empty(
+                                Icons.Rounded.AutoStories,
+                                "Your diary is empty",
+                                "Log what you watch, talk through what you thought, and keep it for later.",
+                                "Log a watch",
+                                onLog,
+                                secondary = "Add films you've already seen",
+                                onSecondary = onPast,
+                            )
                         }
+                    } else if (sort == DiarySort.RATING) {
+                        // A ranking: one year at a time, or everything.
+                        item(key = "years") {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Chip(year == null, { year = null }) { Text("All time") }
+                                years.forEach { y -> Chip(year == y, { year = if (year == y) null else y }) { Text(y.toString()) } }
+                            }
+                        }
+                        items(groups, key = { "r:" + it.first }) { (label, list) -> DiaryGroup(label, list, view, showTier = false) }
+                    } else {
+                        item { YearCard() }
+                        if (watching.isNotEmpty()) item(key = "watching") { DiaryGroup("Watching", watching, view) }
+                        items(groups, key = { it.first }) { (label, list) -> DiaryGroup(label, list, view) }
                     }
-                    items(groups, key = { "r:" + it.first }) { (label, list) -> DiaryGroup(label, list, view, showTier = false) }
-                } else {
-                    item { YearCard() }
-                    if (watching.isNotEmpty()) item(key = "watching") { DiaryGroup("Watching", watching, view) }
-                    items(groups, key = { it.first }) { (label, list) -> DiaryGroup(label, list, view) }
                 }
+                // A scrollbar: the list can run long.
+                ScrollThumb(list, Modifier.align(Alignment.TopEnd))
             }
         }
         if (diary.isNotEmpty()) {
