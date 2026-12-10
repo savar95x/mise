@@ -170,17 +170,19 @@ internal fun explore(
 }
 
 /**
- * The stage's dots, as under a long Instagram post: at most nine, the current one bigger and coloured, the ones
- * at the edges of a long set shrinking to say there are more. Press anywhere on the strip (wider than the dots)
- * and slide to run through every title at once, a tick per title; while held, a small "12 / 45" shows above.
+ * The stage's dots. The stage goes round for ever, so the dots do too (0.31: Instagram's run from first to last,
+ * which felt wrong for a cylinder): the current one always sits in the middle, bigger and coloured, and the rest
+ * roll past it with the posters, shrinking and fading toward the edges, so there is never a first or a last dot.
+ * Two titles (no loop) just get two dots. Press anywhere along the strip and slide to run through every title at
+ * once; while held, a small "12 / 45" shows above.
  */
 @Composable
-private fun Scrubber(n: Int, index: Int, modifier: Modifier = Modifier, onIndex: (Int) -> Unit) {
+private fun Scrubber(n: Int, index: Int, looped: Boolean, position: () -> Float, modifier: Modifier = Modifier, onIndex: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var held by remember { mutableStateOf(false) }
     val count by animateFloatAsState(if (held) 1f else 0f, label = "count")
     val on = scheme.primary
-    val off = scheme.onSurfaceVariant.copy(alpha = 0.4f)
+    val off = scheme.onSurfaceVariant.copy(alpha = 0.45f)
     Box(
         modifier.width(240.dp).height(40.dp)
             .pointerInput(n) {
@@ -196,22 +198,29 @@ private fun Scrubber(n: Int, index: Int, modifier: Modifier = Modifier, onIndex:
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-            val v = minOf(n, 9)
             val step = 12.dp.toPx()
-            val x0 = size.width / 2 - (v - 1) * step / 2
-            val first = if (n <= v) 0 else (index - v / 2).coerceIn(0, n - v)
-            for (k in 0 until v) {
-                val i = first + k
-                // Shrink toward an edge that has more beyond it, as Instagram does.
-                val edge = when {
-                    n > v && first > 0 && k == 0 -> 0.45f
-                    n > v && first > 0 && k == 1 -> 0.7f
-                    n > v && first + v < n && k == v - 1 -> 0.45f
-                    n > v && first + v < n && k == v - 2 -> 0.7f
-                    else -> 1f
+            val cy = size.height / 2
+            val grow = if (held) 1.15f else 1f
+            if (!looped) {
+                val x0 = size.width / 2 - (n - 1) * step / 2
+                for (i in 0 until n) {
+                    drawCircle(if (i == index) on else off, (if (i == index) 3.5f else 2.6f).dp.toPx() * grow, androidx.compose.ui.geometry.Offset(x0 + i * step, cy))
                 }
-                val r = (if (i == index) 3.5f else 2.6f) * edge * (if (held) 1.15f else 1f)
-                drawCircle(if (i == index) on else off, r.dp.toPx(), androidx.compose.ui.geometry.Offset(x0 + k * step, size.height / 2))
+                return@Canvas
+            }
+            // Read the pager's live position here, in drawing only, so the dots glide with a swipe without
+            // recomposing anything.
+            val p = position()
+            val frac = p - kotlin.math.floor(p)
+            val reach = 4.5f
+            for (k in -5..5) {
+                val d = k - frac
+                val a = abs(d)
+                if (a > reach) continue
+                val t = a / reach
+                val r = (3.6f - 2.4f * t).dp.toPx() * grow
+                val c = androidx.compose.ui.graphics.lerp(on, off, (a * 2f).coerceAtMost(1f))
+                drawCircle(c.copy(alpha = c.alpha * (1f - t * t)), r, androidx.compose.ui.geometry.Offset(size.width / 2 + d * step, cy))
             }
         }
         Text(
@@ -471,12 +480,24 @@ private fun Stage(shown: List<Found>) {
     val n = shown.size
     // A new set of titles starts a fresh cylinder, at its first title.
     key(shown.map { it.title.id }) {
-        val looped = n > 1
+        // Two titles don't loop (0.31): on a cylinder the same other poster would sit on both sides.
+        val looped = n > 2
         val start = if (looped) (Int.MAX_VALUE / 2).let { it - it % n } else 0
-        val pager = rememberPagerState(initialPage = start) { if (looped) Int.MAX_VALUE else 1 }
+        val pager = rememberPagerState(initialPage = start) { if (looped) Int.MAX_VALUE else n }
         val scope = rememberCoroutineScope()
         val haptics = LocalHapticFeedback.current
-        LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
+        // The lightest tick there is, and at most one every 70 ms (0.31: the owner found SegmentTick on every title
+        // far too strong while scrubbing).
+        LaunchedEffect(pager) {
+            var last = 0L
+            snapshotFlow { pager.currentPage }.drop(1).collect {
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - last >= 70) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                    last = now
+                }
+            }
+        }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             BoxWithConstraints(Modifier.bleed(16.dp)) {
                 val w = minOf(maxWidth * 0.52f, 240.dp)
@@ -512,7 +533,7 @@ private fun Stage(shown: List<Found>) {
             }
             // Instagram's dots, right under the posters: quiet until you press them, then slide to run through
             // every title at once (0.30: the owner found the 0.28 capsule loud).
-            Scrubber(n, pager.currentPage % n, Modifier.padding(top = 10.dp)) { i ->
+            if (n > 1) Scrubber(n, pager.currentPage % n, looped, { pager.currentPage + pager.currentPageOffsetFraction }, Modifier.padding(top = 10.dp)) { i ->
                 val base = pager.currentPage - pager.currentPage % n
                 scope.launch { pager.scrollToPage(base + i) }
             }
@@ -541,8 +562,9 @@ private fun Stage(shown: List<Found>) {
                         // A real spin: at least once round (a few chambers for a big set), landing anywhere.
                         val steps = minOf(n, 12) + Random.nextInt(n)
                         // Scrolled by distance, not animateScrollToPage: that jumps most of a long way and only animates
-                        // the end, which looks like a cut, not a spin. Then settle exactly on a poster.
-                        scope.launch {
+                        // the end, which looks like a cut, not a spin. Then settle exactly on a poster. Two titles
+                        // don't loop: just turn to the other one.
+                        if (!looped) scope.launch { pager.animateScrollToPage(1 - pager.currentPage) } else scope.launch {
                             val target = pager.currentPage + steps
                             val step = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
                             val left = steps * step - pager.currentPageOffsetFraction * step

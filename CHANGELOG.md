@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0] - 2026-12-10
+- **Explore's dots go round like the stage does.** The current dot always sits in the middle and the rest roll past it
+  with the posters, shrinking and fading toward the edges. There's no first or last dot any more. Press and slide
+  still runs through every title.
+- **Gentler haptics:** the lightest tick Android has, at most one every 70 ms, instead of a strong tick on every title.
+- **Two titles don't loop:** the other poster no longer appears on both sides. Surprise me just turns to the other one.
+
 ## [0.30.0] - 2026-12-10
 - **A title you haven't watched yet is centred again** (the 0.27 page): the big sharp poster in the middle, then the
   title, scores, buttons and when you added it. It still doesn't scroll.
