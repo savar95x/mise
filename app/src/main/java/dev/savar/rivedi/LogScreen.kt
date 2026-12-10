@@ -2,6 +2,13 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.ArrowDropUp
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.ui.graphics.Color
@@ -44,7 +51,6 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -54,13 +60,11 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -646,13 +650,7 @@ private fun WhenSheet(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, preci
     val today = LocalDate.now()
     var mode by remember { mutableStateOf(w.precision) }
     var year by remember { mutableIntStateOf(w.year ?: today.year) }
-    val dateState = rememberDatePickerState(
-        initialSelectedDateMillis = (if (w.dated) w.day else today.toEpochDay()) * 86_400_000L,
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / 86_400_000L <= today.toEpochDay()
-            override fun isSelectableYear(year: Int) = year <= today.year
-        },
-    )
+    var picked by remember { mutableStateOf(if (w.dated) LocalDate.ofEpochDay(w.day) else today) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text("When did you watch it?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
@@ -668,7 +666,7 @@ private fun WhenSheet(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, preci
             ) { mode = it }
             Spacer(Modifier.height(8.dp))
             when (mode) {
-                Precision.DAY -> DatePicker(dateState, title = null, headline = null, showModeToggle = false)
+                Precision.DAY -> MonthCalendar(picked, today) { picked = it }
                 Precision.YEAR -> {
                     val years = (today.year downTo 1930).toList()
                     val list = rememberLazyListState(initialFirstVisibleItemIndex = (years.indexOf(year) - 2).coerceAtLeast(0))
@@ -697,13 +695,133 @@ private fun WhenSheet(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, preci
             Button(
                 onClick = {
                     when (mode) {
-                        Precision.DAY -> onPick((dateState.selectedDateMillis ?: (today.toEpochDay() * 86_400_000L)) / 86_400_000L, Precision.DAY)
+                        Precision.DAY -> onPick(picked.toEpochDay(), Precision.DAY)
                         Precision.YEAR -> onPick(LocalDate.of(year, 1, 1).toEpochDay(), Precision.YEAR)
                         Precision.UNKNOWN -> onPick(0, Precision.UNKNOWN)
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             ) { Text("Done") }
+        }
+    }
+}
+
+/**
+ * A month calendar that fits any width (0.36: Material's DatePicker has a fixed minimum width, so on the owner's
+ * phone its Saturday column was cut off, and it sat in its own grey box). Seven equal columns of round days, the
+ * week starting where the phone's locale starts it; the chosen day filled, today ringed, days after today greyed
+ * out. ‹ › step months (no further than this month); tap the month's name to jump to another year. Always six
+ * rows tall, so the sheet never changes height between months.
+ */
+@Composable
+internal fun MonthCalendar(selected: LocalDate, today: LocalDate, onSelect: (LocalDate) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val locale = java.util.Locale.getDefault()
+    val thisMonth = java.time.YearMonth.from(today)
+    var shown by remember { mutableStateOf(java.time.YearMonth.from(selected)) }
+    var years by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { years = !years }) {
+                Text(
+                    shown.month.getDisplayName(java.time.format.TextStyle.FULL, locale) + " " + shown.year,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface,
+                )
+                Icon(
+                    if (years) Icons.Rounded.ArrowDropUp else Icons.Rounded.ArrowDropDown,
+                    if (years) "Back to days" else "Pick a year",
+                    tint = scheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (!years) {
+                IconButton(onClick = { shown = shown.minusMonths(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month") }
+                IconButton(onClick = { shown = shown.plusMonths(1) }, enabled = shown < thisMonth) {
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next month")
+                }
+            }
+        }
+        val first = java.time.temporal.WeekFields.of(locale).firstDayOfWeek
+        // 6 rows of 7, plus the weekday row: the same height whether the grid or the years show.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cell = maxWidth / 7
+            val height = cell * 6 + 32.dp
+            if (years) {
+                val all = (today.year downTo 1930).toList()
+                val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState(initialFirstVisibleItemIndex = (all.indexOf(shown.year) - 4).coerceAtLeast(0))
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(4),
+                    state = grid,
+                    modifier = Modifier.fillMaxWidth().height(height),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(all.size) { i ->
+                        val y = all[i]
+                        val on = y == shown.year
+                        Surface(
+                            onClick = {
+                                shown = java.time.YearMonth.of(y, shown.monthValue).let { if (it > thisMonth) thisMonth else it }
+                                years = false
+                            },
+                            shape = CircleShape,
+                            color = if (on) scheme.primary else Color.Transparent,
+                            contentColor = if (on) scheme.onPrimary else scheme.onSurface,
+                            modifier = Modifier.height(44.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) { Text(y.toString(), style = MaterialTheme.typography.bodyLarge) }
+                        }
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().height(height)) {
+                    Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                        repeat(7) { i ->
+                            Text(
+                                first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.NARROW, locale),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = scheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    val lead = (shown.atDay(1).dayOfWeek.value - first.value + 7) % 7
+                    val days = shown.lengthOfMonth()
+                    repeat(6) { row ->
+                        Row(Modifier.fillMaxWidth().height(cell)) {
+                            repeat(7) { col ->
+                                val n = row * 7 + col - lead + 1
+                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                    if (n in 1..days) {
+                                        val d = shown.atDay(n)
+                                        val on = d == selected
+                                        val future = d > today
+                                        Box(
+                                            Modifier.size(minOf(cell - 6.dp, 44.dp)).clip(CircleShape)
+                                                .background(if (on) scheme.primary else Color.Transparent)
+                                                .then(if (d == today && !on) Modifier.border(1.dp, scheme.primary, CircleShape) else Modifier)
+                                                .clickable(enabled = !future) { onSelect(d) },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                n.toString(),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = when {
+                                                    on -> scheme.onPrimary
+                                                    future -> scheme.onSurface.copy(alpha = 0.3f)
+                                                    else -> scheme.onSurface
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -145,6 +145,15 @@ class Screenshots {
         ExplorePrefs.reset(); done()
     }
 
+    @Test fun calendar() {
+        // Narrow on purpose: Material's DatePicker clipped its last column below ~360 dp; this one must not.
+        shot("calendar_dark", ThemeMode.DARK) {
+            androidx.compose.material3.Surface(modifier = Modifier.width(340.dp).padding(16.dp)) {
+                MonthCalendar(java.time.LocalDate.of(2026, 12, 8), java.time.LocalDate.of(2026, 12, 10)) {}
+            }
+        }
+    }
+
     @Test fun bigWatchlistMenu() {
         big()
         shot("big_watchlist_menu_dark", ThemeMode.DARK) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0] - 2026-12-10
+- **A new calendar for "When did you watch it?"** Material's date picker needs a fixed width and was cutting off the
+  Saturday column on some phones; it also sat in a mismatched grey box. The new one fits any width: seven equal
+  columns of round days, the week starting where your phone's locale starts it, the chosen day filled, today ringed,
+  later days greyed out. ‹ › step through months, and tapping the month's name jumps to another year. It stays the
+  same height every month, so the sheet doesn't jump.
+
 ## [0.35.0] - 2026-12-10
 - **The sort and view panel stays open** while you pick, so you can set both and see the list change behind it. Tap
   anywhere else, or press Back, to close it. Same in the Diary, the Watchlist and Explore.
