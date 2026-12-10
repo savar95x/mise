@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.27.0] - 2026-12-10
+- **A title you haven't watched yet is one fixed screen**, with nothing to scroll and no bounce. The poster shows sharp and
+  as large as the screen allows, over its own blurred colours. The title, scores, Log, Watchlist · Trailer · Streaming
+  and when you added it all sit below. Tap the poster for the full view. Titles you've logged keep the long page.
+- **Explore has a stage.** One poster sits in the spotlight and the rest turn away to either side like a revolver's
+  cylinder. It goes round endlessly with a tick at each step. Tap the middle one to open it, or a side one to bring it
+  round. **Surprise me** spins the cylinder. The grid is still there: choose Stage or Grid from the button on the search
+  bar.
+- **Films or shows** in Explore, and **Not seen / Seen / Seen or not**, as two small chips with menus instead of the
+  segmented bar. Reset appears when anything is narrowed. The time slider hides when you browse shows.
+- **Released:** a year range slider in Explore.
+- Fixed the show mark under a poster in Explore's grid, which was clipped.
+
 ## [0.26.0] - 2026-12-10
 - **The title page's poster header is softly blurred**, so small posters no longer look low-res stretched across
   the screen. **Tap the header to see the poster itself**, sharp, at a size it can hold.

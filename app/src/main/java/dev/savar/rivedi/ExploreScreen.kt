@@ -1,20 +1,28 @@
 package dev.savar.rivedi
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,26 +36,38 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,28 +75,45 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/** Seen or not: Explore's first question. Not seen is the default, because Explore is mostly "what next?". */
-enum class Seen(val label: String) { NOT_SEEN("Not seen"), SEEN("Seen"), ALL("All") }
+/** Seen or not. Not seen is the default, because Explore is mostly "what next?". */
+enum class Seen(val label: String) { NOT_SEEN("Not seen"), SEEN("Seen"), ALL("Seen or not") }
+
+/** How Explore lays out what fits: the revolving stage (default) or a plain grid of posters. */
+enum class ExploreView(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    STAGE("Stage", Icons.Rounded.ViewCarousel), GRID("Grid", Icons.Rounded.GridView),
+}
 
 /** The lengths the time slider stops at; the last stop (null) is "any length". */
 internal val TIME_STOPS: List<Int?> = listOf(90, 120, 150, 180, null)
 
 /**
  * Explore's choices, kept while the app is open (not across launches: Explore starts fresh, unseen, any mood, any
- * length).
+ * length, any year), except the view, which you choose once.
  */
 object ExplorePrefs {
     var query by mutableStateOf("")
     var seen by mutableStateOf(Seen.NOT_SEEN)
+    /** Films or shows; null is both. */
+    var kind by mutableStateOf<Kind?>(null)
     var genres by mutableStateOf<Set<String>>(emptySet())
     var stop by mutableStateOf(TIME_STOPS.lastIndex)
-    fun reset() { query = ""; seen = Seen.NOT_SEEN; genres = emptySet(); stop = TIME_STOPS.lastIndex }
+    /** Release years; null is any. */
+    var years by mutableStateOf<IntRange?>(null)
+    var view by mutableStateOf(ExploreView.STAGE)
+    fun reset() { query = ""; seen = Seen.NOT_SEEN; kind = null; genres = emptySet(); stop = TIME_STOPS.lastIndex; years = null }
 }
 
 /** One title in Explore: whether it's seen, and its headline score from the latest watch that has one. */
@@ -102,14 +139,27 @@ internal fun library(titles: Collection<Title>, diary: List<Watch>, headline: St
     ).toList()
 }
 
-/** Explore's narrowing: seen or not, any of the picked moods, and what fits the time (shows fit: an episode is short). */
-internal fun explore(all: List<Found>, seen: Seen, genres: Set<String>, minutes: Int?, query: String = ""): List<Found> {
+/**
+ * Explore's narrowing: seen or not, films or shows, any of the picked moods, what fits the time (shows fit: an
+ * episode is short), the release years (titles without a year drop out once you pick years), and the search.
+ */
+internal fun explore(
+    all: List<Found>,
+    seen: Seen,
+    genres: Set<String>,
+    minutes: Int?,
+    query: String = "",
+    kind: Kind? = null,
+    years: IntRange? = null,
+): List<Found> {
     val q = Query(query)
     return all.filter { f ->
         val t = f.title
         (seen == Seen.ALL || f.seen == (seen == Seen.SEEN)) &&
+            (kind == null || t.kind == kind) &&
             (genres.isEmpty() || Genres.of(t).any { it in genres }) &&
             (minutes == null || t.kind == Kind.TV || (t.runtime != null && t.runtime in 1..minutes)) &&
+            (years == null || (t.year != null && t.year in years)) &&
             (q.blank || q.hits(haystack(titleText(t))))
     }
 }
@@ -118,8 +168,9 @@ internal fun explore(all: List<Found>, seen: Seen, genres: Set<String>, minutes:
 internal fun hours(min: Int): String = if (min % 60 == 0) "${min / 60}h" else "${min / 60}h ${min % 60}m"
 
 /**
- * Explore: your own library as a stage. Pick seen or not, a mood or two from the genre tiles and how long you have,
- * and the posters rearrange themselves; Surprise me opens one at random.
+ * Explore: your own library as a stage. One poster in the spotlight with the rest revolving to either side like
+ * a cylinder; choose seen or not, films or shows, a mood or two, how long you have and the years, and the stage
+ * reloads. Surprise me spins it. The grid view lays the same titles out flat.
  */
 @Composable
 fun ExploreScreen(onPast: () -> Unit) {
@@ -127,17 +178,20 @@ fun ExploreScreen(onPast: () -> Unit) {
     val diary = Store.diary()
     val headline = Store.settings.headline?.id
     val all = remember(Store.titles, diary, headline) { library(Store.titles.values, diary, headline) }
-    val seen = ExplorePrefs.seen
-    val picked = ExplorePrefs.genres
-    val minutes = TIME_STOPS[ExplorePrefs.stop]
-    // The tiles count what the seen switch leaves, so a mood never promises titles it can't show.
-    val side = remember(all, seen) { explore(all, seen, emptySet(), null) }
+    val p = ExplorePrefs
+    val minutes = if (p.kind == Kind.TV) null else TIME_STOPS[p.stop]
+    // The tiles and the year range follow seen-or-not and films-or-shows, so they never promise what can't show.
+    val side = remember(all, p.seen, p.kind) { explore(all, p.seen, emptySet(), null, kind = p.kind) }
     val moods = remember(side) {
         side.flatMap { f -> Genres.of(f.title).map { it to f.title } }.groupBy({ it.first }, { it.second })
             .map { (g, ts) -> Mood(g, ts.size, ts.firstOrNull { it.poster.isNotBlank() }) }
             .sortedByDescending { it.count }
     }
-    val shown = remember(all, seen, picked, minutes, ExplorePrefs.query) { explore(all, seen, picked, minutes, ExplorePrefs.query) }
+    val span = remember(all) { all.mapNotNull { it.title.year }.let { if (it.isEmpty()) null else it.min()..it.max() } }
+    val shown = remember(all, p.seen, p.kind, p.genres, minutes, p.years, p.query) {
+        explore(all, p.seen, p.genres, minutes, p.query, p.kind, p.years)
+    }
+    val stage = p.view == ExploreView.STAGE
 
     Page("Explore", actions = { TabMenu(onPast) }) { pad ->
         val list = rememberLazyListState()
@@ -159,25 +213,21 @@ fun ExploreScreen(onPast: () -> Unit) {
                 return@LazyColumn
             }
             item("search") {
-                SearchField(ExplorePrefs.query, { ExplorePrefs.query = it }, "Search all ${all.size} titles", Modifier.padding(top = 4.dp, bottom = 12.dp))
+                SearchField(
+                    p.query, { p.query = it }, "Search all ${all.size} titles", Modifier.padding(top = 4.dp, bottom = 8.dp),
+                    options = { close -> ExploreOptions(close) },
+                )
             }
-            item("seen") {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    Seen.entries.forEachIndexed { i, s ->
-                        SegmentedButton(
-                            selected = seen == s,
-                            onClick = { ExplorePrefs.seen = s },
-                            shape = SegmentedButtonDefaults.itemShape(i, Seen.entries.size),
-                        ) { Text(s.label) }
-                    }
-                }
+            item("chips") { Choices() }
+            if (stage) {
+                item("stage") { Stage(shown) }
             }
             if (moods.isNotEmpty()) {
                 item("moods-head") {
-                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 20.dp, bottom = 8.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 8.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Mood", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                        AnimatedVisibility(picked.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                            TextButton(onClick = { ExplorePrefs.genres = emptySet() }) { Text("Clear") }
+                        AnimatedVisibility(p.genres.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                            TextButton(onClick = { p.genres = emptySet() }) { Text("Clear") }
                         }
                     }
                 }
@@ -188,52 +238,228 @@ fun ExploreScreen(onPast: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(moods, key = { it.genre }) { m ->
-                            MoodTile(m, selected = m.genre in picked, dimmed = picked.isNotEmpty() && m.genre !in picked, modifier = Modifier.animateItem()) {
-                                ExplorePrefs.genres = if (m.genre in picked) picked - m.genre else picked + m.genre
+                            MoodTile(m, selected = m.genre in p.genres, dimmed = p.genres.isNotEmpty() && m.genre !in p.genres, modifier = Modifier.animateItem()) {
+                                p.genres = if (m.genre in p.genres) p.genres - m.genre else p.genres + m.genre
                             }
                         }
                     }
                 }
             }
-            item("time") {
-                Column(Modifier.padding(top = 20.dp)) {
-                    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Time you have", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                        Text(
-                            minutes?.let { "Up to ${hours(it)}" } ?: "Any length",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // An episode fits any evening, so the time slider is for films; it hides when you browse shows.
+            if (p.kind != Kind.TV) {
+                item("time") {
+                    Column(Modifier.padding(top = 20.dp)) {
+                        SliderHead("Time you have", minutes?.let { "Up to ${hours(it)}" } ?: "Any length")
+                        Slider(
+                            value = p.stop.toFloat(),
+                            onValueChange = { p.stop = it.roundToInt().coerceIn(0, TIME_STOPS.lastIndex) },
+                            valueRange = 0f..TIME_STOPS.lastIndex.toFloat(),
+                            steps = TIME_STOPS.size - 2,
                         )
                     }
-                    Slider(
-                        value = ExplorePrefs.stop.toFloat(),
-                        onValueChange = { ExplorePrefs.stop = it.roundToInt().coerceIn(0, TIME_STOPS.lastIndex) },
-                        valueRange = 0f..TIME_STOPS.lastIndex.toFloat(),
-                        steps = TIME_STOPS.size - 2,
-                    )
                 }
             }
-            item("count") {
-                Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (span != null && span.first < span.last) {
+                item("years") {
+                    val r = p.years ?: span
+                    Column(Modifier.padding(top = 12.dp)) {
+                        SliderHead("Released", if (p.years == null) "Any year" else if (r.first == r.last) "${r.first}" else "${r.first}${Fmt.RANGE}${r.last}")
+                        RangeSlider(
+                            value = r.first.toFloat()..r.last.toFloat(),
+                            onValueChange = { v ->
+                                val lo = v.start.roundToInt().coerceIn(span.first, span.last)
+                                val hi = v.endInclusive.roundToInt().coerceIn(lo, span.last)
+                                p.years = if (lo == span.first && hi == span.last) null else lo..hi
+                            },
+                            valueRange = span.first.toFloat()..span.last.toFloat(),
+                        )
+                    }
+                }
+            }
+            if (!stage) {
+                item("count") {
+                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(count(shown.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        FilledTonalButton(onClick = { nav.open(Route.TitlePage(shown.random(Random).title.id)) }, enabled = shown.isNotEmpty()) {
+                            Icon(Icons.Rounded.Casino, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Surprise me")
+                        }
+                    }
+                }
+                // Three across; rows slide into place as the choices change, so the page visibly rearranges.
+                shown.chunked(3).forEach { row ->
+                    item(key = "r:" + row.first().title.id) {
+                        Row(Modifier.animateItem().fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { f -> FoundCell(f, Modifier.weight(1f)) { nav.open(Route.TitlePage(f.title.id)) } }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun count(n: Int) = when (n) { 0 -> "Nothing fits"; 1 -> "1 title"; else -> "$n titles" }
+
+@Composable
+private fun SliderHead(label: String, value: String) {
+    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The view, in the menu at the end of Explore's search bar, like the other tabs' sort and view. */
+@Composable
+private fun ColumnScope.ExploreOptions(close: () -> Unit) {
+    MenuHeading("View")
+    ExploreView.entries.forEach { v -> MenuChoice(v.label, ExplorePrefs.view == v, v.icon) { ExplorePrefs.view = v; close() } }
+}
+
+/**
+ * Seen or not, and films or shows, as two chips that each open a small menu (0.27: the segmented bar was too loud
+ * for a choice you rarely change). A chip is filled when it's narrowing; Reset appears once anything is.
+ */
+@Composable
+private fun Choices() {
+    val p = ExplorePrefs
+    Row(
+        Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MenuChip(p.seen.label, p.seen != Seen.ALL, Seen.entries.map { it.label to { p.seen = it } }, Seen.entries.indexOf(p.seen))
+        val kinds = listOf<Kind?>(null, Kind.MOVIE, Kind.TV)
+        MenuChip(
+            when (p.kind) { null -> "Films and shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" },
+            p.kind != null,
+            kinds.map { k -> (when (k) { null -> "Films and shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) to { p.kind = k } },
+            kinds.indexOf(p.kind),
+        )
+        val narrowing = p.seen != Seen.NOT_SEEN || p.kind != null || p.genres.isNotEmpty() || p.stop != TIME_STOPS.lastIndex || p.years != null || p.query.isNotBlank()
+        AnimatedVisibility(narrowing, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+            TextButton(onClick = { p.reset() }) { Text("Reset") }
+        }
+    }
+}
+
+@Composable
+private fun MenuChip(label: String, selected: Boolean, options: List<Pair<String, () -> Unit>>, current: Int) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = selected,
+            onClick = { open = true },
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(18.dp)) },
+        )
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            options.forEachIndexed { i, (text, pick) -> MenuChoice(text, i == current) { pick(); open = false } }
+        }
+    }
+}
+
+/**
+ * The stage: one poster in the spotlight, the others turning away to either side as on a revolver's cylinder,
+ * endlessly round (the last wraps to the first). Each step ticks. Tap the one in the spotlight to open it, a side
+ * one to bring it round; Surprise me spins the cylinder and lands somewhere.
+ */
+@Composable
+private fun Stage(shown: List<Found>) {
+    val nav = LocalNav.current
+    if (shown.isEmpty()) {
+        Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+            Text("Nothing fits", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    val n = shown.size
+    // A new set of titles starts a fresh cylinder, at its first title.
+    key(shown.map { it.title.id }) {
+        val looped = n > 1
+        val start = if (looped) (Int.MAX_VALUE / 2).let { it - it % n } else 0
+        val pager = rememberPagerState(initialPage = start) { if (looped) Int.MAX_VALUE else 1 }
+        val scope = rememberCoroutineScope()
+        val haptics = LocalHapticFeedback.current
+        LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            BoxWithConstraints(Modifier.bleed(16.dp)) {
+                val w = minOf(maxWidth * 0.52f, 240.dp)
+                HorizontalPager(
+                    state = pager,
+                    pageSize = PageSize.Fixed(w),
+                    contentPadding = PaddingValues(horizontal = (maxWidth - w) / 2),
+                    beyondViewportPageCount = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { page ->
+                    val f = shown[page % n]
+                    Box(
+                        Modifier.graphicsLayer {
+                            val o = ((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(-2f, 2f)
+                            val a = abs(o)
+                            // Turned away and pulled in toward the middle, like chambers going round.
+                            rotationY = o * 32f
+                            scaleX = 1f - 0.2f * a.coerceAtMost(1.5f)
+                            scaleY = scaleX
+                            translationX = o * size.width * 0.18f
+                            alpha = 1f - 0.45f * a.coerceAtMost(1.5f)
+                            cameraDistance = 14f * density
+                        },
+                    ) {
+                        Poster(
+                            f.title, w, corner = 20.dp,
+                            modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable {
+                                if (page == pager.currentPage) nav.open(Route.TitlePage(f.title.id)) else scope.launch { pager.animateScrollToPage(page) }
+                            },
+                        )
+                    }
+                }
+            }
+            val now = shown[pager.currentPage % n]
+            AnimatedContent(now, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) }, label = "spotlight") { f ->
+                Column(Modifier.fillMaxWidth().padding(top = 16.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(f.title.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
-                        when (shown.size) { 0 -> "Nothing fits"; 1 -> "1 title"; else -> "${shown.size} titles" },
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                        listOfNotNull(
+                            Fmt.years(f.title, short = true),
+                            if (f.title.kind == Kind.MOVIE) Fmt.runtime(f.title.runtime) else f.title.seasons?.let { "$it season" + if (it == 1) "" else "s" },
+                            f.score?.let { "Rated " + Scores.text(it) },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
-                    FilledTonalButton(onClick = { nav.open(Route.TitlePage(shown.random(Random).title.id)) }, enabled = shown.isNotEmpty()) {
-                        Icon(Icons.Rounded.Casino, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Surprise me")
-                    }
                 }
             }
-            // Three across; rows slide into place as the choices change, so the stage visibly rearranges.
-            shown.chunked(3).forEach { row ->
-                item(key = "r:" + row.first().title.id) {
-                    Row(Modifier.animateItem().fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { f -> FoundCell(f, Modifier.weight(1f)) { nav.open(Route.TitlePage(f.title.id)) } }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${pager.currentPage % n + 1} of $n",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                FilledTonalButton(
+                    onClick = {
+                        // A real spin: at least once round (a few chambers for a big set), landing anywhere.
+                        val steps = minOf(n, 12) + Random.nextInt(n)
+                        // Scrolled by distance, not animateScrollToPage: that jumps most of a long way and only animates
+                        // the end, which looks like a cut, not a spin. Then settle exactly on a poster.
+                        scope.launch {
+                            val target = pager.currentPage + steps
+                            val step = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
+                            val left = steps * step - pager.currentPageOffsetFraction * step
+                            pager.animateScrollBy(left, tween(1100 + minOf(steps, 30) * 30, easing = FastOutSlowInEasing))
+                            pager.animateScrollToPage(target)
+                        }
+                    },
+                    enabled = n > 1,
+                ) {
+                    Icon(Icons.Rounded.Casino, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Surprise me")
                 }
             }
         }
@@ -279,7 +505,9 @@ private fun MoodTile(m: Mood, selected: Boolean, dimmed: Boolean, modifier: Modi
 /** A poster in the results: seen ones wear their score. */
 @Composable
 private fun FoundCell(f: Found, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
+    // Rounded on top like the poster, barely at the bottom, with room under the year line: a 12 dp corner there
+    // used to clip the show mark at the start of the line.
+    Column(modifier.clip(RoundedCornerShape(12.dp, 12.dp, 6.dp, 6.dp)).clickable(onClick = onClick).padding(bottom = 6.dp)) {
         CellPoster(f.title, badge = f.score?.let { s -> { Badge(Scores.text(s)) } })
         Text(f.title.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         YearLine(f.title, extra = Fmt.runtime(f.title.runtime).takeIf { f.title.kind == Kind.MOVIE })

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -174,54 +175,13 @@ fun TitleScreen(id: String) {
                 last.index < info.totalItemsCount - 1 || last.offset + last.size - info.viewportEndOffset > slack
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), state = list, userScrollEnabled = scrollable) {
+    if (watches.isEmpty()) {
+        Unwatched(t, onDelete = { deleteTitle = true }, onLink = { link = true })
+    } else LazyColumn(Modifier.fillMaxSize(), state = list, userScrollEnabled = scrollable) {
         item { Hero(t, onDelete = { deleteTitle = true }, onLink = { link = true }) }
 
         // Log (and Story, once you've watched it) as one pair; the quieter extras as three round buttons below.
-        item {
-            val latest = watches.maxWithOrNull(compareBy<Watch>({ it.day }, { it.createdAt }))
-            Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { nav.open(Route.Log(t.id)) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                        Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (watches.isEmpty()) "Log a watch" else "Log again", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (latest != null) {
-                        FilledTonalButton(onClick = { story = latest }, modifier = Modifier.heightIn(min = 52.dp)) {
-                            Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Story")
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth()) {
-                    Action(
-                        if (t.onWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                        "Watchlist",
-                        selected = t.onWatchlist,
-                    ) {
-                        Store.setWatchlist(t.id, !t.onWatchlist)
-                    }
-                    Action(Icons.Rounded.PlayArrow, "Trailer", enabled = t.trailer.isNotBlank()) {
-                        openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}")
-                    }
-                    Action(Icons.Rounded.LiveTv, "Streaming") {
-                        openUrl(ctx, "https://www.justwatch.com/in/search?q=" + Uri.encode(t.name))
-                    }
-                }
-                // How long it has waited: the one thing that helps you prune a list that only grows.
-                t.watchlistAt?.let { at ->
-                    Text(
-                        Fmt.waiting(at),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().offset(y = (-8).dp),
-                    )
-                }
-            }
-        }
+        item { TitleActions(t, watches) { story = it } }
 
         // Your watches. Shows: grouped by what they cover ("Season 2", "Whole show"), anything in progress first.
         if (watches.isNotEmpty()) {
@@ -306,6 +266,189 @@ fun TitleScreen(id: String) {
 
 private val refreshedThisRun = mutableSetOf<String>()
 
+/** Log (and Story once watched), then Watchlist · Trailer · Streaming, then how long it has waited. */
+@Composable
+private fun TitleActions(t: Title, watches: List<Watch>, modifier: Modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), gap: androidx.compose.ui.unit.Dp = 24.dp, onStory: (Watch) -> Unit) {
+    val nav = LocalNav.current
+    val ctx = LocalContext.current
+    val latest = watches.maxWithOrNull(compareBy<Watch>({ it.day }, { it.createdAt }))
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { nav.open(Route.Log(t.id)) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (watches.isEmpty()) "Log a watch" else "Log again", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (latest != null) {
+                FilledTonalButton(onClick = { onStory(latest) }, modifier = Modifier.heightIn(min = 52.dp)) {
+                    Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Story")
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Action(
+                if (t.onWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                "Watchlist",
+                selected = t.onWatchlist,
+            ) {
+                Store.setWatchlist(t.id, !t.onWatchlist)
+            }
+            Action(Icons.Rounded.PlayArrow, "Trailer", enabled = t.trailer.isNotBlank()) {
+                openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}")
+            }
+            Action(Icons.Rounded.LiveTv, "Streaming") {
+                openUrl(ctx, "https://www.justwatch.com/in/search?q=" + Uri.encode(t.name))
+            }
+        }
+        // How long it has waited: the one thing that helps you prune a list that only grows.
+        if (t.onWatchlist) t.watchlistAt?.let { at ->
+            Text(
+                Fmt.waiting(at),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().offset(y = -(gap / 3)),
+            )
+        }
+    }
+}
+
+/** Back, and the ⋮ menu (share, refresh, pin, link, Wikipedia, remove), floating over the poster. */
+@Composable
+private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
+    val nav = LocalNav.current
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var invite by remember { mutableStateOf(false) }
+    if (invite) InviteSheet(t) { invite = false }
+    var menu by remember { mutableStateOf(false) }
+    val surface = MaterialTheme.colorScheme.surface
+    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        FilledIconButton(
+            onClick = { nav.back() },
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = surface.copy(alpha = 0.7f), contentColor = MaterialTheme.colorScheme.onSurface),
+        ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+        Spacer(Modifier.weight(1f))
+        Box {
+            FilledIconButton(
+                onClick = { menu = true },
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = surface.copy(alpha = 0.7f), contentColor = MaterialTheme.colorScheme.onSurface),
+            ) { Icon(Icons.Rounded.MoreVert, "More") }
+            DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Share with friends") },
+                    leadingIcon = { Icon(Icons.Rounded.Share, null) },
+                    onClick = { menu = false; invite = true },
+                )
+                if (t.qid.isNotBlank()) {
+                    DropdownMenuItem(
+                        text = { Text("Refresh details") },
+                        leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
+                        onClick = {
+                            menu = false
+                            scope.launch {
+                                val r = withContext(Dispatchers.IO) { runCatching { Wiki.refresh(t) } }
+                                r.onSuccess { n -> if (n != null) { Store.putTitle(n); nav.toast("Details updated") } }
+                                    .onFailure { nav.toast(describeLookup(it)) }
+                            }
+                        },
+                    )
+                }
+                if (t.onWatchlist) {
+                    DropdownMenuItem(
+                        text = { Text(if (t.pinnedAt != null) "Unpin from watchlist" else "Pin to top of watchlist") },
+                        leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
+                        onClick = { menu = false; Store.setPinned(t.id, t.pinnedAt == null) },
+                    )
+                }
+                if (t.qid.isBlank()) {
+                    // Added by hand: link it, so it gets details and the ids later analysis groups by.
+                    DropdownMenuItem(
+                        text = { Text("Link to Wikidata") },
+                        leadingIcon = { Icon(Icons.Rounded.Link, null) },
+                        onClick = { menu = false; onLink() },
+                    )
+                }
+                if (t.wiki.isNotBlank()) {
+                    DropdownMenuItem(
+                        text = { Text("Open on Wikipedia") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
+                        onClick = { menu = false; openUrl(ctx, "https://en.wikipedia.org/wiki/" + Uri.encode(t.wiki.replace(' ', '_'))) },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("Remove from Rivedi") },
+                    leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                    onClick = { menu = false; onDelete() },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A title you haven't watched yet (0.27, the owner's ask): one fixed screen, nothing to scroll and nothing to bounce.
+ * The blurred poster fills the back; the poster itself, sharp, takes whatever height is left after the title, the
+ * scores and the buttons, so it's as big as the screen allows. Tap it for the full poster.
+ */
+@Composable
+private fun Unwatched(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
+    var viewer by remember { mutableStateOf(false) }
+    if (viewer) PosterViewer(t) { viewer = false }
+    val surface = MaterialTheme.colorScheme.surface
+    Box(Modifier.fillMaxSize().background(surface)) {
+        if (t.poster.isNotBlank()) {
+            PosterBackdrop(t, Modifier.fillMaxSize(), blur = 32.dp)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to surface.copy(alpha = 0.55f),
+                        0.45f to surface.copy(alpha = 0.7f),
+                        0.7f to surface.copy(alpha = 0.95f),
+                        1f to surface,
+                    ),
+                ),
+            )
+        }
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            TitleBar(t, onDelete, onLink)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+                val w = minOf(maxWidth, maxHeight / 1.5f)
+                if (w >= 48.dp) {
+                    Poster(
+                        t, w, corner = 16.dp,
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "View poster") { viewer = true },
+                    )
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (Genres.of(t).isNotEmpty()) {
+                    Text(
+                        Genres.of(t).take(2).joinToString("  ·  ").uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 1.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+                Text(t.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val meta = Fmt.meta(t)
+                if (meta.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            val scores = listOfNotNull(Imdb.rating(t.imdb)?.let { Score("IMDb", it) }) + t.scores
+            if (scores.isNotEmpty()) Scores(scores, Modifier.padding(horizontal = 40.dp).padding(top = 20.dp))
+            TitleActions(t, emptyList(), Modifier.padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 12.dp), gap = 18.dp) {}
+        }
+    }
+}
+
 @Composable
 private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -325,76 +468,10 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 private fun Hero(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
     val nav = LocalNav.current
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var invite by remember { mutableStateOf(false) }
-    if (invite) InviteSheet(t) { invite = false }
-    var menu by remember { mutableStateOf(false) }
     var viewer by remember { mutableStateOf(false) }
     if (viewer) PosterViewer(t) { viewer = false }
     val surface = MaterialTheme.colorScheme.surface
-    val bar: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledIconButton(
-                onClick = { nav.back() },
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = surface.copy(alpha = 0.7f), contentColor = MaterialTheme.colorScheme.onSurface),
-            ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-            Spacer(Modifier.weight(1f))
-            Box {
-                FilledIconButton(
-                    onClick = { menu = true },
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = surface.copy(alpha = 0.7f), contentColor = MaterialTheme.colorScheme.onSurface),
-                ) { Icon(Icons.Rounded.MoreVert, "More") }
-                DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Share with friends") },
-                        leadingIcon = { Icon(Icons.Rounded.Share, null) },
-                        onClick = { menu = false; invite = true },
-                    )
-                    if (t.qid.isNotBlank()) {
-                        DropdownMenuItem(
-                            text = { Text("Refresh details") },
-                            leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
-                            onClick = {
-                                menu = false
-                                scope.launch {
-                                    val r = withContext(Dispatchers.IO) { runCatching { Wiki.refresh(t) } }
-                                    r.onSuccess { n -> if (n != null) { Store.putTitle(n); nav.toast("Details updated") } }
-                                        .onFailure { nav.toast(describeLookup(it)) }
-                                }
-                            },
-                        )
-                    }
-                    if (t.onWatchlist) {
-                        DropdownMenuItem(
-                            text = { Text(if (t.pinnedAt != null) "Unpin from watchlist" else "Pin to top of watchlist") },
-                            leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
-                            onClick = { menu = false; Store.setPinned(t.id, t.pinnedAt == null) },
-                        )
-                    }
-                    if (t.qid.isBlank()) {
-                        // Added by hand: link it, so it gets details and the ids later analysis groups by.
-                        DropdownMenuItem(
-                            text = { Text("Link to Wikidata") },
-                            leadingIcon = { Icon(Icons.Rounded.Link, null) },
-                            onClick = { menu = false; onLink() },
-                        )
-                    }
-                    if (t.wiki.isNotBlank()) {
-                        DropdownMenuItem(
-                            text = { Text("Open on Wikipedia") },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
-                            onClick = { menu = false; openUrl(ctx, "https://en.wikipedia.org/wiki/" + Uri.encode(t.wiki.replace(' ', '_'))) },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text("Remove from Rivedi") },
-                        leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                        onClick = { menu = false; onDelete() },
-                    )
-                }
-            }
-        }
-    }
+    val bar: @Composable () -> Unit = { TitleBar(t, onDelete, onLink) }
     val title: @Composable () -> Unit = {
         // Genres as a small overline, the title, one line of facts. Then air, then the critics, quietly.
         Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.Start) {

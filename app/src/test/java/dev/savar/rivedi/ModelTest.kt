@@ -567,6 +567,13 @@ class ModelTest {
         // Two hours: the short film fits, Heat doesn't, a show always does.
         assertEquals(listOf("b", "c"), explore(lib, Seen.ALL, emptySet(), 120).map { it.title.id })
         assertEquals(listOf("c"), explore(lib, Seen.ALL, emptySet(), null, "wire").map { it.title.id })
+        // Films or shows, and release years (a title without a year drops out once years are picked).
+        assertEquals(listOf("b", "a"), explore(lib, Seen.ALL, emptySet(), null, kind = Kind.MOVIE).map { it.title.id })
+        assertEquals(listOf("c"), explore(lib, Seen.ALL, emptySet(), null, kind = Kind.TV).map { it.title.id })
+        val dated = library(listOf(film.copy(year = 1995), short.copy(year = 2014), show.copy(year = 2002)), listOf(seen), "overall")
+        assertEquals(listOf("b"), explore(dated, Seen.ALL, emptySet(), null, years = 2010..2020).map { it.title.id })
+        assertEquals(listOf("a", "c"), explore(dated, Seen.ALL, emptySet(), null, years = 1990..2005).map { it.title.id })
+        assertEquals(emptyList<String>(), explore(lib, Seen.ALL, emptySet(), null, years = 1900..2100).map { it.title.id })
         assertEquals("2h 30m", hours(150))
         assertEquals("2h", hours(120))
     }
