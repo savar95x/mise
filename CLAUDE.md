@@ -79,8 +79,8 @@ cards. Section headings scroll with the list (sticky headers read as a second ba
 The **search bar** (`SearchField`): 44 dp pill, "Search N titles", and the sort/view as a labelled capsule at its end
 opening `OptionsPanel` (sort pills + view tiles, applies live, stays open until a tap outside). In the Diary and
 Watchlist it's a **`QuickReturnBar`** overlay: hides on scroll down, returns on scroll up (shares `FabState` with
-the folding Log/Add `FoldingFab`), always shown at the top or while searching; lists pad by `QuickBarSpace` (64 dp: 8 above the field, 12 below,
-then a 12 dp fade into the list, 0.43, so it doesn't sit flush under the collapsed title bar).
+the folding Log/Add `FoldingFab`), always shown at the top or while searching; lists pad by `QuickBarSpace` (60 dp: the field with
+even 8 dp margins above and below). Keep it plain: a fade under it (0.43) was rejected as over-engineered.
 Settings and "Add past watches" live in the ⋮ (`TabMenu`) on each tab.
 
 **Tabs: Diary · Watchlist · Rewind** (0.40; Lines was the third tab in 0.38–0.39, Explore a tab until 0.38).

@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.43.1] - 2026-12-11
+- The search bar is back to plain: the fade under it is gone, and it now has the same space above and below it.
+
 ## [0.43.0] - 2026-12-11
 - **Mood tiles show the title that best fits each mood.** Each tile now takes the "purest" of your titles for that
   genre: one where it's the first-listed genre, then the one with the fewest other genres. A title that's mostly
