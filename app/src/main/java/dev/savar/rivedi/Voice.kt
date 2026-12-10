@@ -73,6 +73,12 @@ class Recorder {
     var level by mutableFloatStateOf(0f)
         private set
 
+    /** Every chunk's loudness while recording (one per 64 ms), for the memo's waveform (0.44). */
+    private val peaks = ArrayList<Float>()
+
+    /** The memo's waveform, [bars] bar heights 0–100, from what the mic heard. */
+    fun wave(bars: Int = Waves.BARS): List<Int> = Waves.bars(synchronized(peaks) { peaks.toList() }, bars)
+
     @Volatile private var stopRequested = false
     private var thread: Thread? = null
     @Volatile private var error: String? = null
@@ -89,6 +95,7 @@ class Recorder {
 
         stopRequested = false
         error = null
+        synchronized(peaks) { peaks.clear() }
         elapsedMs = 0
         holding = false
         paused = false
@@ -166,7 +173,9 @@ class Recorder {
                     continue
                 }
                 onPcm(buf, n)
-                level = level * 0.6f + rms(buf, n) * 0.4f
+                val r = rms(buf, n)
+                level = level * 0.6f + r * 0.4f
+                synchronized(peaks) { peaks.add(r) }
                 var off = 0
                 while (off < n) {
                     val idx = codec.dequeueInputBuffer(10_000)

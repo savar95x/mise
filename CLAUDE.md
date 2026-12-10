@@ -59,6 +59,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | `LogScreen.kt` (layers) | **Three layers (0.40, the owner's spec):** quick (title/date group, the score(s), Talk about it), "If you like" (Thoughts, State of mind, lines, Why this score, story line), then Advanced (Going in, How you watched, What it asks of you) only when `settings.advanced` or the watch has data there. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
+| `Waves.kt` | `Brand` palette, `Waves` (bars, wave from audio, cached), `LiveWave`, `WaveBars`, `MemoPlayer(s)`, `MemoChip` (0.44). |
 | `Spotlight.kt` | The Diary's card slot (`Spotlight.pick`, pure and tested; `SpotlightCard`; `SpotPrefs`) and `YearPage`. See **Screens today**. |
 | `JournalSettings.kt` | Settings → Scores (toggle/reorder/rename/add) and Settings → How you watch (options per dimension, saved setups). |
 | `DiaryScreen.kt`, `WatchlistScreen.kt`, `ExploreScreen.kt`, `TitleScreen.kt`, `LogScreen.kt`, `LinesScreen.kt`, `Search.kt`, `SettingsScreen.kt` | Screens; see **Screens today** below. `MainActivity.kt` holds the tabs + a small route stack (`Route`, `Nav`, `LocalNav`). |
@@ -66,7 +67,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterGlow`, the blurred-poster header). |
 
-## Screens today (0.43)
+## Screens today (0.44)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -136,7 +137,15 @@ blurred poster fading into the page, title on the fade, left-aligned; tap → `P
 pill that expands to the other scores, Why this score, Going in, Thoughts with memos, How you watched…), then lines.
 Nothing about the story (see `Extras.kt`). No high-res poster sources with non-commercial terms (iTunes, TMDB).
 
-**Log** (`LogScreen.kt`): see the layers row above.
+**Log** (`LogScreen.kt`): see the layers row above. **Recording (0.44, the signature moment):** the mic (coral, under
+"Talk about it" in the serif) opens `RecordingView`, a full-screen layer (not a sheet) over the log: blurred, dimmed
+`PosterBackdrop`, title in `QuoteFont`, time, live words (`sentences()` fade in one by one, the partial dimmer),
+`LiveWave` (mic level sampled every 50 ms, eased, scrolling every frame), big pause/resume and coral stop, light
+haptics (`buzz`). Back stops and keeps. Each `Memo` keeps `wave` (from `Recorder.wave()`) and `transcript`
+(`noteSegment`, also when re-transcribed); old memos get a wave from the audio (`Waves.of`, cached). Memos show as
+`MemoChip`s in the log and `MemoPlayers` on the title page (scrub on the waveform; transcript shows while playing).
+Unrated sliders are a "Tap to rate" capsule (tap position → score). `Brand` (Waves.kt) is the story cards' palette
+(coral, cream, ink) for these moments.
 
 ## Google Drive setup (owner's Google Cloud project, one time)
 Drive sync only works once Google knows this app. In console.cloud.google.com: a project → enable **Google Drive

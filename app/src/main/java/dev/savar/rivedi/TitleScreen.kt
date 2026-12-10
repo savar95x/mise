@@ -751,7 +751,7 @@ fun WatchCard(
                             if (w.thoughts.isNotBlank()) ExpandableText(w.thoughts, lines = 4)
                             if (w.memos.isNotEmpty()) {
                                 Spacer(Modifier.height(4.dp))
-                                Memos(w.memos)
+                                MemoPlayers(w.memos)
                             }
                         }
                     }

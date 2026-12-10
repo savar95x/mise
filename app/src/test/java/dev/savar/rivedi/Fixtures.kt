@@ -35,7 +35,10 @@ object Fixtures {
         mood = "Wiped out after placement prep, wanted something enormous",
         thoughts = "Third time and the docking scene still wrecks me. The organ does half the work. People who say the love speech ruins it are watching for the plot, not the film.",
         line = "Still the docking scene.",
-        memos = listOf(Memo("none.m4a", 214_000, 0), Memo("none2.m4a", 61_000, 1)),
+        memos = listOf(
+            Memo("none.m4a", 214_000, 1_765_300_000_000, wave = demoWave(1), transcript = "The docking scene is still the best thing Nolan has shot."),
+            Memo("none2.m4a", 61_000, 1_765_390_000_000, wave = demoWave(2)),
+        ),
         createdAt = 3,
     )
 
@@ -188,4 +191,10 @@ object Fixtures {
         Imdb.seed(emptyMap())
         Store.seed(bigWatchlist + bigSeen, bigWatches)
     }
+}
+
+/** A made-up but speech-like waveform for screenshots. */
+internal fun demoWave(seed: Int): List<Int> = List(48) { i ->
+    val v = kotlin.math.abs(kotlin.math.sin(i * 0.45 + seed)) * (0.5 + 0.5 * kotlin.math.abs(kotlin.math.cos(i * 0.13 + seed * 2)))
+    (8 + v * 92).toInt().coerceIn(8, 100)
 }

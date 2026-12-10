@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.44.0] - 2026-12-11
+**Talking about a film is the main event.**
+- **Tap the mic and the log becomes a recording view:** the film's poster blurred and dimmed behind, its title in the
+  serif, the time, a live waveform that follows your voice smoothly, and your words appearing as you speak, each
+  sentence fading in, the one still being heard quieter. Big pause/resume and stop buttons, and a light tap of the
+  motor when recording starts and stops. Back stops and keeps the memo.
+- **Stop and it settles back into the log:** the memo is a waveform chip with its length and date, and what you said
+  lands in Thoughts as before. Several memos stack in order.
+- **Each memo keeps its own waveform and transcript.** On a title's page, memos play back on their waveform: tap or
+  drag along it to scrub. While one plays, what you said in it shows underneath, in the serif. Memos from before
+  this version get a waveform worked out from the audio; they have no transcript of their own unless you
+  transcribe them again from the log.
+- **An unrated score says "Tap to rate"** instead of a dash on a grey bar. Tap where you'd put it (1 on the left, 10
+  on the right) and the slider takes over from there.
+
 ## [0.43.1] - 2026-12-11
 - The search bar is back to plain: the fade under it is gone, and it now has the same space above and below it.
 

@@ -887,4 +887,29 @@ class ModelTest {
         assertEquals("1 film · 3 shows in 2026", yearLine(1, 3, 2026))
         assertEquals(null, yearLine(0, 0, 2026))
     }
+
+    // ---------- 0.44: memos keep their wave and words ----------
+
+    @Test fun waveBars() {
+        assertEquals(emptyList<Int>(), Waves.bars(emptyList()))
+        val b = Waves.bars(List(480) { if (it in 200..240) 0.8f else 0.1f }, 48)
+        assertEquals(48, b.size)
+        assertEquals(100, b.max()) // scaled to the memo's own loudest
+        assertTrue(b.min() >= 8) // silence is a line, not nothing
+        assertEquals(3, Waves.bars(listOf(0.1f, 0.2f, 0.3f), 48).size) // never more bars than samples
+    }
+
+    @Test fun memoKeepsWaveAndTranscript() {
+        val m = Memo("a.ogg", 42_000, 5, wave = listOf(8, 50, 100), transcript = "The silence in space.")
+        assertEquals(m, Memo.fromJson(m.toJson()))
+        val old = Memo.fromJson(JSONObject("""{"file":"b.ogg","durationMs":1,"createdAt":2}"""))
+        assertEquals(emptyList<Int>(), old.wave); assertEquals("", old.transcript)
+        assertFalse(Memo("c.ogg", 1, 2).toJson().has("wave"))
+    }
+
+    @Test fun spokenSentences() {
+        assertEquals(listOf("It was loud.", "Too loud?", "No"), sentences("It was loud. Too loud? No"))
+        assertEquals(emptyList<String>(), sentences("  "))
+    }
 }
+

@@ -280,11 +280,29 @@ data class Title(
 enum class Precision { DAY, YEAR, UNKNOWN }
 
 /** A voice memo: the audio is files/memos/[file] (.ogg Opus, or .m4a before 0.8), and in Drive when that is on; this metadata syncs with the text. */
-data class Memo(val file: String, val durationMs: Long, val createdAt: Long) {
-    fun toJson(): JSONObject = JSONObject().put("file", file).put("durationMs", durationMs).put("createdAt", createdAt)
+/**
+ * A voice memo. Since 0.44 it keeps its own [wave] (bar heights 0–100, ~48 bars, from the mic while recording) and
+ * [transcript] (what was transcribed while recording it, or by transcribing it later). Older memos have neither: the
+ * wave is worked out from the audio when shown (`Waves.of`), and they simply show no transcript.
+ */
+data class Memo(
+    val file: String,
+    val durationMs: Long,
+    val createdAt: Long,
+    val wave: List<Int> = emptyList(),
+    val transcript: String = "",
+) {
+    fun toJson(): JSONObject = JSONObject().put("file", file).put("durationMs", durationMs).put("createdAt", createdAt).apply {
+        if (wave.isNotEmpty()) put("wave", JSONArray(wave))
+        if (transcript.isNotBlank()) put("transcript", transcript)
+    }
 
     companion object {
-        fun fromJson(o: JSONObject) = Memo(o.getString("file"), o.optLong("durationMs"), o.optLong("createdAt"))
+        fun fromJson(o: JSONObject) = Memo(
+            o.getString("file"), o.optLong("durationMs"), o.optLong("createdAt"),
+            wave = o.optJSONArray("wave")?.let { a -> (0 until a.length()).map { a.optInt(it).coerceIn(0, 100) } } ?: emptyList(),
+            transcript = o.optString("transcript"),
+        )
     }
 }
 

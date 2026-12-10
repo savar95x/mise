@@ -2,6 +2,12 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeOut
@@ -153,6 +159,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     // ---------- voice ----------
     val recorder = remember { Recorder() }
+    val view = androidx.compose.ui.platform.LocalView.current
     var transcriber by remember { mutableStateOf<Transcriber?>(null) }
     var partial by remember { mutableStateOf(if (previewRecording) "and the organ in the docking scene" else "") }
     var voiceNote by remember { mutableStateOf<String?>(null) }
@@ -182,10 +189,27 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         draft = draft.copy(thoughts = joined)
     }
 
-    fun newTranscriber(onDone: () -> Unit = {}): Transcriber = Transcriber(
+    // What each memo said (0.44): its own transcript, kept on the memo, as well as landing in Thoughts. Segments can
+    // arrive after stop, so they're added to the memo in the draft whenever they come.
+    val memoText = remember { androidx.compose.runtime.mutableStateMapOf<String, String>().apply { if (previewRecording) put("preview", "The docking scene is still the best thing Nolan has shot. I'd forgotten how much the silence in space does.") } }
+    fun noteSegment(target: String?, seg: String) {
+        if (target == null) return
+        val s = seg.trim().replaceFirstChar { it.uppercase() }
+        if (s.isEmpty()) return
+        val cur = memoText[target].orEmpty().trimEnd()
+        val joined = when {
+            cur.isEmpty() -> s
+            cur.endsWith('.') || cur.endsWith('!') || cur.endsWith('?') -> "$cur $s"
+            else -> "$cur. $s"
+        }
+        memoText[target] = joined
+        if (draft.memos.any { it.file == target }) draft = draft.copy(memos = draft.memos.map { if (it.file == target) it.copy(transcript = joined) else it })
+    }
+
+    fun newTranscriber(target: String?, onDone: () -> Unit = {}): Transcriber = Transcriber(
         ctx, Store.settings.speechLang,
         onPartial = { partial = it },
-        onSegment = { appendThought(it) },
+        onSegment = { appendThought(it); noteSegment(target, it) },
         onDone = { err ->
             if (err != null) voiceNote = err
             transcriber = null
@@ -197,7 +221,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         Player.stop()
         voiceNote = null
         val f = File(Store.memoDir(ctx), UUID.randomUUID().toString() + "." + Recorder.extension)
-        val tr = if (Transcriber.supported(ctx)) newTranscriber() else null
+        memoText[f.name] = ""
+        partial = ""
+        val tr = if (Transcriber.supported(ctx)) newTranscriber(f.name) else null
         val live = tr?.start() == true
         transcriber = if (live) tr else null
         if (!live) voiceNote = "Live transcript isn't available on this phone. Your memo is still saved."
@@ -208,16 +234,19 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             return
         }
         file = f
+        buzz(view, start = true)
     }
 
     fun stopRecording() {
         val f = file ?: return
         file = null
+        buzz(view, start = false)
         scope.launch {
             val ms = withContext(Dispatchers.IO) { recorder.stop() }
             transcriber?.finish()
+            partial = ""
             if (ms != null && ms >= 700) {
-                val m = Memo(f.name, ms, System.currentTimeMillis())
+                val m = Memo(f.name, ms, System.currentTimeMillis(), wave = recorder.wave(), transcript = memoText[f.name].orEmpty())
                 recordedHere += m
                 draft = draft.copy(memos = draft.memos + m)
             } else {
@@ -229,7 +258,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     fun transcribe(m: Memo) {
         if (transcribing != null || recording) return
-        val tr = newTranscriber { transcribing = null }
+        memoText[m.file] = "" // transcribing again replaces the memo's own transcript
+        val tr = newTranscriber(m.file) { transcribing = null }
         if (!tr.start()) { voiceNote = "Transcription isn't available on this phone"; return }
         transcriber = tr
         transcribing = m.file
@@ -275,6 +305,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     BackHandler { if (dirty) discard = true else close(false) }
 
+    Box(Modifier.fillMaxSize()) {
     Page(
         if (existing == null) "Log" else "Edit",
         onBack = { if (dirty) discard = true else close(false) },
@@ -385,64 +416,28 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
 
-            // Talk about it.
+            // Talk about it (0.44): the signature moment, so it looks like one. The mic opens a full-screen
+            // recording view; back here, each memo is a waveform chip.
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp).animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        when {
-                            recorder.paused -> "Paused"
-                            recording -> "Listening…"
-                            else -> "Talk about it"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
+                        if (draft.memos.isEmpty()) "Talk about it" else "Say more",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
                     )
-                    if (recording) {
-                        Text(Fmt.duration(recorder.elapsedMs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     Spacer(Modifier.height(16.dp))
-                    val pulse by animateFloatAsState(if (recording && !recorder.paused) 1f + recorder.level * 0.35f else 1f, label = "pulse")
-                    // While recording, pause sits to the left of stop (0.37): gaps while you think no longer mean a
-                    // stack of short memos. An empty slot on the right keeps stop centred.
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                        androidx.compose.animation.AnimatedVisibility(recording && !previewRecording, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                            FilledTonalIconButton(
-                                onClick = { if (recorder.paused) recorder.resume() else recorder.pause() },
-                                modifier = Modifier.size(56.dp),
-                            ) {
-                                Icon(
-                                    if (recorder.paused) Icons.Rounded.Mic else Icons.Rounded.Pause,
-                                    if (recorder.paused) "Resume" else "Pause",
-                                    Modifier.size(26.dp),
-                                )
+                    FilledIconButton(
+                        onClick = {
+                            when {
+                                recording -> stopRecording()
+                                ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> startRecording()
+                                else -> mic.launch(Manifest.permission.RECORD_AUDIO)
                             }
-                        }
-                    }
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(104.dp)) {
-                        if (recording && !recorder.paused) {
-                            Box(Modifier.size(80.dp).scale(pulse * 1.18f).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)))
-                        }
-                        FilledIconButton(
-                            onClick = {
-                                when {
-                                    recording -> stopRecording()
-                                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> startRecording()
-                                    else -> mic.launch(Manifest.permission.RECORD_AUDIO)
-                                }
-                            },
-                            enabled = transcribing == null,
-                            modifier = Modifier.size(80.dp),
-                            colors = if (recording) IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
-                            else IconButtonDefaults.filledIconButtonColors(),
-                        ) {
-                            Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.Mic, if (recording) "Stop" else "Record", Modifier.size(36.dp))
-                        }
-                    }
-                    Spacer(Modifier.size(56.dp))
-                    }
-                    if (partial.isNotBlank()) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(partial, style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        enabled = transcribing == null,
+                        modifier = Modifier.size(80.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Brand.Coral, contentColor = Brand.Ink),
+                    ) {
+                        Icon(Icons.Rounded.Mic, "Record", Modifier.size(36.dp))
                     }
                     voiceNote?.let {
                         Spacer(Modifier.height(12.dp))
@@ -451,10 +446,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                     if (draft.memos.isNotEmpty()) {
                         Spacer(Modifier.height(16.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            draft.memos.forEachIndexed { i, m ->
-                                MemoRow(
+                            draft.memos.forEach { m ->
+                                MemoChip(
                                     m,
-                                    number = if (draft.memos.size > 1) i + 1 else null,
                                     onDelete = if (recording) null else ({
                                         Player.stop()
                                         draft = draft.copy(memos = draft.memos - m)
@@ -601,6 +595,28 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         }
     }
 
+    // The recording view, over everything while the mic is open (0.44).
+    androidx.compose.animation.AnimatedVisibility(
+        recording,
+        enter = fadeIn(androidx.compose.animation.core.tween(260)) + scaleIn(androidx.compose.animation.core.tween(320), initialScale = 0.96f),
+        exit = fadeOut(androidx.compose.animation.core.tween(220)) + scaleOut(androidx.compose.animation.core.tween(260), targetScale = 0.97f),
+    ) {
+        RecordingView(
+            t,
+            elapsedMs = if (previewRecording) 83_000 else recorder.elapsedMs,
+            level = { recorder.level },
+            paused = recorder.paused,
+            words = memoText[file?.name ?: "preview"].orEmpty(),
+            partial = partial,
+            preview = previewRecording,
+            onPause = { if (recorder.paused) recorder.resume() else recorder.pause() },
+            onStop = { stopRecording() },
+        )
+    }
+    }
+    // Back while recording stops (and keeps) the memo rather than leaving the log.
+    BackHandler(enabled = recorder.recording) { stopRecording() }
+
     if (datePicker) {
         WhenSheet(draft, onDismiss = { datePicker = false }) { day, precision ->
             draft = draft.copy(day = day, precision = precision).let {
@@ -680,7 +696,7 @@ private fun SlideRating(label: String, value: Int?, ladder: Ladder? = null, onCh
                 IconButton(onClick = { set(value - 1) }, enabled = value > MIN, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Remove, "Less", Modifier.size(18.dp)) }
             }
             Text(
-                value?.let(Scores::text) ?: "–",
+                value?.let(Scores::text).orEmpty(),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (value == null) scheme.onSurfaceVariant else scheme.primary,
                 textAlign = TextAlign.Center,
@@ -694,7 +710,24 @@ private fun SlideRating(label: String, value: Int?, ladder: Ladder? = null, onCh
                 Spacer(Modifier.width(40.dp))
             }
         }
-        Slider(
+        if (value == null) {
+            // Unrated (0.44): not a dash on a grey bar but an invitation. Tap anywhere along it to rate there (left is
+            // 1, right is 10, snapped to halves); the slider takes over from that point.
+            Surface(
+                shape = CircleShape,
+                color = scheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp).height(44.dp)
+                    .pointerInput(Unit) { detectTapGestures { o -> set(MIN + Math.round(o.x / size.width * (100 - MIN) / 5f) * 5) } },
+            ) {
+                Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("1", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                    Spacer(Modifier.weight(1f))
+                    Text("Tap to rate", style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                    Spacer(Modifier.weight(1f))
+                    Text("10", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                }
+            }
+        } else Slider(
             // Halves: 0, 0.5 … 10 is 21 stops. A value nudged to a tenth sits between two of them until dragged.
             value = (value ?: MIN).toFloat(),
             onValueChange = { v -> set(Math.round(v / 5f) * 5) },
@@ -950,3 +983,147 @@ fun TextDialog(title: String, label: String, placeholder: String, initial: Strin
 /** A transcript segment that starts with "quote" is a line, not a thought ("Quote: I'm the one who knocks"). */
 internal val SPOKEN_LINE = Regex("""^\W*quote\b[\s,:.\-]*(.+)$""", RegexOption.IGNORE_CASE)
 internal val END_QUOTE = Regex("""[\s,.]*\b(end quote|unquote)\W*$""", RegexOption.IGNORE_CASE)
+
+/** A light tap of the motor as recording starts and stops (0.44). */
+private fun buzz(view: android.view.View, start: Boolean) {
+    val c = when {
+        android.os.Build.VERSION.SDK_INT >= 30 -> if (start) android.view.HapticFeedbackConstants.CONTEXT_CLICK else android.view.HapticFeedbackConstants.CONFIRM
+        else -> android.view.HapticFeedbackConstants.KEYBOARD_TAP
+    }
+    view.performHapticFeedback(c)
+}
+
+/** Splits what you've said into sentences, so each can fade in on its own as it arrives. */
+internal fun sentences(text: String): List<String> = text.trim().split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }
+
+/**
+ * Recording (0.44): the main event, near full screen. The film's poster blurred and dimmed behind; the title in the
+ * serif; the time; your words appearing as you say them, each sentence fading in, the half-heard one quieter; a live
+ * waveform; big pause/resume and stop. Not a sheet: a layer over the log that settles back into it on stop.
+ */
+@Composable
+private fun RecordingView(
+    t: Title,
+    elapsedMs: Long,
+    level: () -> Float,
+    paused: Boolean,
+    words: String,
+    partial: String,
+    preview: Boolean,
+    onPause: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val cream = Brand.Cream
+    Box(Modifier.fillMaxSize().background(Brand.Ink).pointerInput(Unit) { detectTapGestures { } }) {
+        PosterBackdrop(t, Modifier.fillMaxSize(), blur = 28.dp)
+        Box(
+            Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to Brand.Ink.copy(alpha = 0.70f), 0.45f to Brand.Ink.copy(alpha = 0.82f), 1f to Brand.Ink.copy(alpha = 0.96f),
+                ),
+            ),
+        )
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp).padding(top = 28.dp, bottom = 24.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val dot by animateFloatAsState(if (paused) 0.35f else 1f, label = "dot")
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.Coral.copy(alpha = dot)))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (paused) "PAUSED" else "RECORDING",
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(2.4f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                    color = Brand.Coral,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(Fmt.duration(elapsedMs), style = MaterialTheme.typography.titleMedium, color = cream.copy(alpha = 0.85f))
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                t.name,
+                style = MaterialTheme.typography.displaySmall.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
+                color = cream,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Fmt.years(t)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = cream.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp)) }
+
+            // Your words, newest at the bottom, scrolled along as they come.
+            val scroll = rememberScrollState()
+            LaunchedEffect(words, partial) { scroll.animateScrollTo(scroll.maxValue) }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.BottomStart) {
+                Column(Modifier.verticalScroll(scroll)) {
+                    val said = sentences(words)
+                    if (said.isEmpty() && partial.isBlank()) {
+                        Text(
+                            "Say what you thought. No one else will hear it.",
+                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
+                            color = cream.copy(alpha = 0.4f),
+                        )
+                    }
+                    said.forEachIndexed { i, line ->
+                        key(i) { FadeInText(line, cream.copy(alpha = 0.92f)) }
+                    }
+                    if (partial.isNotBlank()) {
+                        Text(
+                            partial,
+                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
+                            color = cream.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            LiveWave(level, paused, Modifier.fillMaxWidth().height(72.dp), fake = preview)
+            Spacer(Modifier.height(28.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    onClick = onPause,
+                    shape = CircleShape,
+                    color = cream.copy(alpha = 0.12f),
+                    contentColor = cream,
+                    modifier = Modifier.size(72.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(if (paused) Icons.Rounded.Mic else Icons.Rounded.Pause, if (paused) "Resume" else "Pause", Modifier.size(32.dp))
+                    }
+                }
+                Spacer(Modifier.width(36.dp))
+                Surface(
+                    onClick = onStop,
+                    shape = CircleShape,
+                    color = Brand.Coral,
+                    contentColor = Brand.Ink,
+                    modifier = Modifier.size(92.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Brand.Ink))
+                    }
+                }
+                Spacer(Modifier.width(36.dp))
+                Spacer(Modifier.size(72.dp)) // keeps stop centred
+            }
+            Text(
+                if (paused) "Paused: tap the mic to carry on" else "Stop to keep it",
+                style = MaterialTheme.typography.labelMedium,
+                color = cream.copy(alpha = 0.5f),
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp),
+            )
+        }
+    }
+}
+
+/** A sentence that fades and drifts in the first time it appears. */
+@Composable
+private fun FadeInText(text: String, color: Color) {
+    val a = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, androidx.compose.animation.core.tween(420)) }
+    Text(
+        text,
+        style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont),
+        color = color,
+        modifier = Modifier.padding(top = 6.dp).graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f },
+    )
+}
+
