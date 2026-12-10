@@ -91,6 +91,8 @@ sealed interface Route {
     data object SettingsPage : Route
     data object ExploreFilters : Route
     data object PickForLine : Route
+    /** One film's lines under one header (0.39). */
+    data class FilmLines(val titleId: String) : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -244,6 +246,7 @@ fun RivediRoot(
                                 Route.SettingsPage -> SettingsScreen(onBack = { nav.back() })
                                 Route.ExploreFilters -> ExploreFiltersPage()
                                 Route.PickForLine -> PickForLinePage()
+                                is Route.FilmLines -> FilmLinesPage(r.titleId)
                             }
                         }
                     }

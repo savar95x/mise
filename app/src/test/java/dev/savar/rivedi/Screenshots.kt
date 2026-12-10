@@ -143,13 +143,33 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
     fun bigLines() {
-        big()
-        // A few kept lines across the fixtures' films (placeholder words, not real quotes).
-        Fixtures.bigSeen.take(4).forEachIndexed { i, t ->
-            Store.saveLine(t.id, Line(id = "l$i", text = "A line kept from ${t.name}, number ${i + 1}, long enough to wrap onto a second line.", who = if (i % 2 == 0) "Someone" else "", note = if (i == 1) "The last scene" else "", createdAt = 1_700_000_000_000L + i))
-        }
+        big(); keepLines()
         shot("big_lines_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.LINES) }
         done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+    fun filmLines() {
+        big(); keepLines()
+        shot("film_lines_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.FilmLines(Fixtures.bigSeen[0].id)) }
+        done()
+    }
+
+    /** A few kept lines across the fixtures' films, three from the first (placeholder words, not real quotes). */
+    private fun keepLines() {
+        LinesPrefs.seed = 3
+        val words = listOf(
+            "A short one.",
+            "A line kept from the film, long enough to wrap onto a second line of the card.",
+            "A much longer line, the kind of speech someone gives near the end, which runs on past two lines in a list so that it has to fold and open again when tapped, and keeps going a little more.",
+        )
+        Fixtures.bigSeen.take(7).forEachIndexed { i, t ->
+            Store.saveLine(t.id, Line(id = "l$i", text = words[i % 3], who = if (i % 2 == 0) "Someone" else "", note = if (i == 1) "The last scene" else "", createdAt = 1_700_000_000_000L + i))
+        }
+        val first = Fixtures.bigSeen[0]
+        Store.saveLine(first.id, Line(id = "m1", text = words[2], who = "Another", note = "The courtroom", createdAt = 1_700_000_000_100L))
+        Store.saveLine(first.id, Line(id = "m2", text = words[1], createdAt = 1_700_000_000_200L))
     }
 
     @Test fun linesEmpty() {

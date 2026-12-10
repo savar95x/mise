@@ -684,6 +684,19 @@ class ModelTest {
         assertEquals("", Fmt.compactFacts(Title(id = "f", kind = Kind.MOVIE, name = "F")))
     }
 
+    @Test fun linesGroupByFilmAndDealOnce() {
+        val a = Title(id = "wd:Q1", kind = Kind.MOVIE, name = "A", lines = listOf(Line(id = "1", text = "x", createdAt = 1), Line(id = "2", text = "y", createdAt = 9)))
+        val b = Title(id = "wd:Q2", kind = Kind.MOVIE, name = "B", lines = listOf(Line(id = "3", text = "z", createdAt = 5)))
+        val all = listOf(a, b).flatMap { t -> t.lines.map { t to it } }
+        // The film you added to last comes first, with its count.
+        assertEquals(listOf("wd:Q1" to 2, "wd:Q2" to 1), linesByFilm(all).map { it.first.id to it.second })
+        // The deck holds every line once, and the same seed deals the same order whatever order they came in.
+        val d = deal(all, 7)
+        assertEquals(setOf("1", "2", "3"), d.map { it.second.id }.toSet())
+        assertEquals(3, d.size)
+        assertEquals(d, deal(all.reversed(), 7))
+    }
+
     @Test fun linesRoundTripAndSurviveRefresh() {
         val t = Title(id = "wd:Q1", kind = Kind.MOVIE, name = "Interstellar", lines = listOf(Line(id = "a", text = "Do not go gentle", who = "Brand", createdAt = 5)))
         val back = Title.fromJson(t.toJson())

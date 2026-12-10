@@ -229,7 +229,7 @@ fun TitleScreen(id: String) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
                 ) {
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                        Text("“" + l.text + "”", style = MaterialTheme.typography.bodyLarge, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                        Text("“" + l.text + "”", style = MaterialTheme.typography.bodyLarge, fontFamily = QuoteFont)
                         val by = listOfNotNull(l.who.ifBlank { null }?.let { "— $it" }, l.note.ifBlank { null }).joinToString(" · ")
                         if (by.isNotBlank()) Text(by, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                     }

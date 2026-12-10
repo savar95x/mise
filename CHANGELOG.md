@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.39.0] - 2026-12-11
+**Lines, reorganised** so it stays tidy as it grows:
+- **A deck of cards** at the top: one line per card, swipe sideways through all of them. The order is dealt fresh
+  each time you open the app, so a different line comes up first. Tap a card for that film's lines.
+- **By film:** a poster grid below, each poster showing how many lines you kept from it.
+- **A page per film:** its lines under one header, so the film isn't repeated on every line. Long lines show two
+  lines and open in full on tap; hold one to edit or delete it. Add another line from that film's page.
+- **Searching** shows a flat list of the lines that match. Tap one to go to its film's lines.
+- **A real serif for quotes** (Newsreader, built into the app). Before, some phones, OxygenOS among them, showed
+  the "serif" in sans.
+
 ## [0.38.0] - 2026-12-11
 Tabs are now **Diary · Watchlist · Lines**.
 - **Explore folded into the Watchlist.** A switch at the top picks **List** (the watchlist as it was: search,
