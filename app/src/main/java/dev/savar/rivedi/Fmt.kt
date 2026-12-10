@@ -60,16 +60,18 @@ object Fmt {
     const val RANGE = "\u00A0–\u00A0"
 
     /**
-     * A show's run instead of just its first year: "2022 – present", "2008 – 2013", or the one year. [short], for
-     * tiles and rows: "2022 – now", "2008 – 13". Films (and shows whose end isn't known) are just the year.
+     * A show's run instead of just its first year: "2022 – Present", "2008 – 2013", or the one year. Always both
+     * years in full (the owner found "2008 – 13" and "now" clipped). Films, and shows whose end isn't known, are
+     * just the year. [short] is kept for callers and means the same.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun years(t: Title, short: Boolean = false): String? {
         val y = t.year ?: return null
         val end = t.endYear
         return when {
             t.kind != Kind.TV -> "$y"
-            t.ongoing -> if (short) "$y${RANGE}now" else "$y${RANGE}present"
-            end != null && end > y -> if (short && end / 100 == y / 100) "$y$RANGE" + (end % 100).toString().padStart(2, '0') else "$y$RANGE$end"
+            t.ongoing -> "$y${RANGE}Present"
+            end != null && end > y -> "$y$RANGE$end"
             else -> "$y"
         }
     }

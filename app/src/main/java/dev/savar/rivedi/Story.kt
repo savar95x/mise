@@ -118,7 +118,7 @@ object Story {
             },
             dateYear = watch.date.year,
             how = if (opt.how) listOf("screen", "company").mapNotNull { d -> watch.context[d]?.let { d to it } } else emptyList(),
-            tier = watch.tier.takeIf { opt.tier },
+            tier = null, // verdicts retired in 0.22: the score speaks for itself
             score = Store.settings.headlineOf(watch)?.takeIf { opt.score }?.let(Scores::text),
             scoreLabel = Store.settings.headline?.label.orEmpty(),
             line = if (opt.line) watch.line.trim() else "",

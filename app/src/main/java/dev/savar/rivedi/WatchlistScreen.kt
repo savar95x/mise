@@ -211,7 +211,6 @@ fun WatchlistScreen(onAdd: () -> Unit) {
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page(
             "Watchlist",
-            flat = true,
             actions = { if (all.isNotEmpty()) IconButton(onClick = { picker = true }) { Icon(Icons.Rounded.Casino, "What to watch") } },
         ) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
@@ -244,7 +243,7 @@ fun WatchlistScreen(onAdd: () -> Unit) {
                     }
                     ix.item("active") { ActiveFilters(facets, picks) { WatchlistPrefs.picks = it } }
                     if (filtering) ix.item("result") { ResultLine(shown.size, all.size, "titles") }
-                    val gap = if (view == ListView.LIST) 4.dp else 16.dp
+                    val gap = if (view == ListView.LIST) 10.dp else 16.dp
                     groups.forEach { (heading, titles) ->
                         if (heading != null) {
                             ix.header("h:$heading", heading) {
@@ -328,37 +327,24 @@ private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClic
     }
 }
 
-/** A file-manager row: small poster, title, the facts line, and when it was added. */
+/**
+ * A title in the list as its own pill: poster, name, and one quiet line. Films show only their year; shows their
+ * run and seasons ("2013 – 2016 · 4 seasons"). Director, runtime and when you added it live on the title page.
+ */
 @Composable
 private fun TitleRow(t: Title, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(vertical = 6.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Poster(t, 44.dp, corner = 6.dp, showName = false)
-        Spacer(Modifier.width(14.dp))
+    Pill(onClick = onClick, onLongClick = onLongClick) {
+        Poster(t, 52.dp, corner = 12.dp, showName = false)
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            YearLine(t, extra = listOfNotNull(
-                t.credit.takeIf { it.isNotBlank() },
-                if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else Fmt.runtime(t.runtime),
-            ).joinToString(" · ").ifBlank { null })
-            t.watchlistAt?.takeIf { it >= SANE }?.let { at ->
-                val d = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
-                val today = LocalDate.now()
-                val whenAdded = when (java.time.temporal.ChronoUnit.DAYS.between(d, today)) {
-                    0L -> "today"
-                    1L -> "yesterday"
-                    else -> java.time.format.DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMM" else "d MMM yyyy", Locale.getDefault()).format(d)
-                }
-                Text("Added $whenAdded", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            YearLine(t, extra = if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else null)
         }
         if (t.pinnedAt != null) {
             Spacer(Modifier.width(8.dp))
             Badge(icon = Icons.Rounded.PushPin, desc = "Pinned")
         }
-        Spacer(Modifier.width(8.dp))
     }
 }
 

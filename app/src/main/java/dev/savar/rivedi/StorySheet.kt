@@ -109,7 +109,6 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Chip(opt.count, { opt = opt.copy(count = !opt.count) }) { Text("${t.kind.label} number") }
-                if (w.tier != null) Chip(opt.tier, { opt = opt.copy(tier = !opt.tier) }) { Text("Verdict") }
                 Store.settings.headline?.takeIf { it.id in w.scores }?.let { h -> Chip(opt.score, { opt = opt.copy(score = !opt.score) }) { Text(h.label) } }
                 if (w.context.isNotEmpty()) Chip(opt.how, { opt = opt.copy(how = !opt.how) }) { Text("How you watched") }
                 if (w.line.isNotBlank()) Chip(opt.line, { opt = opt.copy(line = !opt.line) }) { Text("Your line") }

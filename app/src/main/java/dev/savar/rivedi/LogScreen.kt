@@ -318,15 +318,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
 
-            // Quick judgements first, so a long review never pushes them out of reach.
-            Section("Verdict") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Tier.entries.forEach { tier ->
-                        Chip(draft.tier == tier, { draft = draft.copy(tier = if (draft.tier == tier) null else tier) }) { Text(tier.label) }
-                    }
-                }
-            }
-
             // Scores: the first one (Engagement) is always out; the rest are chips you tap to rate.
             val axes = settings.activeAxes + settings.axes.filter { !it.on && it.id in draft.scores }
             if (axes.isNotEmpty()) {

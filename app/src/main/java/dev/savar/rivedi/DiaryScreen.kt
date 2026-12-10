@@ -75,14 +75,13 @@ import java.util.Locale
 enum class DiarySort(val label: String) { DATE("Date watched"), RATING("Rating") }
 
 /**
- * Diary layouts: rows with posters, a dense list like a paper diary, a wall of posters, or a calendar of every
- * month you watched something. Names are saved in prefs: never rename one.
+ * Diary layouts: a pill per watch, a dense list like a paper diary, or a wall of posters. Names are saved in
+ * prefs: never rename one (CALENDAR, 0.19–0.21, now reads as LIST).
  */
 enum class DiaryView(val label: String, val icon: ImageVector) {
     LIST("List", Icons.AutoMirrored.Rounded.ViewList),
     COMPACT("Compact", Icons.Rounded.ViewHeadline),
     POSTERS("Posters", Icons.Rounded.Apps),
-    CALENDAR("Calendar", Icons.Rounded.CalendarMonth),
 }
 
 /** The Diary's search and filters (kept while the app is open), order and layout (kept across launches). */
@@ -93,8 +92,6 @@ object DiaryPrefs {
         private set
     var view by mutableStateOf(DiaryView.LIST)
         private set
-    /** The layout to go back to from the calendar. */
-    private var lastList = DiaryView.LIST
     private var loaded = false
 
     fun load(ctx: Context) {
@@ -103,32 +100,26 @@ object DiaryPrefs {
         val p = ctx.getSharedPreferences("diary", Context.MODE_PRIVATE)
         sort = DiarySort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: DiarySort.DATE
         view = DiaryView.entries.firstOrNull { it.name == p.getString("view", null) } ?: DiaryView.LIST
-        lastList = DiaryView.entries.firstOrNull { it.name == p.getString("list", null) && it != DiaryView.CALENDAR } ?: DiaryView.LIST
     }
 
     fun set(ctx: Context, sort: DiarySort = this.sort, view: DiaryView = this.view) {
         loaded = true
         this.sort = sort
         this.view = view
-        if (view != DiaryView.CALENDAR) lastList = view
-        ctx.getSharedPreferences("diary", Context.MODE_PRIVATE).edit()
-            .putString("sort", sort.name).putString("view", view.name).putString("list", lastList.name).apply()
+        ctx.getSharedPreferences("diary", Context.MODE_PRIVATE).edit().putString("sort", sort.name).putString("view", view.name).apply()
     }
 
-    /** The calendar button: into the calendar, or back to the list you had. */
-    fun toggleCalendar(ctx: Context) = set(ctx, view = if (view == DiaryView.CALENDAR) lastList else DiaryView.CALENDAR)
-
     /** For screenshots and tests. */
-    internal fun reset() { query = ""; picks = emptyMap(); sort = DiarySort.DATE; view = DiaryView.LIST; lastList = DiaryView.LIST; loaded = true }
+    internal fun reset() { query = ""; picks = emptyMap(); sort = DiarySort.DATE; view = DiaryView.LIST; loaded = true }
 }
 
 /** What a watch can be filtered by, worked out once per change to the diary. */
-internal fun diaryFacetKeys(ws: List<Watch>, title: (String) -> Title?): Map<String, Map<String, List<String>>> =
+internal fun diaryFacetKeys(ws: List<Watch>, title: (String) -> Title?, headline: String? = Store.settings.headline?.id): Map<String, Map<String, List<String>>> =
     ws.associate { w ->
         val t = title(w.titleId)
         w.id to mapOf(
             "kind" to listOfNotNull(t?.kind?.name),
-            "tier" to listOf(w.tier?.name ?: "none"),
+            "rating" to listOf(Band.of(headline?.let { w.scores[it] }).name),
             "year" to listOf(w.year?.toString() ?: "?"),
             "genre" to (t?.let(Genres::of) ?: emptyList()),
         )
@@ -139,12 +130,11 @@ internal fun diaryText(w: Watch, t: Title?): List<String> = listOfNotNull(
     t?.name, t?.credit, w.mood, w.thoughts, w.line, w.episodes,
 ) + t?.genres.orEmpty() + w.context.values.map(Opts::label)
 
-/** The few filters worth a tap: what it is, your verdict, its genre, the year you saw it. */
+/** The few filters worth a tap: what it is, how you rated it, its genre, the year you saw it. */
 internal fun <T> diaryFacets(items: List<T>, picks: Picks, keys: (T, String) -> Collection<String>): List<Facet> {
-    val byTier = compareBy<Facet.Option> { o -> Tier.entries.indexOfFirst { it.name == o.key }.let { if (it < 0) 99 else it } }
     return listOf(
         facetOf("kind", "Show", items, picks, keys, { k -> Kind.entries.firstOrNull { it.name == k }?.plural ?: k }, compareBy<Facet.Option> { it.key }),
-        facetOf("tier", "Verdict", items, picks, keys, { k -> Tier.entries.firstOrNull { it.name == k }?.label ?: "No verdict" }, byTier),
+        facetOf("rating", "Rating", items, picks, keys, { k -> Band.entries.firstOrNull { it.name == k }?.label ?: k }, compareBy<Facet.Option> { o -> Band.entries.indexOfFirst { it.name == o.key } }),
         facetOf("genre", "Genre", items, picks, keys),
         facetOf("year", "Year watched", items, picks, keys, { if (it == "?") "Date unknown" else it }, compareByDescending<Facet.Option> { it.key.toIntOrNull() ?: Int.MIN_VALUE }),
     )
@@ -187,17 +177,12 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val groups = remember(done, sort, headline) {
         if (sort == DiarySort.DATE) groupDiary(done) else groupByRating(done, headline?.id)
     }
-    var dayPick by remember { mutableStateOf<List<Watch>?>(null) }
     // The button folds to its icon while you scroll down, like Gmail's Compose.
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page(
             "Diary",
-            flat = true,
             actions = {
-                IconButton(onClick = { DiaryPrefs.toggleCalendar(ctx) }) {
-                    if (view == DiaryView.CALENDAR) Icon(Icons.Rounded.ViewAgenda, "Show as a list") else Icon(Icons.Rounded.CalendarMonth, "Show as a calendar")
-                }
                 IconButton(onClick = onPast) { Icon(Icons.Rounded.History, "Add past watches") }
             },
         ) { pad ->
@@ -236,10 +221,6 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                     ix.item("active") { ActiveFilters(facets, picks) { DiaryPrefs.picks = it } }
                     if (filtering) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
                     if (shown.isEmpty()) return@LazyColumn
-                    if (view == DiaryView.CALENDAR) {
-                        calendarItems(ix, shown) { ws -> dayPick = ws }
-                        return@LazyColumn
-                    }
                     if (sort == DiarySort.DATE) {
                         if (!filtering) ix.item("year") { Box(Modifier.padding(top = 12.dp)) { YearCard() } }
                         if (watching.isNotEmpty()) diaryGroup(ix, "Watching", "Watching", watching, view)
@@ -264,19 +245,7 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     if (options) {
         FilterSheet(facets, picks, { DiaryPrefs.picks = it }, shown.size, if (shown.size == 1) "watch" else "watches", { options = false }) {
             ChoiceRow("Sort by", DiarySort.entries, sort, { it.label }) { DiaryPrefs.set(ctx, sort = it) }
-            val lists = DiaryView.entries - DiaryView.CALENDAR
-            ViewChoice(lists, if (view == DiaryView.CALENDAR) DiaryView.LIST else view, { it.label }, { it.icon }) { DiaryPrefs.set(ctx, view = it) }
-        }
-    }
-    dayPick?.let { ws ->
-        ModalBottomSheet(onDismissRequest = { dayPick = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            val nav = LocalNav.current
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-                Text(Fmt.longDay(ws.first().date), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
-                Group {
-                    ws.forEach { w -> Store.title(w.titleId)?.let { t -> item { DiaryRow(t, w) { dayPick = null; nav.open(Route.TitlePage(t.id)) } } } }
-                }
-            }
+            ViewChoice(DiaryView.entries, view, { it.label }, { it.icon }) { DiaryPrefs.set(ctx, view = it) }
         }
     }
 }
@@ -302,17 +271,20 @@ private fun diaryGroup(ix: Indexer, label: String, mark: String, list: List<Watc
             val nav = LocalNav.current
             PosterCell(t, w, showTier, m) { nav.open(Route.TitlePage(t.id)) }
         }
-        else -> rows.forEachIndexed { i, (t, w) ->
+        DiaryView.LIST -> rows.forEachIndexed { i, (t, w) ->
+            ix.item("$label:" + w.id) {
+                val nav = LocalNav.current
+                Box(Modifier.padding(bottom = if (i == rows.lastIndex) 0.dp else 10.dp)) { DiaryRow(t, w, showTier) { nav.open(Route.TitlePage(t.id)) } }
+            }
+        }
+        DiaryView.COMPACT -> rows.forEachIndexed { i, (t, w) ->
             ix.item("$label:" + w.id) {
                 val nav = LocalNav.current
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = groupShape(i, rows.size),
                     modifier = Modifier.fillMaxWidth().padding(bottom = if (i == rows.lastIndex) 0.dp else 2.dp),
-                ) {
-                    if (view == DiaryView.COMPACT) CompactRow(t, w, showTier) { nav.open(Route.TitlePage(t.id)) }
-                    else DiaryRow(t, w, showTier) { nav.open(Route.TitlePage(t.id)) }
-                }
+                ) { CompactRow(t, w, showTier) { nav.open(Route.TitlePage(t.id)) } }
             }
         }
     }
@@ -326,91 +298,10 @@ private fun GroupHeading(label: String) {
     }
 }
 
-/**
- * The diary as a calendar you scroll through: every month you watched something, newest first, each a grid with
- * the poster on the days you watched. A day with one watch opens it; a busier day lists them.
- */
-private fun calendarItems(ix: Indexer, ws: List<Watch>, onDay: (List<Watch>) -> Unit) {
-    val dated = ws.filter { it.dated }
-    if (dated.isEmpty()) return
-    val byDay = dated.groupBy { it.date }
-    val today = LocalDate.now()
-    val firstDay = WeekFields.of(Locale.getDefault()).firstDayOfWeek
-    dated.map { YearMonth.from(it.date) }.distinct().sortedDescending().forEach { month ->
-        val label = month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year
-        val count = dated.count { YearMonth.from(it.date) == month }
-        ix.header("cal:$month", month.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()) + " " + month.year) {
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-                Row(Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (count == 1) "1 watch" else "$count watches", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                    (0 until 7).forEach { i ->
-                        Text(
-                            firstDay.plus(i.toLong()).getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-        }
-        val lead = ((month.atDay(1).dayOfWeek.value - firstDay.value) + 7) % 7
-        val weeks = (lead + month.lengthOfMonth() + 6) / 7
-        (0 until weeks).forEach { week ->
-            ix.item("cal:$month:$week") {
-                // Shorter than a poster (the top of it shows), so a few months fit on a screen.
-                Row(Modifier.padding(bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    (0 until 7).forEach { col ->
-                        val n = week * 7 + col - lead + 1
-                        Box(Modifier.weight(1f).aspectRatio(0.82f)) {
-                            if (n in 1..month.lengthOfMonth()) DayCell(month.atDay(n), byDay[month.atDay(n)].orEmpty(), today, onDay)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@androidx.compose.runtime.Composable
-private fun DayCell(d: LocalDate, ws: List<Watch>, today: LocalDate, onDay: (List<Watch>) -> Unit) {
-    val nav = LocalNav.current
-    val scheme = MaterialTheme.colorScheme
-    val t = ws.firstOrNull()?.let { Store.title(it.titleId) }
-    Box(
-        Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
-            .background(if (t != null) scheme.surfaceContainerHighest else scheme.surfaceContainerLow)
-            .then(if (d == today) Modifier.border(1.dp, scheme.outline, RoundedCornerShape(8.dp)) else Modifier)
-            .clickable(enabled = ws.isNotEmpty()) { if (ws.size == 1) nav.open(Route.TitlePage(ws[0].titleId)) else onDay(ws) },
-    ) {
-        if (t != null) {
-            BoxWithConstraints(Modifier.fillMaxSize()) { Poster(t, maxWidth, corner = 8.dp, showName = false) }
-            if (ws.size > 1) Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) { Badge("+${ws.size - 1}") }
-        }
-        Text(
-            d.dayOfMonth.toString(),
-            style = MaterialTheme.typography.labelSmall,
-            color = if (t != null) scheme.onSurface else scheme.onSurfaceVariant,
-            modifier = Modifier.align(if (t != null) Alignment.BottomStart else Alignment.Center)
-                .then(if (t != null) Modifier.padding(3.dp).background(scheme.surface.copy(alpha = 0.75f), CircleShape).padding(horizontal = 4.dp) else Modifier),
-        )
-    }
-}
-
-/** "Good · 7.1", or just "7.1" where the heading already gives the verdict (the headline score goes unnamed). */
+/** The headline score, unnamed: "7.1" (empty when unrated). [showTier] is kept for callers (verdicts were retired in 0.22). */
 @Composable
-private fun verdictLine(w: Watch, showTier: Boolean): String {
-    val score = Store.settings.headlineOf(w)?.let(Scores::text)
-    return listOfNotNull(
-        w.tier?.label?.takeIf { showTier },
-        score,
-    ).joinToString(" · ")
-}
+@Suppress("UNUSED_PARAMETER")
+private fun verdictLine(w: Watch, showTier: Boolean): String = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
 
 /** A paper-diary line: the day on the left, the title, the verdict on the right. */
 @Composable
@@ -466,16 +357,16 @@ private fun PosterCell(t: Title, w: Watch, showTier: Boolean, modifier: Modifier
 }
 
 /**
- * The diary as a ranking: grouped by verdict (All-time first), then by headline score, highest first, then most
- * recent. Watches without a verdict come last.
+ * The diary as a ranking by your headline score, in bands (8.5 and up, 7.5 – 8.4, 6.5 – 7.4, below 6.5, unrated),
+ * highest first within each, then most recent.
  */
 internal fun groupByRating(list: List<Watch>, headline: String?): List<Pair<String, List<Watch>>> {
-    fun score(w: Watch) = headline?.let { w.scores[it] } ?: -1
-    return list.groupBy { it.tier }
+    fun score(w: Watch) = headline?.let { w.scores[it] }
+    return list.groupBy { Band.of(score(it)) }
         .toList()
-        .sortedBy { (tier, _) -> tier?.ordinal ?: Int.MAX_VALUE }
-        .map { (tier, ws) ->
-            (tier?.label ?: "No verdict") to ws.sortedWith(compareByDescending<Watch> { score(it) }.thenByDescending { it.date }.thenByDescending { it.createdAt })
+        .sortedBy { (band, _) -> band.ordinal }
+        .map { (band, ws) ->
+            band.label to ws.sortedWith(compareByDescending<Watch> { score(it) ?: -1 }.thenByDescending { it.date }.thenByDescending { it.createdAt })
         }
 }
 
@@ -485,7 +376,7 @@ private fun YearCard() {
     val year = LocalDate.now().year
     val films = Store.countThisYear(Kind.MOVIE, year)
     val shows = Store.countThisYear(Kind.TV, year)
-    val allTime = Store.diary().count { it.date.year == year && it.tier == Tier.ALL_TIME }
+    val top = Store.diary().count { it.date.year == year && !it.watching && Band.of(Store.settings.headlineOf(it)) == Band.TOP }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
             Text("$year so far", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -493,7 +384,7 @@ private fun YearCard() {
             Row(Modifier.fillMaxWidth()) {
                 Stat(films, if (films == 1) "film" else "films", Modifier.weight(1f))
                 Stat(shows, if (shows == 1) "show" else "shows", Modifier.weight(1f))
-                Stat(allTime, "all-time", Modifier.weight(1f))
+                Stat(top, "rated 8.5+", Modifier.weight(1f))
             }
         }
     }
@@ -510,14 +401,11 @@ private fun Stat(n: Int, label: String, modifier: Modifier) {
 @Composable
 fun DiaryRow(t: Title, w: Watch, showTier: Boolean = true, onClick: () -> Unit) {
     val rewatch = (w.id in Store.rewatchIds())
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Poster(t, 48.dp, corner = 8.dp, showName = false)
+    Pill(onClick = onClick) {
+        Poster(t, 52.dp, corner = 12.dp, showName = false)
         Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(
                     // In "Earlier" and "Sometime in 2019" the group already says when.
@@ -530,7 +418,7 @@ fun DiaryRow(t: Title, w: Watch, showTier: Boolean = true, onClick: () -> Unit) 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // Verdict and headline score share one quiet line: "Good · 7".
+            // The headline score, in the accent: "7.1".
             val verdict = verdictLine(w, showTier)
             if (verdict.isNotBlank()) Text(verdict, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }

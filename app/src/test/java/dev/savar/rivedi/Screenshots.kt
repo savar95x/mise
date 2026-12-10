@@ -105,29 +105,9 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
     fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS); shot("big_diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryCalendar() { big(); DiaryPrefs.set(ctx, view = DiaryView.CALENDAR); shot("big_diary_calendar_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h900dp-xxhdpi")
-    fun bigDiaryCalendarScrolled() {
-        // Further down the calendar: a month heading held at the top, earlier months below it.
-        big(); DiaryPrefs.set(ctx, view = DiaryView.CALENDAR)
-        ThemePrefs.force(ThemeMode.DARK, false)
-        compose.mainClock.autoAdvance = false
-        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.15f) }
-        compose.mainClock.advanceTimeBy(2_000)
-        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
-        File(out, "big_diary_calendar_scrolled_dark.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        done()
-    }
-
     @Test fun bigDiaryFiltered() {
         big()
-        DiaryPrefs.picks = mapOf("genre" to setOf("Sci-fi"), "tier" to setOf("ALL_TIME"))
+        DiaryPrefs.picks = mapOf("genre" to setOf("Sci-fi"), "rating" to setOf("TOP"))
         shot("big_diary_filtered_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
         done()
     }
@@ -170,7 +150,7 @@ class Screenshots {
         shot("big_filter_sheet_dark", ThemeMode.DARK) {
             FilterSheet(facets, picks, {}, 12, "watches", {}) {
                 ChoiceRow("Sort by", DiarySort.entries, DiarySort.DATE, { it.label }) {}
-                ViewChoice(DiaryView.entries - DiaryView.CALENDAR, DiaryView.LIST, { it.label }, { it.icon }) {}
+                ViewChoice(DiaryView.entries, DiaryView.LIST, { it.label }, { it.icon }) {}
             }
         }
         done()

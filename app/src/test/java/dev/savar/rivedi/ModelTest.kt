@@ -441,10 +441,10 @@ class ModelTest {
     @Test fun showRuns() {
         val show = Title(id = "s", kind = Kind.TV, name = "S", year = 2022)
         assertEquals("2022", Fmt.years(show))
-        assertEquals("2022\u00A0–\u00A0present", Fmt.years(show.copy(ongoing = true)))
-        assertEquals("2022\u00A0–\u00A0now", Fmt.years(show.copy(ongoing = true), short = true))
+        assertEquals("2022\u00A0–\u00A0Present", Fmt.years(show.copy(ongoing = true)))
+        assertEquals("2022\u00A0–\u00A0Present", Fmt.years(show.copy(ongoing = true), short = true))
         assertEquals("2008\u00A0–\u00A02013", Fmt.years(show.copy(year = 2008, endYear = 2013)))
-        assertEquals("2008\u00A0–\u00A013", Fmt.years(show.copy(year = 2008, endYear = 2013), short = true))
+        assertEquals("2008\u00A0–\u00A02013", Fmt.years(show.copy(year = 2008, endYear = 2013), short = true))
         assertEquals("1999\u00A0–\u00A02003", Fmt.years(show.copy(year = 1999, endYear = 2003), short = true))
         assertEquals("2019", Fmt.years(show.copy(year = 2019, endYear = 2019)))
         assertEquals("2014", Fmt.years(show.copy(kind = Kind.MOVIE, year = 2014, endYear = 2016)))
@@ -598,8 +598,8 @@ class ModelTest {
         assertTrue(rw.isNotEmpty())
         val (hay, d) = time("search index") { diary.associate { it.id to haystack(diaryText(it, Store.title(it.titleId))) } }
         val keyOf: (Watch, String) -> Collection<String> = { w, f -> keys[w.id]?.get(f).orEmpty() }
-        val picks = mapOf("genre" to setOf("Crime"), "tier" to setOf("GREAT"))
-        val (_, e) = time("facets") { listOf("kind", "tier", "year", "genre").map { facetOf(it, it, diary, picks, keyOf) } }
+        val picks = mapOf("genre" to setOf("Crime"), "rating" to setOf("HIGH"))
+        val (_, e) = time("facets") { listOf("kind", "rating", "year", "genre").map { facetOf(it, it, diary, picks, keyOf) } }
         val (hits, f) = time("keystroke") { val q = Query("third act"); diary.narrow(picks, keyOf).filter { q.hits(hay[it.id]!!) } }
         assertTrue(hits.isNotEmpty())
         val (_, g) = time("diary groups") { groupDiary(diary) }
@@ -632,18 +632,18 @@ class ModelTest {
         assertTrue(Genres.ALL.containsAll(listOf("Comedy", "Drama", "Sci-fi")))
     }
 
-    @Test fun rankingByVerdictThenHeadline() {
+    @Test fun rankingByScoreBands() {
         val d = java.time.LocalDate.of(2026, 12, 1).toEpochDay()
         val ws = listOf(
-            Watch(id = "a", titleId = "a", day = d, tier = Tier.GOOD, scores = mapOf("engagement" to 90)),
-            Watch(id = "b", titleId = "b", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 70)),
-            Watch(id = "c", titleId = "c", day = d, tier = Tier.ALL_TIME, scores = mapOf("engagement" to 95)),
-            Watch(id = "d", titleId = "d", day = d, scores = mapOf("engagement" to 100)),
-            Watch(id = "e", titleId = "e", day = d, tier = Tier.GOOD),
+            Watch(id = "a", titleId = "a", day = d, tier = Tier.ALL_TIME, scores = mapOf("overall" to 70)),
+            Watch(id = "b", titleId = "b", day = d, scores = mapOf("overall" to 85)),
+            Watch(id = "c", titleId = "c", day = d, scores = mapOf("overall" to 95)),
+            Watch(id = "d", titleId = "d", day = d, tier = Tier.ALL_TIME),
+            Watch(id = "e", titleId = "e", day = d, scores = mapOf("overall" to 64)),
         )
-        val g = groupByRating(ws, "engagement")
-        assertEquals(listOf("All-time", "Good", "No verdict"), g.map { it.first })
-        assertEquals(listOf("c", "b"), g[0].second.map { it.id })
-        assertEquals(listOf("a", "e"), g[1].second.map { it.id })
+        val g = groupByRating(ws, "overall")
+        assertEquals(listOf("8.5 and up", "6.5 – 7.4", "Below 6.5", "Unrated"), g.map { it.first })
+        assertEquals(listOf("c", "b"), g[0].second.map { it.id }) // a verdict alone no longer ranks anything
+        assertEquals(Band.HIGH, Band.of(75)); assertEquals(Band.MID, Band.of(74)); assertEquals(Band.NONE, Band.of(null))
     }
 }

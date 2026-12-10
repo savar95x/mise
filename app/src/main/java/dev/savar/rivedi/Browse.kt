@@ -6,6 +6,9 @@ import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -227,6 +230,24 @@ object Genres {
     fun of(t: Title): List<String> = t.genres.flatMap(::of).distinct()
 }
 
+/**
+ * Score bands for sorting and filtering by your headline score (they replaced the verdict tiers in 0.22): 8.5 and
+ * up, 7.5 – 8.4, 6.5 – 7.4, below 6.5, unrated. Names are filter keys: keep them stable.
+ */
+enum class Band(val label: String) {
+    TOP("8.5 and up"), HIGH("7.5 – 8.4"), MID("6.5 – 7.4"), LOW("Below 6.5"), NONE("Unrated");
+
+    companion object {
+        fun of(tenths: Int?): Band = when {
+            tenths == null -> NONE
+            tenths >= 85 -> TOP
+            tenths >= 75 -> HIGH
+            tenths >= 65 -> MID
+            else -> LOW
+        }
+    }
+}
+
 /** "1990s"; null when the year isn't known. */
 internal fun decade(year: Int?): String? = year?.let { "${it / 10 * 10}s" }
 
@@ -248,8 +269,9 @@ internal fun sortName(name: String): String = fold(name.replace(Regex("^(the|a|a
 // Components
 
 /**
- * A pill search bar for the list below it, with a filter button at its end (a dot on it while filters are on).
- * The keyboard's search key just closes the keyboard: results are live.
+ * The search bar, drawn like Material 3's own: a 56 dp pill, the search icon with 16 dp of air on its left and
+ * a proper gap before the text, the placeholder in body large, and the filter button at the end (a dot on it while
+ * filters are on). The keyboard's search key just closes the keyboard: results are live.
  */
 @Composable
 internal fun SearchField(
@@ -262,37 +284,52 @@ internal fun SearchField(
 ) {
     val focus = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
-    TextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
-        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Clear search") }
-                if (onFilter != null) {
-                    IconButton(onClick = { focus.clearFocus(); onFilter() }) {
-                        Box {
-                            Icon(Icons.Rounded.Tune, "Filter, sort and view", tint = if (filtering) scheme.primary else scheme.onSurfaceVariant)
-                            if (filtering) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(8.dp).background(scheme.primary, CircleShape))
-                        }
+    val style = MaterialTheme.typography.bodyLarge
+    Surface(shape = CircleShape, color = scheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth().height(56.dp)) {
+        Row(Modifier.fillMaxSize().padding(start = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Search, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(16.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(placeholder, style = style, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    singleLine = true,
+                    textStyle = style.copy(color = scheme.onSurface),
+                    cursorBrush = SolidColor(scheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Clear search", tint = scheme.onSurfaceVariant) }
+            if (onFilter != null) {
+                IconButton(onClick = { focus.clearFocus(); onFilter() }) {
+                    Box {
+                        Icon(Icons.Rounded.Tune, "Filter, sort and view", tint = if (filtering) scheme.primary else scheme.onSurfaceVariant)
+                        if (filtering) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(8.dp).background(scheme.primary, CircleShape))
                     }
                 }
+            } else {
+                Spacer(Modifier.width(12.dp))
             }
-        },
-        singleLine = true,
-        shape = CircleShape,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = scheme.surfaceContainerHigh,
-            unfocusedContainerColor = scheme.surfaceContainerHigh,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-        ),
-    )
+        }
+    }
+}
+
+/**
+ * One entry as its own rounded pill: a tonal container, generous padding, the ripple kept inside. The Diary and the
+ * Watchlist's list both use it, so the two read alike.
+ */
+@Composable
+internal fun Pill(onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = modifier.fillMaxWidth()) {
+        Row(
+            Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
 }
 
 /**
@@ -634,7 +671,8 @@ internal class Indexer(val scope: LazyListScope, val marks: Marks = Marks()) {
 
     fun header(key: Any, mark: String?, content: @Composable () -> Unit) {
         if (mark != null) marks.add(count, mark)
-        scope.stickyHeader(key = key) { content() }
+        // Headings scroll with the list (0.22): a heading pinned under the collapsed title bar read as a second bar.
+        scope.item(key = key) { content() }
         count++
     }
 

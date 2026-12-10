@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.22.0] - 2026-12-10
+Less noise, and your score does the ranking.
+- **Verdicts are gone.** No more All-time, Great in its lane and the rest: your rating (the first score in
+  Settings → Scores) is what the Diary sorts and filters by, in bands: 8.5 and up, 7.5 – 8.4, 6.5 – 7.4, below 6.5,
+  unrated. Verdicts you gave before stay in your saved data and backups; the app just doesn't use them.
+- **Every entry is its own pill** in the Diary and in the Watchlist's list, roomier, with a bigger poster.
+- The Watchlist's list shows just the title and year; shows add their run and seasons ("2013 – 2016 · 4 seasons").
+  Director, runtime and when you added it stay on the title page.
+- Shows' runs read in full: "2013 – 2016", "2025 – Present".
+- A cleaner search bar, sized and spaced like Material's own.
+- The calendar is gone.
+- Month headings scroll with the list again instead of sticking under the title bar. The scrollbar's bubble still
+  tells you where you are.
+
 ## [0.21.0] - 2026-12-10
 The look you had before 0.19, with what makes a long journal easy to get around.
 - **The Diary and the Watchlist look as they did in 0.18:** the year card, entries in their rounded groups, the

@@ -469,7 +469,7 @@ fun WatchCard(
     var shown by remember(w.id) { mutableStateOf(open) }
     val scheme = MaterialTheme.colorScheme
     val st = Store.settings
-    val empty = !w.watching && w.tier == null && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() &&
+    val empty = !w.watching && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() &&
         w.context.isEmpty() && w.memos.isEmpty() && w.wanted.isBlank() && w.energy.isBlank() && w.effort.isBlank() && w.bestWith.isBlank() && w.line.isBlank()
     Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.animateContentSize()) {
@@ -477,15 +477,14 @@ fun WatchCard(
                 Modifier.fillMaxWidth().clickable(enabled = !empty) { shown = !shown }.padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // The verdict leads; when, and whether it was a rewatch, sit under it in a quieter line.
+                // When leads; what part of a show, and whether it was a rewatch, sit under it in a quieter line.
                 Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val date = if (w.watching) "Watching since " + (if (w.dated) Fmt.day(w.date) else Fmt.watched(w, long = false)) else Fmt.watched(w)
                     val meta = listOfNotNull(
-                        date.takeIf { w.tier != null },
                         Fmt.scope(w).takeIf { t.kind == Kind.TV && it.isNotBlank() },
                         "Rewatch".takeIf { Store.isRewatch(w) },
                     ).joinToString(" · ")
-                    Text(w.tier?.label ?: date, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(date, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
                 var menu by remember { mutableStateOf(false) }
