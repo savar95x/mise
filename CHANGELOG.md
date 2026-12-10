@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.30.0] - 2026-12-10
+- **A title you haven't watched yet is centred again** (the 0.27 page): the big sharp poster in the middle, then the
+  title, scores, buttons and when you added it. It still doesn't scroll.
+- **Explore's scrubber is subtle:** a quiet row of dots right under the posters, as under a long Instagram post. The
+  current dot is bigger and coloured, and the edge dots shrink when there are more. Press anywhere along the dots and
+  slide to run through every title; a small "12 / 45" shows above while you hold. Surprise me sits on its own below
+  the title.
+
 ## [0.29.0] - 2026-12-10
 - **The page for a title you haven't watched is balanced:** the poster and its words sit in the middle of the
   screen, with the text centred on the poster and the blur behind everything. The poster is a little bigger too.

@@ -170,20 +170,21 @@ internal fun explore(
 }
 
 /**
- * A capsule to press and slide along: its thumb says where you are ("12 / 45") and follows your finger, and the
- * stage jumps with it, a tick per title. A tap jumps straight there.
+ * The stage's dots, as under a long Instagram post: at most nine, the current one bigger and coloured, the ones
+ * at the edges of a long set shrinking to say there are more. Press anywhere on the strip (wider than the dots)
+ * and slide to run through every title at once, a tick per title; while held, a small "12 / 45" shows above.
  */
 @Composable
 private fun Scrubber(n: Int, index: Int, modifier: Modifier = Modifier, onIndex: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var held by remember { mutableStateOf(false) }
-    BoxWithConstraints(
-        modifier.height(40.dp).clip(CircleShape).background(scheme.surfaceContainerHigh)
+    val count by animateFloatAsState(if (held) 1f else 0f, label = "count")
+    val on = scheme.primary
+    val off = scheme.onSurfaceVariant.copy(alpha = 0.4f)
+    Box(
+        modifier.width(240.dp).height(40.dp)
             .pointerInput(n) {
-                fun pick(x: Float) {
-                    val i = (x / size.width * n).toInt().coerceIn(0, n - 1)
-                    onIndex(i)
-                }
+                fun pick(x: Float) = onIndex((x / size.width * n).toInt().coerceIn(0, n - 1))
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     held = true
@@ -192,18 +193,33 @@ private fun Scrubber(n: Int, index: Int, modifier: Modifier = Modifier, onIndex:
                     held = false
                 }
             },
+        contentAlignment = Alignment.Center,
     ) {
-        val thumb = maxOf(64.dp, maxWidth / n)
-        val x = if (n > 1) (maxWidth - thumb) * (index.toFloat() / (n - 1)) else 0.dp
-        val at by animateDpAsState(x, if (held) spring(stiffness = 3000f) else spring(dampingRatio = 0.8f, stiffness = 500f), label = "thumb")
-        val grow by animateFloatAsState(if (held) 1f else 0.86f, label = "grow")
-        Box(
-            Modifier.padding(start = at).width(thumb).fillMaxHeight().padding(3.dp).graphicsLayer { scaleY = grow }
-                .clip(CircleShape).background(scheme.primary),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("${index + 1} / $n", style = MaterialTheme.typography.labelMedium, color = scheme.onPrimary, maxLines = 1)
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+            val v = minOf(n, 9)
+            val step = 12.dp.toPx()
+            val x0 = size.width / 2 - (v - 1) * step / 2
+            val first = if (n <= v) 0 else (index - v / 2).coerceIn(0, n - v)
+            for (k in 0 until v) {
+                val i = first + k
+                // Shrink toward an edge that has more beyond it, as Instagram does.
+                val edge = when {
+                    n > v && first > 0 && k == 0 -> 0.45f
+                    n > v && first > 0 && k == 1 -> 0.7f
+                    n > v && first + v < n && k == v - 1 -> 0.45f
+                    n > v && first + v < n && k == v - 2 -> 0.7f
+                    else -> 1f
+                }
+                val r = (if (i == index) 3.5f else 2.6f) * edge * (if (held) 1.15f else 1f)
+                drawCircle(if (i == index) on else off, r.dp.toPx(), androidx.compose.ui.geometry.Offset(x0 + k * step, size.height / 2))
+            }
         }
+        Text(
+            "${index + 1} / $n",
+            style = MaterialTheme.typography.labelMedium,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = count; translationY = -14.dp.toPx() * count },
+        )
     }
 }
 
@@ -494,10 +510,17 @@ private fun Stage(shown: List<Found>) {
                     }
                 }
             }
+            // Instagram's dots, right under the posters: quiet until you press them, then slide to run through
+            // every title at once (0.30: the owner found the 0.28 capsule loud).
+            Scrubber(n, pager.currentPage % n, Modifier.padding(top = 10.dp)) { i ->
+                val base = pager.currentPage - pager.currentPage % n
+                scope.launch { pager.scrollToPage(base + i) }
+            }
             val now = shown[pager.currentPage % n]
-            AnimatedContent(now, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) }, label = "spotlight") { f ->
-                Column(Modifier.fillMaxWidth().padding(top = 16.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(f.title.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // A crossfade, not AnimatedContent: no size animation, so nothing below jumps or overlaps mid-scrub.
+            androidx.compose.animation.Crossfade(now, animationSpec = tween(180), label = "spotlight") { f ->
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(f.title.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         listOfNotNull(
                             Fmt.years(f.title, short = true),
@@ -507,17 +530,12 @@ private fun Stage(shown: List<Found>) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
+                        maxLines = 1,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Press and slide to run through every title at once, like the dots under a long Instagram post.
-                Scrubber(n, pager.currentPage % n, Modifier.weight(1f)) { i ->
-                    val base = pager.currentPage - pager.currentPage % n
-                    scope.launch { pager.scrollToPage(base + i) }
-                }
-                Spacer(Modifier.width(12.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.Center) {
                 FilledTonalButton(
                     onClick = {
                         // A real spin: at least once round (a few chambers for a big set), landing anywhere.
