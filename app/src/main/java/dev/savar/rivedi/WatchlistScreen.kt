@@ -25,6 +25,9 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.ViewHeadline
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkRemove
 import androidx.compose.material.icons.rounded.Casino
@@ -77,11 +80,15 @@ enum class ListSort(val label: String) {
     SHORTEST("Shortest first"),
 }
 
-/** How the watchlist is laid out: like a gallery (small or large tiles) or a file manager (rows). Names are saved. */
+/**
+ * How the watchlist is laid out: one line per title (Compact, the default: a watchlist is a herd that only grows),
+ * a row with its poster, or posters three or two across. Names are saved: never rename one.
+ */
 enum class ListView(val label: String, val columns: Int, val icon: ImageVector) {
+    COMPACT("Compact", 1, Icons.Rounded.ViewHeadline),
+    LIST("List", 1, Icons.AutoMirrored.Rounded.ViewList),
     GRID("Grid", 3, Icons.Rounded.Apps),
     LARGE("Large", 2, Icons.Rounded.GridView),
-    LIST("List", 1, Icons.AutoMirrored.Rounded.ViewList),
 }
 
 /** The watchlist's search and filters (kept while the app is open), sort and view (kept across launches). */
@@ -90,7 +97,7 @@ object WatchlistPrefs {
     var picks by mutableStateOf<Picks>(emptyMap())
     var sort by mutableStateOf(ListSort.ADDED_NEW)
         private set
-    var view by mutableStateOf(ListView.GRID)
+    var view by mutableStateOf(ListView.COMPACT)
         private set
     private var loaded = false
 
@@ -99,14 +106,15 @@ object WatchlistPrefs {
         loaded = true
         val p = ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
         sort = ListSort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: ListSort.ADDED_NEW
-        view = ListView.entries.firstOrNull { it.name == p.getString("view", null) } ?: ListView.GRID
+        // "layout" (0.23) replaced "view" so everyone starts on Compact, the new default, once.
+        view = ListView.entries.firstOrNull { it.name == p.getString("layout", null) } ?: ListView.COMPACT
     }
 
     fun set(ctx: Context, sort: ListSort = this.sort, view: ListView = this.view) {
         loaded = true
         this.sort = sort
         this.view = view
-        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("sort", sort.name).putString("view", view.name).apply()
+        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("sort", sort.name).putString("layout", view.name).apply()
     }
 }
 
@@ -184,26 +192,13 @@ internal fun monthHeading(at: Long?, today: LocalDate): String {
 @Composable
 fun WatchlistScreen(onAdd: () -> Unit) {
     val ctx = LocalContext.current
+    val nav = LocalNav.current
     remember { WatchlistPrefs.load(ctx) }
-    val all = Store.watchlist()
-    var options by remember { mutableStateOf(false) }
-    var picker by remember { mutableStateOf(false) }
     val view = WatchlistPrefs.view
     val sort = WatchlistPrefs.sort
     val picks = WatchlistPrefs.picks
     val query = WatchlistPrefs.query
-    val hay = remember(all) { all.associate { it.id to haystack(titleText(it)) } }
-    val shown = remember(all, picks, query) {
-        val q = Query(query)
-        all.narrow(picks, ::titleKeys).let { l -> if (q.blank) l else l.filter { q.hits(hay[it.id].orEmpty()) } }
-    }
-    val facets = remember(all, picks) {
-        listOf(
-            facetOf("kind", "Show", all, picks, ::titleKeys, { k -> Kind.entries.firstOrNull { it.name == k }?.plural ?: k }, compareBy<Facet.Option> { it.key }),
-            facetOf("genre", "Genre", all, picks, ::titleKeys),
-            facetOf("length", "Length", all, picks, ::titleKeys, { k -> Length.entries.firstOrNull { it.name == k }?.label ?: k }, compareBy<Facet.Option> { o -> Length.entries.indexOfFirst { it.name == o.key } }),
-        )
-    }
+    val (all, shown, facets) = rememberWatchlistFilter()
     val groups = remember(shown, sort) { sections(shown, sort) }
     val filtering = picks.active().isNotEmpty() || query.isNotBlank()
     // The button folds to its icon while you scroll down, like Gmail's Compose.
@@ -211,7 +206,7 @@ fun WatchlistScreen(onAdd: () -> Unit) {
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page(
             "Watchlist",
-            actions = { if (all.isNotEmpty()) IconButton(onClick = { picker = true }) { Icon(Icons.Rounded.Casino, "What to watch") } },
+            actions = { if (all.isNotEmpty()) IconButton(onClick = { nav.open(Route.WhatToWatch) }) { Icon(Icons.Rounded.Casino, "What to watch") } },
         ) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberLazyListState()
@@ -238,12 +233,11 @@ fun WatchlistScreen(onAdd: () -> Unit) {
                     ix.item("search") {
                         SearchField(
                             WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} titles", Modifier.padding(top = 4.dp, bottom = 8.dp),
-                            filtering = picks.active().isNotEmpty(), onFilter = { options = true },
+                            filtering = picks.active().isNotEmpty(), onFilter = { nav.open(Route.WatchlistFilter) },
                         )
                     }
                     ix.item("active") { ActiveFilters(facets, picks) { WatchlistPrefs.picks = it } }
                     if (filtering) ix.item("result") { ResultLine(shown.size, all.size, "titles") }
-                    val gap = if (view == ListView.LIST) 10.dp else 16.dp
                     groups.forEach { (heading, titles) ->
                         if (heading != null) {
                             ix.header("h:$heading", heading) {
@@ -256,10 +250,24 @@ fun WatchlistScreen(onAdd: () -> Unit) {
                         }
                         // Sorted by title, each row marks its first letter, so the scrollbar's bubble reads A to Z.
                         val letter: ((Title) -> String?)? = if (heading == null && sort == ListSort.TITLE) { t -> initial(t.name) } else null
-                        if (view == ListView.LIST) {
-                            ix.grid(titles, 1, { it.id }, gap = gap, mark = letter) { t, m -> WatchlistItem(t, view, m) }
+                        // Rows sit in one Material list group (big corners at its ends, small between, 2 dp apart).
+                        // Pinned titles keep their poster whatever the layout: they're the ones that stand out.
+                        val rowView = when {
+                            heading == "Pinned" && view == ListView.COMPACT -> ListView.LIST
+                            else -> view
+                        }
+                        if (rowView == ListView.COMPACT || rowView == ListView.LIST) {
+                            titles.forEachIndexed { i, t ->
+                                if (letter != null) {
+                                    val l = letter(t)
+                                    if (l != null && (i == 0 || letter(titles[i - 1]) != l)) ix.mark(l)
+                                }
+                                ix.item(t.id) {
+                                    WatchlistItem(t, rowView, Modifier.padding(bottom = if (i == titles.lastIndex) 0.dp else ListGap), groupShape(i, titles.size))
+                                }
+                            }
                         } else {
-                            ix.grid(titles, view.columns, { it.id }, gap = gap, hgap = 12.dp, mark = letter) { t, m -> WatchlistItem(t, view, m) }
+                            ix.grid(titles, view.columns, { it.id }, gap = 16.dp, hgap = 12.dp, mark = letter) { t, m -> WatchlistItem(t, view, m) }
                         }
                     }
                 }
@@ -276,25 +284,59 @@ fun WatchlistScreen(onAdd: () -> Unit) {
             )
         }
     }
-    if (options) {
-        FilterSheet(facets, picks, { WatchlistPrefs.picks = it }, shown.size, if (shown.size == 1) "title" else "titles", { options = false }) {
-            ChoiceRow("Sort by", ListSort.entries, sort, { it.label }) { WatchlistPrefs.set(ctx, sort = it) }
-            ViewChoice(ListView.entries, view, { it.label }, { it.icon }) { WatchlistPrefs.set(ctx, view = it) }
-        }
+}
+
+/** What the Watchlist shows: the whole list, what passes the search and filters, and the filters with their options. */
+internal data class WatchlistShown(val all: List<Title>, val shown: List<Title>, val facets: List<Facet>)
+
+/** The Watchlist's search and filters applied; shared by the Watchlist and its filter page so both count the same. */
+@Composable
+internal fun rememberWatchlistFilter(): WatchlistShown {
+    val all = Store.watchlist()
+    val picks = WatchlistPrefs.picks
+    val query = WatchlistPrefs.query
+    val hay = remember(all) { all.associate { it.id to haystack(titleText(it)) } }
+    val shown = remember(all, picks, query) {
+        val q = Query(query)
+        all.narrow(picks, ::titleKeys).let { l -> if (q.blank) l else l.filter { q.hits(hay[it.id].orEmpty()) } }
     }
-    if (picker) WhatToWatch(all) { picker = false }
+    val facets = remember(all, picks) {
+        listOf(
+            facetOf("kind", "Show", all, picks, ::titleKeys, { k -> Kind.entries.firstOrNull { it.name == k }?.plural ?: k }, compareBy<Facet.Option> { it.key }),
+            facetOf("genre", "Genre", all, picks, ::titleKeys),
+            facetOf("length", "Length", all, picks, ::titleKeys, { k -> Length.entries.firstOrNull { it.name == k }?.label ?: k }, compareBy<Facet.Option> { o -> Length.entries.indexOfFirst { it.name == o.key } }),
+        )
+    }
+    return WatchlistShown(all, shown, facets)
+}
+
+/** The Watchlist's filter page: filters, then order and layout. */
+@Composable
+fun WatchlistFilterPage() {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    remember { WatchlistPrefs.load(ctx) }
+    val f = rememberWatchlistFilter()
+    FilterPage(f.facets, WatchlistPrefs.picks, { WatchlistPrefs.picks = it }, f.shown.size, if (f.shown.size == 1) "title" else "titles", onBack = { nav.back() }) {
+        ChoiceRow("Sort by", ListSort.entries, WatchlistPrefs.sort, { it.label }) { WatchlistPrefs.set(ctx, sort = it) }
+        ViewChoice(ListView.entries, WatchlistPrefs.view, { it.label }, { it.icon }) { WatchlistPrefs.set(ctx, view = it) }
+    }
 }
 
 /** A tile or row with a long-press menu: pin to the top (or unpin), or take it off the watchlist. */
 @Composable
-private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier) {
+private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp)) {
     val nav = LocalNav.current
     var menu by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val onClick = { nav.open(Route.TitlePage(t.id)) }
     val onLong = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true }
     Box(modifier) {
-        if (view == ListView.LIST) TitleRow(t, onClick, onLong) else PosterTile(t, view, onClick, onLong)
+        when (view) {
+            ListView.COMPACT -> CompactTitleRow(t, shape, onClick, onLong)
+            ListView.LIST -> TitleRow(t, shape, onClick, onLong)
+            else -> PosterTile(t, view, onClick, onLong)
+        }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val pinned = t.pinnedAt != null
             DropdownMenuItem(
@@ -332,8 +374,8 @@ private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClic
  * run and seasons ("2013 – 2016 · 4 seasons"). Director, runtime and when you added it live on the title page.
  */
 @Composable
-private fun TitleRow(t: Title, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Pill(onClick = onClick, onLongClick = onLongClick) {
+private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Pill(onClick = onClick, shape = shape, onLongClick = onLongClick) {
         Poster(t, 52.dp, corner = 12.dp, showName = false)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -348,7 +390,24 @@ private fun TitleRow(t: Title, onClick: () -> Unit, onLongClick: () -> Unit) {
     }
 }
 
-/** How much time you have tonight, for [WhatToWatch]. */
+/**
+ * One line per title, for a list that only grows: the name, and the year (a show's run) on the right. Long-press
+ * for pin and remove, as everywhere.
+ */
+@Composable
+private fun CompactTitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Pill(onClick = onClick, shape = shape, onLongClick = onLongClick, padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+        Text(t.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        Text(Fmt.years(t).orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        if (t.pinnedAt != null) {
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Rounded.PushPin, "Pinned", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** How much time you have tonight, for [WhatToWatchPage]. */
 internal enum class TimeFit(val label: String) {
     ANY("Any length"), SHORT("Under 2h"), MID("Up to 3h"), LONG("Over 3h"), EPISODE("A show");
 
@@ -366,17 +425,20 @@ internal enum class TimeFit(val label: String) {
  * that fit. Shuffle for three more, or let it pick one and open it.
  */
 @Composable
-internal fun WhatToWatch(all: List<Title>, onDismiss: () -> Unit) {
+fun WhatToWatchPage() {
     val nav = LocalNav.current
+    val all = Store.watchlist()
     var time by remember { mutableStateOf(TimeFit.ANY) }
     var genre by remember { mutableStateOf<String?>(null) }
     var seed by remember { mutableIntStateOf(Random.nextInt()) }
     val genres = remember(all) { all.flatMap { Genres.of(it) }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(10).map { it.key } }
     val pool = all.filter { time.fits(it) && (genre == null || genre in Genres.of(it)) }
     val offer = remember(pool, seed) { pool.shuffled(Random(seed)).take(3) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text("What to watch", style = MaterialTheme.typography.titleLarge)
+    Page("What to watch", onBack = { nav.back() }) { pad ->
+        Column(
+            Modifier.fillMaxSize().padding(pad).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
             ChoiceRow("Time", TimeFit.entries, time, { it.label }) { time = it }
             if (genres.size > 1) ChoiceRow("In the mood for", listOf<String?>(null) + genres, genre, { it ?: "Anything" }) { genre = it }
             if (offer.isEmpty()) {
@@ -385,7 +447,7 @@ internal fun WhatToWatch(all: List<Title>, onDismiss: () -> Unit) {
                 Text("${pool.size} ${if (pool.size == 1) "fits" else "fit"}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     offer.forEach { t ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { onDismiss(); nav.open(Route.TitlePage(t.id)) }) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { nav.replace(Route.TitlePage(t.id)) }) {
                             CellPoster(t)
                             Text(t.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start, modifier = Modifier.padding(top = 6.dp))
                             YearLine(t, extra = Fmt.runtime(t.runtime).takeIf { t.kind == Kind.MOVIE })
@@ -399,7 +461,7 @@ internal fun WhatToWatch(all: List<Title>, onDismiss: () -> Unit) {
                         Spacer(Modifier.width(8.dp))
                         Text("Shuffle")
                     }
-                    Button(onClick = { onDismiss(); nav.open(Route.TitlePage(pool.random(Random(seed + 1)).id)) }, modifier = Modifier.weight(1f)) {
+                    Button(onClick = { nav.replace(Route.TitlePage(pool.random(Random(seed + 1)).id)) }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Rounded.Casino, null)
                         Spacer(Modifier.width(8.dp))
                         Text("Pick one")

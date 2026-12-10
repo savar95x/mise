@@ -122,7 +122,7 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigWatchlist() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.COMPACT)
         shot("big_watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
@@ -143,22 +143,15 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1100dp-xxhdpi")
     fun bigFilterSheet() {
         big()
-        val diary = Store.diary()
-        val keys = diaryFacetKeys(diary, Store::title)
-        val picks = mapOf("genre" to setOf("Drama"))
-        val facets = diaryFacets(diary, picks) { w: Watch, f: String -> keys[w.id]?.get(f).orEmpty() }
-        shot("big_filter_sheet_dark", ThemeMode.DARK) {
-            FilterSheet(facets, picks, {}, 12, "watches", {}) {
-                ChoiceRow("Sort by", DiarySort.entries, DiarySort.DATE, { it.label }) {}
-                ViewChoice(DiaryView.entries, DiaryView.LIST, { it.label }, { it.icon }) {}
-            }
-        }
+        DiaryPrefs.picks = mapOf("genre" to setOf("Drama"))
+        shot("big_filter_page_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.DiaryFilter) }
         done()
     }
 
     @Test fun bigWhatToWatch() {
         big()
-        shot("big_what_to_watch_dark", ThemeMode.DARK) { WithNav { WhatToWatch(Store.watchlist()) {} } }; done()
+        shot("big_what_to_watch_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.WhatToWatch) }
+        done()
     }
 
     @Test fun diaryEmpty() {

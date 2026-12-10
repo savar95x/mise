@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.23.0] - 2026-12-10
+The Diary for the watches that mattered, the Watchlist for the pile.
+- **Lists group like Android's own** (notifications, Settings): entries in a section join into one block, big
+  corners at its ends, small corners and a thin gap between neighbours.
+- **The Watchlist opens in Compact**: one line per title, the year (or a show's run) on the right, so a list that
+  only grows stays easy to run through. Pinned titles keep their poster. List, Grid and Large are still there.
+- **No more pop-up panels.** Filter and "What to watch" open as pages that slide in like any other, instead of
+  sheets rising from the bottom.
+- The search bar matches Aria's: same height, same space around the icon.
+- In Compact, a watch without an exact date lines up with the rest: a dash over the year, at the same height.
+
 ## [0.22.0] - 2026-12-10
 Less noise, and your score does the ranking.
 - **Verdicts are gone.** No more All-time, Great in its lane and the rest: your rating (the first score in

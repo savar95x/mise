@@ -143,10 +143,31 @@ internal fun <T> diaryFacets(items: List<T>, picks: Picks, keys: (T, String) -> 
 @Composable
 fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val ctx = LocalContext.current
+    val nav = LocalNav.current
     remember { DiaryPrefs.load(ctx) }
     val sort = DiaryPrefs.sort
     val view = DiaryPrefs.view
-    var options by remember { mutableStateOf(false) }
+    val (diary, shown, facets) = rememberDiaryFilter()
+    val picks = DiaryPrefs.picks
+    val query = DiaryPrefs.query
+    val filtering = picks.active().isNotEmpty() || query.isNotBlank()
+    val headline = Store.settings.headline
+    val watching = shown.filter { it.watching }
+    val done = shown.filter { !it.watching }
+    val groups = remember(done, sort, headline) {
+        if (sort == DiarySort.DATE) groupDiary(done) else groupByRating(done, headline?.id)
+    }
+    // The button folds to its icon while you scroll down, like Gmail's Compose.
+    val fab = rememberFabState()
+    DiaryBody(onLog, onPast, nav, diary, shown, facets, picks, filtering, sort, view, watching, groups, fab)
+}
+
+/** What the Diary shows: the whole diary, what passes the search and filters, and the filters with their options. */
+internal data class DiaryShown(val diary: List<Watch>, val shown: List<Watch>, val facets: List<Facet>)
+
+/** The Diary's search and filters applied; shared by the Diary and its filter page so both count the same. */
+@Composable
+internal fun rememberDiaryFilter(): DiaryShown {
     val diary = Store.diary()
     val keys = remember(diary) { diaryFacetKeys(diary, Store::title) }
     val keyOf: (Watch, String) -> Collection<String> = { w, f -> keys[w.id]?.get(f).orEmpty() }
@@ -170,15 +191,38 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
         }
     }
     val facets = remember(diary, picks) { diaryFacets(diary, picks, keyOf) }
-    val filtering = picks.active().isNotEmpty() || query.isNotBlank()
-    val headline = Store.settings.headline
-    val watching = shown.filter { it.watching }
-    val done = shown.filter { !it.watching }
-    val groups = remember(done, sort, headline) {
-        if (sort == DiarySort.DATE) groupDiary(done) else groupByRating(done, headline?.id)
+    return DiaryShown(diary, shown, facets)
+}
+
+/** The Diary's filter page: filters, then order and layout. */
+@Composable
+fun DiaryFilterPage() {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    remember { DiaryPrefs.load(ctx) }
+    val f = rememberDiaryFilter()
+    FilterPage(f.facets, DiaryPrefs.picks, { DiaryPrefs.picks = it }, f.shown.size, if (f.shown.size == 1) "watch" else "watches", onBack = { nav.back() }) {
+        ChoiceRow("Sort by", DiarySort.entries, DiaryPrefs.sort, { it.label }) { DiaryPrefs.set(ctx, sort = it) }
+        ViewChoice(DiaryView.entries, DiaryPrefs.view, { it.label }, { it.icon }) { DiaryPrefs.set(ctx, view = it) }
     }
-    // The button folds to its icon while you scroll down, like Gmail's Compose.
-    val fab = rememberFabState()
+}
+
+@Composable
+private fun DiaryBody(
+    onLog: () -> Unit,
+    onPast: () -> Unit,
+    nav: Nav,
+    diary: List<Watch>,
+    shown: List<Watch>,
+    facets: List<Facet>,
+    picks: Picks,
+    filtering: Boolean,
+    sort: DiarySort,
+    view: DiaryView,
+    watching: List<Watch>,
+    groups: List<Pair<String, List<Watch>>>,
+    fab: FabState,
+) {
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page(
             "Diary",
@@ -215,7 +259,7 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                         SearchField(
                             DiaryPrefs.query, { DiaryPrefs.query = it }, "Search titles, people, your notes",
                             Modifier.padding(top = 4.dp, bottom = 8.dp),
-                            filtering = picks.active().isNotEmpty(), onFilter = { options = true },
+                            filtering = picks.active().isNotEmpty(), onFilter = { nav.open(Route.DiaryFilter) },
                         )
                     }
                     ix.item("active") { ActiveFilters(facets, picks) { DiaryPrefs.picks = it } }
@@ -240,12 +284,6 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                 onClick = onLog,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
-        }
-    }
-    if (options) {
-        FilterSheet(facets, picks, { DiaryPrefs.picks = it }, shown.size, if (shown.size == 1) "watch" else "watches", { options = false }) {
-            ChoiceRow("Sort by", DiarySort.entries, sort, { it.label }) { DiaryPrefs.set(ctx, sort = it) }
-            ViewChoice(DiaryView.entries, view, { it.label }, { it.icon }) { DiaryPrefs.set(ctx, view = it) }
         }
     }
 }
@@ -274,7 +312,9 @@ private fun diaryGroup(ix: Indexer, label: String, mark: String, list: List<Watc
         DiaryView.LIST -> rows.forEachIndexed { i, (t, w) ->
             ix.item("$label:" + w.id) {
                 val nav = LocalNav.current
-                Box(Modifier.padding(bottom = if (i == rows.lastIndex) 0.dp else 10.dp)) { DiaryRow(t, w, showTier) { nav.open(Route.TitlePage(t.id)) } }
+                Box(Modifier.padding(bottom = if (i == rows.lastIndex) 0.dp else ListGap)) {
+                    DiaryRow(t, w, showTier, shape = groupShape(i, rows.size)) { nav.open(Route.TitlePage(t.id)) }
+                }
             }
         }
         DiaryView.COMPACT -> rows.forEachIndexed { i, (t, w) ->
@@ -308,20 +348,23 @@ private fun verdictLine(w: Watch, showTier: Boolean): String = Store.settings.he
 private fun CompactRow(t: Title, w: Watch, showTier: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (w.dated) {
-                Text(w.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    w.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            } else {
-                Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
-            }
+        // Always two lines, so a watch without an exact date sits exactly like one with: the day and weekday, or a
+        // dash over the year (or nothing, when even the year isn't known).
+        Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (w.dated) w.date.dayOfMonth.toString() else "–", style = MaterialTheme.typography.titleMedium, color = if (w.dated) scheme.onSurface else scheme.onSurfaceVariant)
+            Text(
+                when {
+                    w.dated -> w.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                    w.precision == Precision.YEAR -> w.date.year.toString()
+                    else -> " "
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
         }
         Spacer(Modifier.width(12.dp))
         Text(
@@ -399,9 +442,9 @@ private fun Stat(n: Int, label: String, modifier: Modifier) {
 }
 
 @Composable
-fun DiaryRow(t: Title, w: Watch, showTier: Boolean = true, onClick: () -> Unit) {
+fun DiaryRow(t: Title, w: Watch, showTier: Boolean = true, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp), onClick: () -> Unit) {
     val rewatch = (w.id in Store.rewatchIds())
-    Pill(onClick = onClick) {
+    Pill(onClick = onClick, shape = shape) {
         Poster(t, 52.dp, corner = 12.dp, showName = false)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

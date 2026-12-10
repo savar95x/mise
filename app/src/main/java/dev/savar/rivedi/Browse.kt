@@ -285,10 +285,12 @@ internal fun SearchField(
     val focus = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodyLarge
+    // Aria's search pill, to the dp: 56 tall, fully round, 4 dp inside the edge, then 12 dp, the icon, 14 dp, text.
     Surface(shape = CircleShape, color = scheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth().height(56.dp)) {
-        Row(Modifier.fillMaxSize().padding(start = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Search, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(16.dp))
+        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(12.dp))
+            Icon(Icons.Rounded.Search, null, tint = scheme.onSurfaceVariant)
+            Spacer(Modifier.width(14.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) Text(placeholder, style = style, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicTextField(
@@ -318,19 +320,30 @@ internal fun SearchField(
 }
 
 /**
- * One entry as its own rounded pill: a tonal container, generous padding, the ripple kept inside. The Diary and the
- * Watchlist's list both use it, so the two read alike.
+ * One entry in a Material 3 list group (as in Android 16's notifications and Settings): a tonal container whose
+ * corners are big at the ends of its group and small where it meets a neighbour ([groupShape] with the entry's index
+ * and the group's size), 2 dp ([ListGap]) from the next. The ripple stays inside.
  */
 @Composable
-internal fun Pill(onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = modifier.fillMaxWidth()) {
+internal fun Pill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp),
+    onLongClick: (() -> Unit)? = null,
+    padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+    content: @Composable RowScope.() -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = shape, modifier = modifier.fillMaxWidth()) {
         Row(
-            Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(padding),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )
     }
 }
+
+/** The space between entries of one list group: small, so the group reads as one block. */
+internal val ListGap = 2.dp
 
 /**
  * Only the filters that are on, each a chip you can tap away; nothing at all when none are. The rest live behind
@@ -358,66 +371,70 @@ internal fun ActiveFilters(facets: List<Facet>, picks: Picks, onPicks: (Picks) -
 }
 
 /**
- * Everything about what the list shows, in one short sheet: the filters ([facets]: "kind" and "length" as one-tap
- * segments, the rest as chips with the first few showing), then [arrange] (sort, grouping, view). Changes apply as
- * you tap; the button at the bottom says how many are left and closes it.
+ * Everything about what the list shows, on one page (it slides in like any other page; the owner found bottom
+ * sheets jittery): the filters ([facets]: "kind" and "length" as one-tap segments, the rest as chips with the first
+ * few showing), then [arrange] (sort, view). Changes apply as you tap; the button at the bottom says how many are
+ * left and goes back.
  */
 @Composable
-internal fun FilterSheet(
+internal fun FilterPage(
     facets: List<Facet>,
     picks: Picks,
     onPicks: (Picks) -> Unit,
     shown: Int,
     noun: String,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
     arrange: @Composable () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Filter", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                if (picks.active().isNotEmpty()) TextButton(onClick = { onPicks(emptyMap()) }) { Text("Reset") }
+    Page("Filter", onBack = onBack, actions = { if (picks.active().isNotEmpty()) TextButton(onClick = { onPicks(emptyMap()) }) { Text("Reset") } }) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                FilterControls(facets, picks, onPicks)
+                HorizontalDivider()
+                arrange()
             }
-            facets.forEach { f ->
-                val chosen = picks[f.id].orEmpty()
-                if (f.options.size < 2 && chosen.isEmpty()) return@forEach
-                when (f.id) {
-                    // One at a time: "All" plus each option, as segments.
-                    "kind", "length" -> Column {
-                        SheetLabel(f.label)
-                        val opts = listOf<Facet.Option?>(null) + f.options.filter { it.key != Length.UNKNOWN.name }
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            opts.forEachIndexed { i, o ->
-                                SegmentedButton(
-                                    selected = if (o == null) chosen.isEmpty() else o.key in chosen,
-                                    onClick = { onPicks(if (o == null) picks - f.id else picks + (f.id to setOf(o.key))) },
-                                    shape = SegmentedButtonDefaults.itemShape(i, opts.size),
-                                    icon = {},
-                                ) { Text(o?.label ?: "All", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            }
-                        }
-                    }
-                    else -> Column {
-                        SheetLabel(f.label)
-                        var more by remember { mutableStateOf(false) }
-                        val few = 8
-                        val visible = if (more || f.options.size <= few + 2) f.options else f.options.take(few).let { top -> top + f.options.drop(few).filter { it.key in chosen } }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            visible.forEach { o -> Chip(o.key in chosen, { onPicks(picks.toggle(f.id, o.key)) }) { Text(o.label) } }
-                            if (visible.size < f.options.size) {
-                                TextButton(onClick = { more = true }) { Text("${f.options.size - visible.size} more") }
-                            }
-                        }
+            Button(onClick = onBack, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp).heightIn(min = 56.dp)) {
+                Text(if (shown == 0) "Nothing matches" else "Show $shown $noun")
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterControls(facets: List<Facet>, picks: Picks, onPicks: (Picks) -> Unit) {
+    facets.forEach { f ->
+        val chosen = picks[f.id].orEmpty()
+        if (f.options.size < 2 && chosen.isEmpty()) return@forEach
+        when (f.id) {
+            // One at a time: "All" plus each option, as segments.
+            "kind", "length" -> Column {
+                SheetLabel(f.label)
+                val opts = listOf<Facet.Option?>(null) + f.options.filter { it.key != Length.UNKNOWN.name }
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    opts.forEachIndexed { i, o ->
+                        SegmentedButton(
+                            selected = if (o == null) chosen.isEmpty() else o.key in chosen,
+                            onClick = { onPicks(if (o == null) picks - f.id else picks + (f.id to setOf(o.key))) },
+                            shape = SegmentedButtonDefaults.itemShape(i, opts.size),
+                            icon = {},
+                        ) { Text(o?.label ?: "All", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             }
-            HorizontalDivider()
-            arrange()
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text(if (shown == 0) "Nothing matches" else "Show $shown $noun")
+            else -> Column {
+                SheetLabel(f.label)
+                var more by remember { mutableStateOf(false) }
+                val few = 8
+                val visible = if (more || f.options.size <= few + 2) f.options else f.options.take(few).let { top -> top + f.options.drop(few).filter { it.key in chosen } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    visible.forEach { o -> Chip(o.key in chosen, { onPicks(picks.toggle(f.id, o.key)) }) { Text(o.label) } }
+                    if (visible.size < f.options.size) {
+                        TextButton(onClick = { more = true }) { Text("${f.options.size - visible.size} more") }
+                    }
+                }
             }
         }
     }

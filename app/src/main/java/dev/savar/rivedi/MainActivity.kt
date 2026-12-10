@@ -82,6 +82,9 @@ sealed interface Route {
     data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
     data object ScoresPage : Route
     data object WatchingPage : Route
+    data object DiaryFilter : Route
+    data object WatchlistFilter : Route
+    data object WhatToWatch : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -232,6 +235,9 @@ fun RivediRoot(
                                 is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
                                 Route.ScoresPage -> ScoresScreen()
                                 Route.WatchingPage -> WatchingScreen()
+                                Route.DiaryFilter -> DiaryFilterPage()
+                                Route.WatchlistFilter -> WatchlistFilterPage()
+                                Route.WhatToWatch -> WhatToWatchPage()
                             }
                         }
                     }
