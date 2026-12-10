@@ -549,6 +549,8 @@ class ModelTest {
         assertEquals("G", initial("The Godfather"))
         assertEquals("#", initial("2001: A Space Odyssey"))
         assertEquals("A", initial("Amélie"))
+        assertEquals("cafe noir 2", fold("  Café — NOIR!! 2 "))
+        assertEquals("", fold("—"))
     }
 
     @Test fun lengthsAndDecades() {
@@ -653,6 +655,7 @@ class ModelTest {
         val (_, i) = time("watchlist sections") { sections(Store.watchlist(), ListSort.TITLE, group = ListGroup.GENRE) }
         // Generous for a shared CI runner; a phone is in the same league as one.
         assertTrue("per keystroke took ${f}ms", f < 150)
+        assertTrue("search index took ${d}ms", d < 400)
         assertTrue("on change took ${a + b + c + d + e + g + h + i}ms", a + b + c + d + e + g + h + i < 4000)
     }
 }

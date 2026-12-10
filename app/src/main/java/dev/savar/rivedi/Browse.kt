@@ -130,8 +130,21 @@ internal fun <T> facetOf(
 }
 
 /** Lowercase, no accents, letters and digits only: "Amélie!" → "amelie". */
-internal fun fold(s: String): String =
-    Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+internal fun fold(s: String): String {
+    // One pass over the decomposed text, no regexes: this runs over whole transcripts when a search starts.
+    val d = if (s.all { it.code < 128 }) s else Normalizer.normalize(s, Normalizer.Form.NFD)
+    val out = StringBuilder(d.length)
+    var space = true
+    for (c in d) {
+        when {
+            Character.getType(c) == Character.NON_SPACING_MARK.toInt() -> Unit
+            c.isLetterOrDigit() -> { out.append(c.lowercaseChar()); space = false }
+            !space -> { out.append(' '); space = true }
+        }
+    }
+    if (out.isNotEmpty() && out[out.length - 1] == ' ') out.setLength(out.length - 1)
+    return out.toString()
+}
 
 /** Every word of [query] appears somewhere in [fields] (as a word start), ignoring case, accents and punctuation. */
 internal fun matches(query: String, fields: List<String>): Boolean = Query(query).hits(haystack(fields))

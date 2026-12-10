@@ -171,7 +171,9 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val diary = Store.diary()
     val rewatches = Store.rewatchIds()
     val keys = remember(diary) { diaryFacetKeys(diary, Store::title) { it.id in rewatches } }
-    val hay = remember(diary) { diary.associate { it.id to haystack(diaryText(it, Store.title(it.titleId))) } }
+    // The search index (your notes included) is built when you start typing, not on every visit.
+    val searching = DiaryPrefs.query.isNotBlank()
+    val hay = remember(diary, searching) { if (searching) diary.associate { it.id to haystack(diaryText(it, Store.title(it.titleId))) } else emptyMap() }
     val keyOf: (Watch, String) -> Collection<String> = { w, f -> keys[w.id]?.get(f).orEmpty() }
     val picks = DiaryPrefs.picks
     val query = DiaryPrefs.query
