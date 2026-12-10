@@ -796,7 +796,7 @@ fun Pill(text: String, strong: Boolean = false) {
 }
 
 /** Plays a memo, downloading it from Drive first if it was recorded on another phone. */
-private fun play(ctx: android.content.Context, nav: Nav, scope: kotlinx.coroutines.CoroutineScope, m: Memo, here: Boolean, onHere: () -> Unit) {
+internal fun play(ctx: android.content.Context, nav: Nav, scope: kotlinx.coroutines.CoroutineScope, m: Memo, here: Boolean, onHere: () -> Unit) {
     if (here) {
         Player.toggle(ctx, m)
     } else {

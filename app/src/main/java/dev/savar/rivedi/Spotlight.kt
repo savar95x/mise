@@ -1,0 +1,340 @@
+package dev.savar.rivedi
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+/**
+ * The Diary's one card slot (0.41, the owner's spec): something pending first (a score to give, a show still on),
+ * else a memory (on this day, or a line you kept), else nothing at all. Pure logic here, tested in ModelTest.
+ */
+sealed interface Spot {
+    /** Dismissing hides this exact card for good (a memory only for the day). */
+    val key: String
+
+    /** Memorable, a few days on (Advanced logging only: that's where the score lives). */
+    data class StillWithYou(val w: Watch, val days: Long) : Spot { override val key get() = "memorable:" + w.id }
+    /** Finished recently, no headline score yet. */
+    data class Unrated(val w: Watch, val days: Long) : Spot { override val key get() = "rate:" + w.id }
+    data class StillWatching(val w: Watch) : Spot { override val key get() = "watching:" + w.id }
+    data class Memory(val w: Watch, val exact: Boolean, val day: Long) : Spot { override val key get() = "memory:${w.id}:$day" }
+    data class KeptLine(val t: Title, val l: Line, val day: Long) : Spot { override val key get() = "line:${l.id}:$day" }
+}
+
+object Spotlight {
+    /** How far back a finished watch still counts as pending. */
+    const val RECENT_DAYS = 14L
+
+    fun pick(
+        diary: List<Watch>,
+        settings: Settings,
+        today: LocalDate,
+        dismissed: Set<String>,
+        lines: List<Pair<Title, Line>> = emptyList(),
+    ): Spot? {
+        fun ok(s: Spot) = s.key !in dismissed
+        val day = today.toEpochDay()
+        val recent = diary.filter { !it.watching && it.dated && ChronoUnit.DAYS.between(it.date, today) in 0..RECENT_DAYS }
+            .sortedWith(compareByDescending<Watch> { it.day }.thenByDescending { it.createdAt })
+        val memorable = settings.advanced && settings.activeAxes.any { it.id == "memorable" }
+        val actions = sequence {
+            if (memorable) recent.filter { "memorable" !in it.scores && ChronoUnit.DAYS.between(it.date, today) >= 2 }
+                .forEach { yield(Spot.StillWithYou(it, ChronoUnit.DAYS.between(it.date, today))) }
+            val head = settings.headline?.id
+            if (head != null) recent.filter { head !in it.scores }.forEach { yield(Spot.Unrated(it, ChronoUnit.DAYS.between(it.date, today))) }
+            diary.filter { it.watching }.sortedByDescending { it.day }.forEach { yield(Spot.StillWatching(it)) }
+        }
+        actions.firstOrNull(::ok)?.let { return it }
+
+        val otd = Rewind.onThisDay(diary, today)
+        otd.watches.sortedByDescending { it.memos.isNotEmpty() }.map { Spot.Memory(it, otd.exact, day) }.firstOrNull(::ok)?.let { return it }
+        if (lines.isNotEmpty()) {
+            // A line of the day: the same one all day, a different one tomorrow.
+            val stable = lines.sortedBy { it.second.id }
+            val (t, l) = stable[Math.floorMod(day, stable.size.toLong()).toInt()]
+            Spot.KeptLine(t, l, day).takeIf(::ok)?.let { return it }
+        }
+        return null
+    }
+
+    fun ago(days: Long): String = when (days) { 0L -> "today"; 1L -> "yesterday"; else -> "$days days ago" }
+
+    /** "S2" for one season, otherwise the scope as written ("Seasons 1–3"), or nothing. */
+    fun season(w: Watch): String = if (w.seasons.size == 1 && !w.whole) "S${w.seasons[0]}" else Fmt.scope(w, withEpisodes = false)
+}
+
+/** Cards you closed, kept across launches. */
+object SpotPrefs {
+    var dismissed by mutableStateOf<Set<String>>(emptySet())
+        private set
+    private var loaded = false
+
+    fun load(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        dismissed = ctx.getSharedPreferences("spotlight", Context.MODE_PRIVATE).getStringSet("dismissed", emptySet()).orEmpty().toSet()
+    }
+
+    fun dismiss(ctx: Context, key: String) {
+        // Memories and lines are keyed by day; yesterday's keys are dropped so the set never grows without end.
+        val today = LocalDate.now().toEpochDay().toString()
+        dismissed = dismissed.filter { !(it.startsWith("memory:") || it.startsWith("line:")) || it.endsWith(":$today") }.toSet() + key
+        ctx.getSharedPreferences("spotlight", Context.MODE_PRIVATE).edit().putStringSet("dismissed", dismissed).apply()
+    }
+
+    internal fun reset() { dismissed = emptySet(); loaded = true }
+}
+
+/** The card itself, or nothing. */
+@Composable
+fun SpotlightCard(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    remember { SpotPrefs.load(ctx) }
+    val diary = Store.diary()
+    val spot = remember(diary, Store.settings, SpotPrefs.dismissed, Store.titles) {
+        Spotlight.pick(diary, Store.settings, LocalDate.now(), SpotPrefs.dismissed, Store.lines())
+    } ?: return
+    val w = when (spot) {
+        is Spot.StillWithYou -> spot.w
+        is Spot.Unrated -> spot.w
+        is Spot.StillWatching -> spot.w
+        is Spot.Memory -> spot.w
+        is Spot.KeptLine -> null
+    }
+    val t = (if (spot is Spot.KeptLine) spot.t else w?.let { Store.title(it.titleId) }) ?: return
+    val scheme = MaterialTheme.colorScheme
+    val action = spot is Spot.StillWithYou || spot is Spot.Unrated || spot is Spot.StillWatching
+    Surface(
+        onClick = { nav.open(if (spot is Spot.KeptLine) Route.FilmLines(t.id) else Route.TitlePage(t.id)) },
+        color = if (action) scheme.secondaryContainer else scheme.surfaceContainer,
+        contentColor = if (action) scheme.onSecondaryContainer else scheme.onSurface,
+        shape = RoundedCornerShape(28.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
+            Poster(t, 48.dp, corner = 10.dp, showName = false)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                val quiet = if (action) scheme.onSecondaryContainer.copy(alpha = 0.75f) else scheme.onSurfaceVariant
+                when (spot) {
+                    is Spot.StillWithYou -> {
+                        Text("${t.name}, ${Spotlight.ago(spot.days)}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Still with you?", style = MaterialTheme.typography.bodyMedium, color = quiet)
+                        ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
+                    }
+                    is Spot.Unrated -> {
+                        Text("${t.name}, ${Spotlight.ago(spot.days)}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("No score yet", style = MaterialTheme.typography.bodyMedium, color = quiet)
+                        ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
+                    }
+                    is Spot.StillWatching -> {
+                        val s = Spotlight.season(spot.w)
+                        Text(listOf(t.name, s).filter { it.isNotBlank() }.joinToString(" "), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Still watching", style = MaterialTheme.typography.bodyMedium, color = quiet)
+                        ActionButton("Finished it") { nav.open(Route.Log(t.id, spot.w.id, finish = true)) }
+                    }
+                    is Spot.Memory -> {
+                        val ago = Rewind.yearsAgo(spot.w, LocalDate.now())
+                        Text(if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                        Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val memo = spot.w.memos.firstOrNull()
+                        if (memo != null) {
+                            MemoPill(memo)
+                        } else {
+                            Store.settings.headlineOf(spot.w)?.let { Text(Scores.text(it), style = MaterialTheme.typography.labelLarge, color = scheme.primary) }
+                        }
+                    }
+                    is Spot.KeptLine -> {
+                        Text("A line you kept", style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "“" + spot.l.text + "”",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            listOf(spot.l.who, t.name).filter { it.isNotBlank() }.joinToString(" · ", prefix = "— "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = quiet,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+            IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key) }) {
+                Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionButton(label: String, onClick: () -> Unit) {
+    androidx.compose.material3.Button(onClick = onClick, contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.padding(top = 10.dp).height(36.dp)) {
+        Text(label)
+    }
+}
+
+/** "▶ 0:42 memo": plays right here, from the card. */
+@Composable
+private fun MemoPill(m: Memo) {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    var here by remember(m.file) { mutableStateOf(Store.memoFile(ctx, m).exists()) }
+    val playing = Player.playing == m.file && !Player.paused
+    FilledTonalButton(
+        onClick = { play(ctx, nav, scope, m, here) { here = true } },
+        enabled = here || Drive.on,
+        contentPadding = PaddingValues(start = 10.dp, end = 14.dp),
+        modifier = Modifier.padding(top = 10.dp).height(36.dp),
+    ) {
+        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(20.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(Fmt.duration(m.durationMs) + " memo")
+    }
+}
+
+/**
+ * A year at a glance (0.41): opened from the Diary's "14 films in 2026 ›". The year card moved here, off the
+ * home screen, because its numbers never changed what the owner did next.
+ */
+@Composable
+fun YearPage(start: Int) {
+    val nav = LocalNav.current
+    val diary = Store.diary()
+    val years = remember(diary) { diary.filter { !it.watching }.mapNotNull { it.year }.distinct().sortedDescending() }
+    var year by remember { mutableIntStateOf(start) }
+    val ofYear = remember(diary, year) { diary.filter { it.year == year } }
+    val n = remember(ofYear) { Rewind.numbers(ofYear, Store.titles, Store.rewatchIds()) }
+    val head = Store.settings.headline?.id
+    val best = remember(ofYear, head) {
+        if (head == null) emptyList() else ofYear.filter { !it.watching && head in it.scores }
+            .sortedWith(compareByDescending<Watch> { it.scores[head] }.thenByDescending { it.day }).take(5)
+    }
+    val great = remember(ofYear, head) { ofYear.count { !it.watching && Band.of(head?.let { h -> it.scores[h] }) == Band.TOP } }
+    Page(year.toString(), onBack = { nav.back() }) { pad ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(pad),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+        ) {
+            if (years.size > 1) {
+                item("years") {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        years.forEach { y -> FilterChip(selected = y == year, onClick = { year = y }, label = { Text(y.toString()) }) }
+                    }
+                }
+            }
+            item("card") {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
+                        YearStat(n.films, if (n.films == 1) "film" else "films", Modifier.weight(1f))
+                        YearStat(n.shows, if (n.shows == 1) "show" else "shows", Modifier.weight(1f))
+                        YearStat(n.filmHours, if (n.filmHours == 1) "hour of film" else "hours of film", Modifier.weight(1f))
+                    }
+                }
+            }
+            val facts = listOfNotNull(
+                great.takeIf { it > 0 }?.let { "Rated 8.5 or more" to it.toString() },
+                n.topGenres.takeIf { it.isNotEmpty() }?.let { "Most watched" to it.joinToString(", ") },
+                n.busiest?.let { (m, c) -> "Busiest month" to "${m.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())} · $c" },
+                n.rewatches.takeIf { it > 0 }?.let { "Rewatches" to it.toString() },
+            )
+            if (facts.isNotEmpty()) item("gap") { Spacer(Modifier.height(12.dp)) }
+            facts.forEachIndexed { i, (k, v) ->
+                item(key = "f:$k") {
+                    Box(Modifier.padding(bottom = if (i == facts.lastIndex) 0.dp else ListGap)) {
+                        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = groupShape(i, facts.size), modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(k, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                Text(v, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+            if (best.isNotEmpty()) {
+                item("best") {
+                    Text(
+                        "Your best of $year",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+                    )
+                }
+                best.forEachIndexed { i, w ->
+                    val t = Store.title(w.titleId) ?: return@forEachIndexed
+                    item(key = "b:" + w.id) {
+                        Box(Modifier.padding(bottom = if (i == best.lastIndex) 0.dp else ListGap)) {
+                            DiaryRow(t, w, shape = groupShape(i, best.size)) { nav.open(Route.TitlePage(t.id)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YearStat(n: Int, label: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(n.toString(), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
+}
+
+/** "14 films in 2026", "14 films, 3 shows in 2026", or null with nothing finished this year. */
+internal fun yearLine(films: Int, shows: Int, year: Int): String? {
+    if (films == 0 && shows == 0) return null
+    val parts = listOfNotNull(
+        films.takeIf { it > 0 }?.let { "$it " + if (it == 1) "film" else "films" },
+        shows.takeIf { it > 0 }?.let { "$it " + if (it == 1) "show" else "shows" },
+    )
+    return parts.joinToString(", ") + " in $year"
+}

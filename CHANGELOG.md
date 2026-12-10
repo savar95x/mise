@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.41.0] - 2026-12-11
+**Leaner.** At most two views and three sorts on any screen; the defaults are the design.
+- **Diary:** the "2026 so far" card is gone. The year is now one line under the title ("14 films in 2026 ›"); tap
+  it for a year page with your numbers and your best five of that year, and switch years from there.
+- **One card at the top of the Diary**, only when there's something worth showing:
+  - something pending first: a recent watch with no score ("Sinners, 3 days ago · No score yet · Rate it"), the
+    Memorable score a few days on when Advanced logging is on ("Still with you?"), or a show you're still
+    watching ("Arcane S2 · Still watching · Finished it");
+  - otherwise a memory: what you watched on this day in an earlier year, with its voice memo to play right there,
+    or a line you kept (a different one each day);
+  - otherwise nothing, and nothing at all for a new, empty diary. × hides a card.
+- **Diary views:** Compact (default) and Posters. List is gone. Sorts stay Date watched and Rating.
+- **Watchlist views:** List (default) and Posters (was Large). Compact and Grid are gone.
+- **Watchlist sorts, nine down to three:** Recently added (default), Top rated (IMDb), and Release year: tap it
+  again to flip between newest and oldest first. A–Z, First added, Shortest, Metascore and Rotten Tomatoes are gone.
+- **Tonight** is just the stage now, over your unseen titles in your order (pinned first). **Shuffle** (was
+  Surprise me) spins it. Three quick choices: **Time** (Under 2h, 2–3h, Over 3h), **Films & shows**, and the
+  **Mood** tiles. Gone: the Grid view, the sorts, the Filters page, Seen / Seen or not, and the years.
+- **Each mood tile shows a different poster** where it can, instead of the same film fronting several moods.
+- The search bar is slimmer everywhere.
+
 ## [0.40.0] - 2026-12-11
 **Simpler logging, and a tab for looking back.** Tabs are now **Diary · Watchlist · Rewind**.
 - **Logging in three layers.** First what matters: the title, when, one score and the mic, about ten seconds. Then,

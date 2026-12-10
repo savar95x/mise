@@ -73,34 +73,41 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.random.Random
 
-/** How the watchlist is ordered. Names are saved in prefs: never rename one. */
+/**
+ * How the watchlist is ordered (0.41: three sorts, the owner's rule; A–Z, First added, Shortest, Metascore and
+ * Tomatoes went: search covers names, Tonight's time chip covers length, and the critics' scores only fill in once
+ * details load). Release year is one sort that flips between newest and oldest. Names are saved in prefs: never
+ * rename one; a removed one reads as Recently added.
+ */
 /** [short] is what the search bar's capsule says. */
 enum class ListSort(val label: String, val short: String) {
     ADDED_NEW("Recently added", "Recent"),
-    ADDED_OLD("First added", "First added"),
-    TITLE("Title, A to Z", "A–Z"),
-    YEAR_NEW("Newest release", "Newest"),
-    YEAR_OLD("Oldest release", "Oldest"),
-    SHORTEST("Shortest first", "Shortest"),
-    // Critics (0.38). Titles without the score go to the end; Metascore and the Tomatometer only exist once a
-    // title's details have been fetched.
-    IMDB("IMDb rating", "IMDb"),
-    META("Metascore", "Metascore"),
-    TOMATOES("Rotten Tomatoes", "Tomatoes"),
+    IMDB("Top rated", "Top rated"),
+    YEAR_NEW("Newest first", "Newest"),
+    YEAR_OLD("Oldest first", "Oldest"),
+}
+
+/** The three sorts the panel shows; the year pill flips direction when tapped again. */
+internal val LIST_SORTS = listOf(ListSort.ADDED_NEW, ListSort.IMDB, ListSort.YEAR_NEW)
+
+/** Tapping sort pill [i]: the year pill flips newest/oldest when it's already the sort. */
+internal fun nextListSort(current: ListSort, i: Int): ListSort = when {
+    i == 2 && current == ListSort.YEAR_NEW -> ListSort.YEAR_OLD
+    i == 2 && current == ListSort.YEAR_OLD -> ListSort.YEAR_NEW
+    else -> LIST_SORTS[i]
 }
 
 /** The Watchlist's two modes (0.38, when Explore folded into it): the list itself, and Tonight, for choosing. */
 enum class WatchMode(val label: String) { LIST("List"), TONIGHT("Tonight") }
 
 /**
- * How the watchlist is laid out: one line per title (Compact, the default: a watchlist is a herd that only grows),
- * a row with its poster, or posters three or two across. Names are saved: never rename one.
+ * How the watchlist is laid out (0.41: two views): a row with a small poster (List, the default: you haven't seen
+ * these, so the poster helps you recall them), or posters two across. Names are saved: never rename one; LARGE is
+ * shown as Posters, and a saved COMPACT or GRID reads as List.
  */
 enum class ListView(val label: String, val columns: Int, val icon: ImageVector) {
-    COMPACT("Compact", 1, Icons.Rounded.ViewHeadline),
     LIST("List", 1, Icons.AutoMirrored.Rounded.ViewList),
-    GRID("Grid", 3, Icons.Rounded.Apps),
-    LARGE("Large", 2, Icons.Rounded.GridView),
+    LARGE("Posters", 2, Icons.Rounded.GridView),
 }
 
 /** The watchlist's search and filters (kept while the app is open), sort and view (kept across launches). */
@@ -166,14 +173,9 @@ internal fun sorted(titles: List<Title>, sort: ListSort): List<Title> {
     val byName = titles.sortedByName { it.name }
     return when (sort) {
         ListSort.ADDED_NEW -> titles.sortedByDescending { it.watchlistAt ?: 0 }
-        ListSort.ADDED_OLD -> titles.sortedBy { it.watchlistAt ?: 0 }
-        ListSort.TITLE -> byName
         ListSort.YEAR_NEW -> byName.sortedByDescending { it.year ?: Int.MIN_VALUE }
         ListSort.YEAR_OLD -> byName.sortedBy { it.year ?: Int.MAX_VALUE }
-        ListSort.SHORTEST -> byName.sortedBy { it.runtime ?: Int.MAX_VALUE }
         ListSort.IMDB -> byName.sortedByDescending { Critics.imdb(it) ?: -1.0 }
-        ListSort.META -> byName.sortedByDescending { Critics.meta(it) ?: -1 }
-        ListSort.TOMATOES -> byName.sortedByDescending { Critics.tomatoes(it) ?: -1 }
     }
 }
 
@@ -181,7 +183,7 @@ private fun grouped(titles: List<Title>, sort: ListSort, today: LocalDate): List
     if (titles.isEmpty()) return emptyList()
     val list = sorted(titles, sort)
     val key: ((Title) -> String)? = when (sort) {
-        ListSort.ADDED_NEW, ListSort.ADDED_OLD -> { t -> monthHeading(t.watchlistAt, today) }
+        ListSort.ADDED_NEW -> { t -> monthHeading(t.watchlistAt, today) }
         ListSort.YEAR_NEW, ListSort.YEAR_OLD -> { t -> decade(t.year) ?: "Year unknown" }
         else -> null
     }
@@ -266,26 +268,15 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit, header: @Composable (
                         } else {
                             ix.item("pad:$heading") { Spacer(Modifier.height(8.dp)) }
                         }
-                        // Sorted by title, each row marks its first letter, so the scrollbar's bubble reads A to Z.
-                        val letter: ((Title) -> String?)? = if (heading == null && sort == ListSort.TITLE) { t -> initial(t.name) } else null
                         // Rows sit in one Material list group (big corners at its ends, small between, 2 dp apart).
-                        // Pinned titles keep their poster whatever the layout: they're the ones that stand out.
-                        val rowView = when {
-                            heading == "Pinned" && view == ListView.COMPACT -> ListView.LIST
-                            else -> view
-                        }
-                        if (rowView == ListView.COMPACT || rowView == ListView.LIST) {
+                        if (view == ListView.LIST) {
                             titles.forEachIndexed { i, t ->
-                                if (letter != null) {
-                                    val l = letter(t)
-                                    if (l != null && (i == 0 || letter(titles[i - 1]) != l)) ix.mark(l)
-                                }
                                 ix.item(t.id) {
-                                    WatchlistItem(t, rowView, Modifier.padding(bottom = if (i == titles.lastIndex) 0.dp else ListGap), groupShape(i, titles.size))
+                                    WatchlistItem(t, view, Modifier.padding(bottom = if (i == titles.lastIndex) 0.dp else ListGap), groupShape(i, titles.size))
                                 }
                             }
                         } else {
-                            ix.grid(titles, view.columns, { it.id }, gap = 16.dp, hgap = 12.dp, mark = letter) { t, m -> WatchlistItem(t, view, m) }
+                            ix.grid(titles, view.columns, { it.id }, gap = 16.dp, hgap = 12.dp) { t, m -> WatchlistItem(t, view, m) }
                         }
                     }
                 }
@@ -324,8 +315,11 @@ internal fun rememberWatchlistSearch(): WatchlistShown {
 @Composable
 internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
     val ctx = LocalContext.current
+    val cur = WatchlistPrefs.sort
     OptionsPanel(
-        ListSort.entries.map { it.short }, WatchlistPrefs.sort.ordinal, { WatchlistPrefs.set(ctx, sort = ListSort.entries[it]) },
+        listOf("Recently added", "Top rated", if (cur == ListSort.YEAR_OLD) "Oldest first ↑" else "Newest first ↓"),
+        if (cur == ListSort.YEAR_OLD) 2 else LIST_SORTS.indexOf(cur).coerceAtLeast(0),
+        { WatchlistPrefs.set(ctx, sort = nextListSort(WatchlistPrefs.sort, it)) },
         ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]) },
     )
 }
@@ -340,9 +334,8 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
     val onLong = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true }
     Box(modifier) {
         when (view) {
-            ListView.COMPACT -> CompactTitleRow(t, shape, onClick, onLong)
             ListView.LIST -> TitleRow(t, shape, onClick, onLong)
-            else -> PosterTile(t, view, onClick, onLong)
+            ListView.LARGE -> PosterTile(t, view, onClick, onLong)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val pinned = t.pinnedAt != null
@@ -397,24 +390,3 @@ private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClic
     }
 }
 
-/**
- * One line per title, for a list that only grows: the name, and the year (a show's run) on the right. Long-press
- * for pin and remove, as everywhere.
- */
-@Composable
-private fun CompactTitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Pill(onClick = onClick, shape = shape, onLongClick = onLongClick, padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
-        Text(t.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        // One column of years, films and shows alike; a show only adds a small TV mark before its year.
-        if (t.kind == Kind.TV) {
-            Icon(Icons.Rounded.Tv, "Show", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(Fmt.compactFacts(t), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        if (t.pinnedAt != null) {
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.Rounded.PushPin, "Pinned", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}

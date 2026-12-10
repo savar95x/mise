@@ -90,12 +90,13 @@ sealed interface Route {
     data object WatchingPage : Route
     /** Settings left the tab bar in 0.25: it opens from the ⋮ at the top of each tab. */
     data object SettingsPage : Route
-    data object ExploreFilters : Route
     data object PickForLine : Route
     /** One film's lines under one header (0.39). */
     data class FilmLines(val titleId: String) : Route
     /** Every line, by film, with search (0.40: was the Lines tab). */
     data object AllLines : Route
+    /** A year at a glance, from the Diary's subtitle (0.41). */
+    data class YearPage(val year: Int) : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -247,10 +248,10 @@ fun RivediRoot(
                                 Route.ScoresPage -> ScoresScreen()
                                 Route.WatchingPage -> WatchingScreen()
                                 Route.SettingsPage -> SettingsScreen(onBack = { nav.back() })
-                                Route.ExploreFilters -> ExploreFiltersPage()
                                 Route.PickForLine -> PickForLinePage()
                                 is Route.FilmLines -> FilmLinesPage(r.titleId)
                                 Route.AllLines -> LinesScreen()
+                                is Route.YearPage -> YearPage(r.year)
                             }
                         }
                     }

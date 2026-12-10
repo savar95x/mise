@@ -295,12 +295,12 @@ internal fun SearchField(
 ) {
     val focus = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
-    val style = MaterialTheme.typography.bodyLarge
-    // 0.28: lighter than Aria's pill (the owner found the big icon and the three-line button heavy). 52 tall, a
-    // 20 dp glass in from the edge, and the list's options as a small labelled capsule inside the bar's end.
-    Surface(shape = CircleShape, color = scheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth().height(52.dp)) {
-        Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Search, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+    val style = MaterialTheme.typography.bodyMedium
+    // 0.28: lighter than Aria's pill (the owner found the big icon and the three-line button heavy). 0.41: slimmer
+    // still, 44 tall with an 18 dp glass, and the list's options as a small labelled capsule inside the bar's end.
+    Surface(shape = CircleShape, color = scheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth().height(44.dp)) {
+        Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Search, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(12.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) Text(placeholder, style = style, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -323,7 +323,7 @@ internal fun SearchField(
                         onClick = { focus.clearFocus(); open = true },
                         shape = CircleShape,
                         color = scheme.surfaceContainerHighest,
-                        modifier = Modifier.height(36.dp),
+                        modifier = Modifier.height(32.dp),
                     ) {
                         Row(Modifier.padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(optionsLabel, style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, maxLines = 1)

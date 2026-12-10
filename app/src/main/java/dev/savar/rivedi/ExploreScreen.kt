@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -95,56 +96,36 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/** Seen or not. Not seen is the default, because Explore is mostly "what next?". */
-enum class Seen(val label: String) { NOT_SEEN("Not seen"), SEEN("Seen"), ALL("Seen or not") }
-
-/** How Explore lays out what fits: the revolving stage (default) or a plain grid of posters. */
-enum class ExploreView(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    STAGE("Stage", Icons.Rounded.ViewCarousel), GRID("Grid", Icons.Rounded.GridView),
-}
-
 /**
- * Tonight's order around the stage (0.38). [MINE] is the library's own: unseen first in watchlist order (pinned on
- * top), then seen by your score. Critics' sorts put titles without that score last.
+ * Time you have (0.41: three plain choices instead of five stops). A film fits by its runtime; one without a runtime
+ * drops out once you pick. Shows always fit: an episode is short.
  */
-enum class ExploreSort(val label: String) {
-    MINE("Your order"), IMDB("IMDb"), META("Metascore"), TOMATOES("Tomatoes"),
-    NEWEST("Newest"), OLDEST("Oldest"), SHORTEST("Shortest"), TITLE("A–Z"),
-}
+enum class TimeFit(val label: String) {
+    ANY("Any length"), UNDER_2H("Under 2h"), TWO_TO_3H("2–3h"), OVER_3H("Over 3h");
 
-internal fun sortFound(list: List<Found>, sort: ExploreSort): List<Found> = when (sort) {
-    ExploreSort.MINE -> list
-    ExploreSort.IMDB -> list.sortedByDescending { Critics.imdb(it.title) ?: -1.0 }
-    ExploreSort.META -> list.sortedByDescending { Critics.meta(it.title) ?: -1 }
-    ExploreSort.TOMATOES -> list.sortedByDescending { Critics.tomatoes(it.title) ?: -1 }
-    ExploreSort.NEWEST -> list.sortedByDescending { it.title.year ?: Int.MIN_VALUE }
-    ExploreSort.OLDEST -> list.sortedBy { it.title.year ?: Int.MAX_VALUE }
-    ExploreSort.SHORTEST -> list.sortedBy { it.title.runtime ?: Int.MAX_VALUE }
-    ExploreSort.TITLE -> list.sortedBy { sortName(it.title.name) }
+    fun fits(minutes: Int?): Boolean = when (this) {
+        ANY -> true
+        UNDER_2H -> minutes != null && minutes in 1 until 120
+        TWO_TO_3H -> minutes != null && minutes in 120..180
+        OVER_3H -> minutes != null && minutes > 180
+    }
 }
-
-/** The lengths the time slider stops at; the last stop (null) is "any length". */
-internal val TIME_STOPS: List<Int?> = listOf(90, 120, 150, 180, null)
 
 /**
- * Explore's choices, kept while the app is open (not across launches: Explore starts fresh, unseen, any mood, any
- * length, any year), except the view, which you choose once.
+ * Tonight's choices, kept while the app is open (not across launches: Tonight starts fresh). Since 0.41 (the
+ * owner's trim) that's all there is: time, films or shows, moods, and the search. No views, sorts, years, seen
+ * filter or score bands: the stage runs in your order, and Shuffle spins it.
  */
 object ExplorePrefs {
     var query by mutableStateOf("")
-    var seen by mutableStateOf(Seen.NOT_SEEN)
     /** Films or shows; null is both. */
     var kind by mutableStateOf<Kind?>(null)
     var genres by mutableStateOf<Set<String>>(emptySet())
-    var stop by mutableStateOf(TIME_STOPS.lastIndex)
-    /** Release decades by their first year (1990 = the 1990s); empty is any. */
-    var decades by mutableStateOf<Set<Int>>(emptySet())
-    var view by mutableStateOf(ExploreView.STAGE)
-    var sort by mutableStateOf(ExploreSort.MINE)
-    fun reset() { query = ""; seen = Seen.NOT_SEEN; kind = null; genres = emptySet(); stop = TIME_STOPS.lastIndex; decades = emptySet() }
+    var time by mutableStateOf(TimeFit.ANY)
+    fun reset() { query = ""; kind = null; genres = emptySet(); time = TimeFit.ANY }
 }
 
-/** One title in Explore: whether it's seen, and its headline score from the latest watch that has one. */
+/** One title in Tonight: whether it's seen, and its headline score from the latest watch that has one. */
 internal data class Found(val title: Title, val seen: Boolean, val score: Int?)
 
 /**
@@ -167,29 +148,43 @@ internal fun library(titles: Collection<Title>, diary: List<Watch>, headline: St
     ).toList()
 }
 
-/**
- * Explore's narrowing: seen or not, films or shows, any of the picked moods, what fits the time (shows fit: an
- * episode is short), the release decades (titles without a year drop out once you pick one), and the search.
- */
+/** What Tonight chooses from (0.41): unseen only, in your order (pinned first). */
+internal fun unseen(all: List<Found>): List<Found> = all.filter { !it.seen }
+
+/** Tonight's narrowing: films or shows, any of the picked moods, what fits the time, and the search. */
 internal fun explore(
     all: List<Found>,
-    seen: Seen,
     genres: Set<String>,
-    minutes: Int?,
+    time: TimeFit = TimeFit.ANY,
     query: String = "",
     kind: Kind? = null,
-    decades: Set<Int> = emptySet(),
 ): List<Found> {
     val q = Query(query)
     return all.filter { f ->
         val t = f.title
-        (seen == Seen.ALL || f.seen == (seen == Seen.SEEN)) &&
-            (kind == null || t.kind == kind) &&
+        (kind == null || t.kind == kind) &&
             (genres.isEmpty() || Genres.of(t).any { it in genres }) &&
-            (minutes == null || t.kind == Kind.TV || (t.runtime != null && t.runtime in 1..minutes)) &&
-            (decades.isEmpty() || (t.year != null && t.year / 10 * 10 in decades)) &&
+            (t.kind == Kind.TV || time.fits(t.runtime)) &&
             (q.blank || q.hits(haystack(titleText(t))))
     }
+}
+
+/**
+ * The mood tiles, biggest first, each backed by a different poster where it can be (0.41, the owner's ask: the same
+ * film used to front several moods). Covers are dealt smallest mood first, since it has the fewest to choose from;
+ * a mood only repeats a poster when every one of its titles is already fronting another.
+ */
+internal fun moods(side: List<Found>): List<Mood> {
+    val groups = side.flatMap { f -> Genres.of(f.title).map { it to f.title } }.groupBy({ it.first }, { it.second })
+    val used = HashSet<String>()
+    val covers = HashMap<String, Title?>()
+    groups.entries.sortedWith(compareBy<Map.Entry<String, List<Title>>> { it.value.size }.thenBy { it.key }).forEach { (g, ts) ->
+        val withPoster = ts.filter { it.poster.isNotBlank() }
+        val cover = withPoster.firstOrNull { it.id !in used } ?: withPoster.firstOrNull()
+        if (cover != null) used += cover.id
+        covers[g] = cover
+    }
+    return groups.map { (g, ts) -> Mood(g, ts.size, covers[g]) }.sortedWith(compareByDescending<Mood> { it.count }.thenBy { it.genre })
 }
 
 /**
@@ -223,35 +218,25 @@ private class Tick(private val view: android.view.View) {
     }
 }
 
-/** "1h 30m", "2h", for the slider. */
-internal fun hours(min: Int): String = if (min % 60 == 0) "${min / 60}h" else "${min / 60}h ${min % 60}m"
-
 /**
- * Explore: your own library as a stage. One poster in the spotlight with the rest revolving to either side like
- * a cylinder; choose seen or not, films or shows, a mood or two, how long you have and the years, and the stage
- * reloads. Surprise me spins it. The grid view lays the same titles out flat.
+ * Tonight: your unseen titles as a stage. One poster in the spotlight with the rest revolving to either side like
+ * a cylinder; pick how long you have, films or shows, and a mood or two, and the stage reloads. Shuffle spins it.
  */
 @Composable
 fun ExploreScreen(onPast: () -> Unit, header: @Composable () -> Unit = {}) {
-    val nav = LocalNav.current
     val diary = Store.diary()
     val headline = Store.settings.headline?.id
-    val all = remember(Store.titles, diary, headline) { library(Store.titles.values, diary, headline) }
+    val all = remember(Store.titles, diary, headline) { unseen(library(Store.titles.values, diary, headline)) }
     val p = ExplorePrefs
-    val minutes = if (p.kind == Kind.TV) null else TIME_STOPS[p.stop]
-    // The tiles and the year range follow seen-or-not and films-or-shows, so they never promise what can't show.
-    val side = remember(all, p.seen, p.kind) { explore(all, p.seen, emptySet(), null, kind = p.kind) }
-    val moods = remember(side) {
-        side.flatMap { f -> Genres.of(f.title).map { it to f.title } }.groupBy({ it.first }, { it.second })
-            .map { (g, ts) -> Mood(g, ts.size, ts.firstOrNull { it.poster.isNotBlank() }) }
-            .sortedByDescending { it.count }
-    }
+    val time = if (p.kind == Kind.TV) TimeFit.ANY else p.time
+    // The tiles follow films-or-shows and the time, so they never promise what can't show.
+    val side = remember(all, p.kind, time) { explore(all, emptySet(), time, kind = p.kind) }
+    val moodList = remember(side) { moods(side) }
     // Everything the choices leave, before the search; the search bar counts these, and searches only these.
-    val narrowed = remember(all, p.seen, p.kind, p.genres, minutes, p.decades, p.sort) { sortFound(explore(all, p.seen, p.genres, minutes, "", p.kind, p.decades), p.sort) }
-    val shown = remember(narrowed, p.query) { if (p.query.isBlank()) narrowed else explore(narrowed, Seen.ALL, emptySet(), null, p.query) }
-    val stage = p.view == ExploreView.STAGE
+    val narrowed = remember(all, p.kind, p.genres, time) { explore(all, p.genres, time, "", p.kind) }
+    val shown = remember(narrowed, p.query) { if (p.query.isBlank()) narrowed else explore(narrowed, emptySet(), query = p.query) }
 
-    // Explore lives in the Watchlist since 0.38, as its Tonight mode (the owner found two tabs over one list redundant).
+    // Tonight lives in the Watchlist since 0.38 (the owner found two tabs over one list redundant).
     Page("Watchlist", actions = { TabMenu(onPast) }) { pad ->
         val list = rememberLazyListState()
         LazyColumn(
@@ -265,25 +250,18 @@ fun ExploreScreen(onPast: () -> Unit, header: @Composable () -> Unit = {}) {
                     Empty(
                         Icons.Rounded.Explore,
                         "Nothing to choose from yet",
-                        "Everything you save or log lands here, to browse by mood and by how long you have.",
-                        "Add past watches",
-                        onPast,
+                        "What you add to your watchlist lands here, to pick from by mood and by how long you have.",
+                        null, {},
                     )
                 }
                 return@LazyColumn
             }
             item("search") {
-                SearchField(
-                    p.query, { p.query = it }, "Search ${narrowed.size} " + if (narrowed.size == 1) "title" else "titles", Modifier.padding(top = 4.dp, bottom = 8.dp),
-                    options = { close -> ExploreOptions(close) },
-                    optionsLabel = if (p.sort == ExploreSort.MINE) p.view.label else p.sort.label,
-                )
+                SearchField(p.query, { p.query = it }, "Search ${narrowed.size} " + if (narrowed.size == 1) "title" else "titles", Modifier.padding(top = 4.dp, bottom = 8.dp))
             }
             item("chips") { Choices() }
-            if (stage) {
-                item("stage") { Stage(shown) }
-            }
-            if (moods.isNotEmpty()) {
+            item("stage") { Stage(shown) }
+            if (moodList.isNotEmpty()) {
                 item("moods-head") {
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 8.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Mood", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
@@ -298,7 +276,7 @@ fun ExploreScreen(onPast: () -> Unit, header: @Composable () -> Unit = {}) {
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(moods, key = { it.genre }) { m ->
+                        items(moodList, key = { it.genre }) { m ->
                             MoodTile(m, selected = m.genre in p.genres, dimmed = p.genres.isNotEmpty() && m.genre !in p.genres, modifier = Modifier.animateItem()) {
                                 p.genres = if (m.genre in p.genres) p.genres - m.genre else p.genres + m.genre
                             }
@@ -306,135 +284,13 @@ fun ExploreScreen(onPast: () -> Unit, header: @Composable () -> Unit = {}) {
                     }
                 }
             }
-            if (!stage) {
-                item("count") {
-                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(count(shown.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        FilledTonalButton(onClick = { nav.open(Route.TitlePage(shown.random(Random).title.id)) }, enabled = shown.isNotEmpty()) {
-                            Icon(Icons.Rounded.Casino, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Surprise me")
-                        }
-                    }
-                }
-                // Three across; rows slide into place as the choices change, so the page visibly rearranges.
-                shown.chunked(3).forEach { row ->
-                    item(key = "r:" + row.first().title.id) {
-                        Row(Modifier.animateItem().fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            row.forEach { f -> FoundCell(f, Modifier.weight(1f)) { nav.open(Route.TitlePage(f.title.id)) } }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                }
-            }
         }
     }
 }
 
-private fun count(n: Int) = when (n) { 0 -> "Nothing fits"; 1 -> "1 title"; else -> "$n titles" }
-
-
 /**
- * Explore's filters, a page of their own (no sheet, no sliders): how long you have, as one choice among a few
- * lengths, and the decades, any number of them. Choices apply as you tap; the button goes back with the count.
- */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-fun ExploreFiltersPage() {
-    val nav = LocalNav.current
-    val p = ExplorePrefs
-    val diary = Store.diary()
-    val headline = Store.settings.headline?.id
-    val all = remember(Store.titles, diary, headline) { library(Store.titles.values, diary, headline) }
-    val minutes = if (p.kind == Kind.TV) null else TIME_STOPS[p.stop]
-    val eras = remember(all) { all.mapNotNull { it.title.year?.let { y -> y / 10 * 10 } }.distinct().sortedDescending() }
-    val recent = eras.take(6)
-    val older = eras.drop(6).toSet()
-    val n = remember(all, p.seen, p.kind, p.genres, minutes, p.decades, p.query) { explore(all, p.seen, p.genres, minutes, p.query, p.kind, p.decades).size }
-    val any = p.seen != Seen.NOT_SEEN || p.kind != null || p.stop != TIME_STOPS.lastIndex || p.decades.isNotEmpty()
-    Page(
-        "Filters",
-        onBack = { nav.back() },
-        actions = {
-            if (any) TextButton(onClick = { p.seen = Seen.NOT_SEEN; p.kind = null; p.stop = TIME_STOPS.lastIndex; p.decades = emptySet() }) { Text("Reset") }
-        },
-    ) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad)) {
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(28.dp),
-            ) {
-                Column {
-                    FilterHead("Show")
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // "Seen" is for picking a rewatch; the Diary holds everything you've watched.
-                        Seen.entries.forEach { o -> FilterChip(selected = p.seen == o, onClick = { p.seen = o }, label = { Text(o.label) }) }
-                    }
-                }
-                Column {
-                    FilterHead("Films or shows")
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf<Kind?>(null, Kind.MOVIE, Kind.TV).forEach { k ->
-                            FilterChip(
-                                selected = p.kind == k,
-                                onClick = { p.kind = k },
-                                label = { Text(when (k) { null -> "Both"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) },
-                            )
-                        }
-                    }
-                }
-                if (p.kind != Kind.TV) {
-                    Column {
-                        FilterHead("Time you have")
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // "Any" first, then the lengths, shortest first.
-                            (listOf(TIME_STOPS.lastIndex) + TIME_STOPS.indices.toList().dropLast(1)).forEach { i ->
-                                val m = TIME_STOPS[i]
-                                FilterChip(selected = p.stop == i, onClick = { p.stop = i }, label = { Text(m?.let { "Up to ${hours(it)}" } ?: "Any length") })
-                            }
-                        }
-                    }
-                }
-                if (eras.size > 1) {
-                    Column {
-                        FilterHead("Released")
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = p.decades.isEmpty(), onClick = { p.decades = emptySet() }, label = { Text("Any year") })
-                            recent.forEach { d ->
-                                FilterChip(selected = d in p.decades, onClick = { p.decades = if (d in p.decades) p.decades - d else p.decades + d }, label = { Text("${d}s") })
-                            }
-                            if (older.isNotEmpty()) {
-                                val on = p.decades.containsAll(older)
-                                FilterChip(selected = on, onClick = { p.decades = if (on) p.decades - older else p.decades + older }, label = { Text("Older") })
-                            }
-                        }
-                    }
-                }
-            }
-            androidx.compose.material3.Button(
-                onClick = { nav.back() },
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp).height(56.dp),
-            ) { Text(if (n == 0) "Nothing fits" else "Show " + count(n)) }
-        }
-    }
-}
-
-@Composable
-private fun FilterHead(text: String) =
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 12.dp))
-
-/** The view, in the menu at the end of Explore's search bar, like the other tabs' sort and view. */
-@Composable
-private fun ColumnScope.ExploreOptions(close: () -> Unit) {
-    OptionsPanel(
-        ExploreSort.entries.map { it.label }, ExplorePrefs.sort.ordinal, { ExplorePrefs.sort = ExploreSort.entries[it] },
-        ExploreView.entries.map { it.icon to it.label }, ExplorePrefs.view.ordinal, { ExplorePrefs.view = ExploreView.entries[it] },
-    )
-}
-
-/**
- * Seen or not, and films or shows, as two chips that each open a small menu (0.27: the segmented bar was too loud
- * for a choice you rarely change). A chip is filled when it's narrowing; Reset appears once anything is.
+ * The quick chips (0.41): the time you have and films or shows, each a small menu; moods are the tiles below the
+ * stage. Reset appears once anything narrows.
  */
 @Composable
 private fun Choices() {
@@ -444,17 +300,22 @@ private fun Choices() {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Everything but the moods lives on the Filters page (0.38: seen-or-not and films-or-shows moved there too);
-        // this chip says how many are narrowing.
-        val nav = LocalNav.current
-        val set = (if (p.seen != Seen.NOT_SEEN) 1 else 0) + (if (p.kind != null) 1 else 0) +
-            (if (p.stop != TIME_STOPS.lastIndex && p.kind != Kind.TV) 1 else 0) + (if (p.decades.isNotEmpty()) 1 else 0)
-        FilterChip(
-            selected = set > 0,
-            onClick = { nav.open(Route.ExploreFilters) },
-            label = { Text(if (set > 0) "Filters · $set" else "Filters") },
+        if (p.kind != Kind.TV) {
+            MenuChip(
+                if (p.time == TimeFit.ANY) "Time" else p.time.label,
+                p.time != TimeFit.ANY,
+                TimeFit.entries.map { t -> t.label to { p.time = t } },
+                p.time.ordinal,
+            )
+        }
+        val kinds = listOf<Kind?>(null, Kind.MOVIE, Kind.TV)
+        MenuChip(
+            when (p.kind) { null -> "Films & shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" },
+            p.kind != null,
+            kinds.map { k -> (when (k) { null -> "Films & shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) to { p.kind = k } },
+            kinds.indexOf(p.kind),
         )
-        val narrowing = p.seen != Seen.NOT_SEEN || p.kind != null || p.genres.isNotEmpty() || p.stop != TIME_STOPS.lastIndex || p.decades.isNotEmpty() || p.query.isNotBlank()
+        val narrowing = p.kind != null || p.genres.isNotEmpty() || p.time != TimeFit.ANY || p.query.isNotBlank()
         AnimatedVisibility(narrowing, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             TextButton(onClick = { p.reset() }) { Text("Reset") }
         }
@@ -480,7 +341,7 @@ private fun MenuChip(label: String, selected: Boolean, options: List<Pair<String
 /**
  * The stage: one poster in the spotlight, the others turning away to either side as on a revolver's cylinder,
  * endlessly round (the last wraps to the first). Each step ticks. Tap the one in the spotlight to open it, a side
- * one to bring it round; Surprise me spins the cylinder and lands somewhere.
+ * one to bring it round; Shuffle spins the cylinder and lands somewhere.
  */
 @Composable
 private fun Stage(shown: List<Found>) {
@@ -613,9 +474,9 @@ private fun Stage(shown: List<Found>) {
                     },
                     enabled = n > 1,
                 ) {
-                    Icon(Icons.Rounded.Casino, null, Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Shuffle, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Surprise me")
+                    Text("Shuffle")
                 }
             }
         }
@@ -655,18 +516,6 @@ private fun MoodTile(m: Mood, selected: Boolean, dimmed: Boolean, modifier: Modi
                 Icon(Icons.Rounded.Check, "Picked", tint = scheme.onPrimary, modifier = Modifier.size(16.dp))
             }
         }
-    }
-}
-
-/** A poster in the results: seen ones wear their score. */
-@Composable
-private fun FoundCell(f: Found, modifier: Modifier, onClick: () -> Unit) {
-    // Rounded on top like the poster, barely at the bottom, with room under the year line: a 12 dp corner there
-    // used to clip the show mark at the start of the line.
-    Column(modifier.clip(RoundedCornerShape(12.dp, 12.dp, 6.dp, 6.dp)).clickable(onClick = onClick).padding(bottom = 6.dp)) {
-        CellPoster(f.title, badge = f.score?.let { s -> { Badge(Scores.text(s)) } })
-        Text(f.title.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-        YearLine(f.title, extra = Fmt.runtime(f.title.runtime).takeIf { f.title.kind == Kind.MOVIE })
     }
 }
 

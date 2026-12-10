@@ -78,11 +78,11 @@ import java.util.Locale
 enum class DiarySort(val label: String, val short: String) { DATE("Date watched", "Date"), RATING("Rating", "Rating") }
 
 /**
- * Diary layouts: a pill per watch, a dense list like a paper diary, or a wall of posters. Names are saved in
- * prefs: never rename one (CALENDAR, 0.19–0.21, now reads as LIST).
+ * Diary layouts (two since 0.41, the owner's rule: at most two views per screen): a dense list like a paper diary,
+ * or a wall of posters. You remember what you watched, so text is the default. Names are saved in prefs: never
+ * rename one; a saved LIST (0.14–0.40) reads as Compact.
  */
 enum class DiaryView(val label: String, val icon: ImageVector) {
-    LIST("List", Icons.AutoMirrored.Rounded.ViewList),
     COMPACT("Compact", Icons.Rounded.ViewHeadline),
     POSTERS("Posters", Icons.Rounded.Apps),
 }
@@ -113,7 +113,7 @@ object DiaryPrefs {
     }
 
     /** For screenshots and tests. */
-    internal fun reset() { query = ""; picks = emptyMap(); sort = DiarySort.DATE; view = DiaryView.LIST; loaded = true }
+    internal fun reset() { query = ""; picks = emptyMap(); sort = DiarySort.DATE; view = DiaryView.COMPACT; loaded = true }
 }
 
 /** What a watch can be filtered by, worked out once per change to the diary. */
@@ -214,8 +214,13 @@ private fun DiaryBody(
     groups: List<Pair<String, List<Watch>>>,
     fab: FabState,
 ) {
+    val nav = LocalNav.current
+    val year = LocalDate.now().year
+    // The year in one line under the title (0.41: the big card never changed what the owner did); it opens the year.
+    val films = Store.countThisYear(Kind.MOVIE, year)
+    val shows = Store.countThisYear(Kind.TV, year)
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
-        Page("Diary", actions = { TabMenu(onPast) }) { pad ->
+        Page("Diary", subtitle = yearLine(films, shows, year), onSubtitle = { nav.open(Route.YearPage(year)) }, actions = { TabMenu(onPast) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberLazyListState()
                 val marks = remember { MarksRef() }
@@ -241,6 +246,8 @@ private fun DiaryBody(
                         }
                         return@LazyColumn
                     }
+                    // One card slot: something pending, else a memory, else nothing (0.41).
+                    if (!searching) ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 4.dp, bottom = 8.dp)) }
                     ix.item("search") {
                         // Short, like the other tabs. Notes and people are still searched.
                         val titles = remember(diary) { diary.mapTo(HashSet()) { it.titleId }.size }
@@ -254,7 +261,6 @@ private fun DiaryBody(
                     if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
                     if (shown.isEmpty()) return@LazyColumn
                     if (sort == DiarySort.DATE) {
-                        if (!searching) ix.item("year") { Box(Modifier.padding(top = 12.dp)) { YearCard() } }
                         if (watching.isNotEmpty()) diaryGroup(ix, "Watching", "Watching", watching, view)
                         groups.forEach { (label, ws) -> diaryGroup(ix, label, shortMark(label, ws), ws, view) }
                     } else {
@@ -296,14 +302,6 @@ private fun diaryGroup(ix: Indexer, label: String, mark: String, list: List<Watc
         DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 12.dp) { (t, w), m ->
             val nav = LocalNav.current
             PosterCell(t, w, byDate, m) { nav.open(Route.TitlePage(t.id)) }
-        }
-        DiaryView.LIST -> rows.forEachIndexed { i, (t, w) ->
-            ix.item("$label:" + w.id) {
-                val nav = LocalNav.current
-                Box(Modifier.padding(bottom = if (i == rows.lastIndex) 0.dp else ListGap)) {
-                    DiaryRow(t, w, byDate, shape = groupShape(i, rows.size)) { nav.open(Route.TitlePage(t.id)) }
-                }
-            }
         }
         DiaryView.COMPACT -> rows.forEachIndexed { i, (t, w) ->
             ix.item("$label:" + w.id) {
@@ -434,34 +432,6 @@ internal fun groupByRating(list: List<Watch>, headline: String?): List<Pair<Stri
         .map { (band, ws) ->
             band.label to ws.sortedWith(compareByDescending<Watch> { score(it) ?: -1 }.thenByDescending { it.date }.thenByDescending { it.createdAt })
         }
-}
-
-/** This year at a glance. */
-@Composable
-private fun YearCard() {
-    val year = LocalDate.now().year
-    val films = Store.countThisYear(Kind.MOVIE, year)
-    val shows = Store.countThisYear(Kind.TV, year)
-    val top = Store.diary().count { it.date.year == year && !it.watching && Band.of(Store.settings.headlineOf(it)) == Band.TOP }
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
-            Text("$year so far", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Stat(films, if (films == 1) "film" else "films", Modifier.weight(1f))
-                Stat(shows, if (shows == 1) "show" else "shows", Modifier.weight(1f))
-                Stat(top, "rated 8.5+", Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Stat(n: Int, label: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(n.toString(), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-    }
 }
 
 @Composable

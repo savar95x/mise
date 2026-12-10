@@ -84,7 +84,7 @@ class Screenshots {
     private fun big() {
         Fixtures.seedBig()
         Images.fake = { url -> posters.getOrPut(url) { fakePoster(url) } }
-        DiaryPrefs.reset()
+        DiaryPrefs.reset(); SpotPrefs.reset()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
         ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).edit().clear().commit()
     }
@@ -126,18 +126,9 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
     fun bigExplorePicked() {
         big(); ExplorePrefs.reset(); WatchlistPrefs.load(ctx); WatchlistPrefs.setMode(ctx, WatchMode.TONIGHT)
-        ExplorePrefs.seen = Seen.ALL; ExplorePrefs.genres = setOf("Crime", "Sci-fi"); ExplorePrefs.stop = 2; ExplorePrefs.decades = setOf(1990, 2000)
+        ExplorePrefs.genres = setOf("Crime", "Sci-fi"); ExplorePrefs.time = TimeFit.TWO_TO_3H
         shot("big_explore_picked_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         ExplorePrefs.reset(); WatchlistPrefs.setMode(ctx, WatchMode.LIST); done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
-    fun bigExploreGrid() {
-        big(); ExplorePrefs.reset(); WatchlistPrefs.load(ctx); WatchlistPrefs.setMode(ctx, WatchMode.TONIGHT)
-        ExplorePrefs.view = ExploreView.GRID; ExplorePrefs.kind = Kind.MOVIE; ExplorePrefs.sort = ExploreSort.TITLE
-        shot("big_explore_grid_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        ExplorePrefs.reset(); ExplorePrefs.view = ExploreView.STAGE; ExplorePrefs.sort = ExploreSort.MINE; WatchlistPrefs.setMode(ctx, WatchMode.LIST); done()
     }
 
     /** Rewind (0.40): on this day (a watch two years ago today), the lines deck, your numbers, by year. */
@@ -188,12 +179,6 @@ class Screenshots {
         shot("rewind_empty_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.REWIND) }
     }
 
-    @Test fun bigExploreFilters() {
-        big(); ExplorePrefs.reset(); ExplorePrefs.stop = 1; ExplorePrefs.decades = setOf(2010)
-        shot("big_explore_filters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.ExploreFilters) }
-        ExplorePrefs.reset(); done()
-    }
-
     @Test fun calendar() {
         // Narrow on purpose: Material's DatePicker clipped its last column below ~360 dp; this one must not.
         shot("calendar_dark", ThemeMode.DARK) {
@@ -238,20 +223,20 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigWatchlist() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.COMPACT)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
         shot("big_watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigWatchlistTitles() {
-        big(); WatchlistPrefs.set(ctx, ListSort.TITLE, ListView.LIST)
-        shot("big_watchlist_list_az_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+        big(); WatchlistPrefs.set(ctx, ListSort.IMDB, ListView.LIST)
+        shot("big_watchlist_list_top_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     @Test fun bigWatchlistGrid() {
-        big(); WatchlistPrefs.set(ctx, ListSort.YEAR_OLD, ListView.GRID)
-        shot("big_watchlist_grid_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+        big(); WatchlistPrefs.set(ctx, ListSort.YEAR_OLD, ListView.LARGE)
+        shot("big_watchlist_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     @Test
@@ -270,6 +255,35 @@ class Screenshots {
         done()
     }
 
+    /** The Diary's card slot with something pending (a recent watch without a score), and the year subtitle. */
+    @Test fun diarySpotlightAction() {
+        Fixtures.seed(); SpotPrefs.reset(); DiaryPrefs.reset()
+        Store.saveWatch(Watch(id = "pending", titleId = Fixtures.sinners.id, day = java.time.LocalDate.now().minusDays(3).toEpochDay()))
+        shot("diary_spotlight_action_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+    }
+
+    /** Nothing pending: a memory from two years ago today, with its memo. */
+    @Test fun diarySpotlightMemory() {
+        Fixtures.seed(); DiaryPrefs.reset(); SpotPrefs.reset()
+        Store.saveWatch(Watch(id = "memory", titleId = Fixtures.dunkirk.id, day = java.time.LocalDate.now().minusYears(2).toEpochDay(), scores = mapOf("overall" to 85), memos = listOf(Memo("old.ogg", 42_000, 0))))
+        // Hide whatever the fixtures leave pending, so the memory shows.
+        while (true) {
+            val s = Spotlight.pick(Store.diary(), Store.settings, java.time.LocalDate.now(), SpotPrefs.dismissed) ?: break
+            if (s is Spot.Memory) break
+            SpotPrefs.dismiss(ctx, s.key)
+        }
+        shot("diary_spotlight_memory_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        SpotPrefs.reset()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigYear() {
+        big()
+        shot("big_year_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.YearPage(java.time.LocalDate.now().year)) }
+        done()
+    }
+
     @Test fun diaryEmpty() {
         Images.offline = true
         Store.seed(emptyList(), emptyList())
@@ -279,7 +293,7 @@ class Screenshots {
     @Test fun watchlist() {
         Fixtures.seed()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
         shot("watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
     }
 
@@ -288,7 +302,7 @@ class Screenshots {
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
         WatchlistPrefs.set(ctx, ListSort.YEAR_NEW, ListView.LIST)
         shot("watchlist_list_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
     }
 
     @Test fun titlePage() {

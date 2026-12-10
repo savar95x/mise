@@ -463,11 +463,11 @@ class ModelTest {
             Title(id = "b", kind = Kind.MOVIE, name = "Beta", watchlistAt = 2_000_000_000_001, pinnedAt = 5),
             Title(id = "c", kind = Kind.MOVIE, name = "Gamma", watchlistAt = 2_000_000_000_002, pinnedAt = 9),
         )
-        val s = sections(ts, ListSort.TITLE)
+        val s = sections(ts, ListSort.IMDB)
         assertEquals(listOf("Pinned", "Everything else"), s.map { it.first })
         assertEquals(listOf("c", "b"), s[0].second.map { it.id }) // most recently pinned on top
         assertEquals(listOf("a"), s[1].second.map { it.id })
-        assertEquals(listOf<String?>(null), sections(ts.map { it.copy(pinnedAt = null) }, ListSort.TITLE).map { it.first })
+        assertEquals(listOf<String?>(null), sections(ts.map { it.copy(pinnedAt = null) }, ListSort.IMDB).map { it.first })
         val t = ts[1]
         assertEquals(t, Title.fromJson(t.toJson()))
     }
@@ -486,7 +486,9 @@ class ModelTest {
             sections(ts, ListSort.ADDED_NEW, today).map { it.first },
         )
         assertEquals(listOf("2020s", "2010s", "1950s"), sections(ts, ListSort.YEAR_NEW, today).map { it.first })
-        assertEquals(listOf("Alpha", "The Beta", "Delta", "Gamma"), sections(ts, ListSort.TITLE, today).single().second.map { it.name })
+        assertEquals(listOf("1950s", "2010s", "2020s"), sections(ts, ListSort.YEAR_OLD, today).map { it.first })
+        // Without IMDb ratings, Top rated keeps titles alphabetical in one unheaded group.
+        assertEquals(listOf("Alpha", "The Beta", "Delta", "Gamma"), sections(ts, ListSort.IMDB, today).single().second.map { it.name })
     }
 
     @Test fun releaseDatePrefersIndia() {
@@ -562,21 +564,32 @@ class ModelTest {
         assertEquals(listOf("b", "a", "c"), lib.map { it.title.id })
         assertEquals(listOf(false, false, true), lib.map { it.seen })
         assertEquals(92, lib.last().score)
-        assertEquals(listOf("b", "a"), explore(lib, Seen.NOT_SEEN, emptySet(), null).map { it.title.id })
-        assertEquals(listOf("c"), explore(lib, Seen.SEEN, emptySet(), null).map { it.title.id })
-        assertEquals(listOf("a", "c"), explore(lib, Seen.ALL, setOf("Crime"), null).map { it.title.id })
-        // Two hours: the short film fits, Heat doesn't, a show always does.
-        assertEquals(listOf("b", "c"), explore(lib, Seen.ALL, emptySet(), 120).map { it.title.id })
-        assertEquals(listOf("c"), explore(lib, Seen.ALL, emptySet(), null, "wire").map { it.title.id })
-        // Films or shows, and release years (a title without a year drops out once years are picked).
-        assertEquals(listOf("b", "a"), explore(lib, Seen.ALL, emptySet(), null, kind = Kind.MOVIE).map { it.title.id })
-        assertEquals(listOf("c"), explore(lib, Seen.ALL, emptySet(), null, kind = Kind.TV).map { it.title.id })
-        val dated = library(listOf(film.copy(year = 1995), short.copy(year = 2014), show.copy(year = 2002)), listOf(seen), "overall")
-        assertEquals(listOf("b"), explore(dated, Seen.ALL, emptySet(), null, decades = setOf(2010)).map { it.title.id })
-        assertEquals(listOf("a", "c"), explore(dated, Seen.ALL, emptySet(), null, decades = setOf(1990, 2000)).map { it.title.id })
-        assertEquals(emptyList<String>(), explore(lib, Seen.ALL, emptySet(), null, decades = setOf(1990)).map { it.title.id })
-        assertEquals("2h 30m", hours(150))
-        assertEquals("2h", hours(120))
+        // Tonight is unseen only, in your order.
+        val tonight = unseen(lib)
+        assertEquals(listOf("b", "a"), explore(tonight, emptySet()).map { it.title.id })
+        assertEquals(listOf("a"), explore(tonight, setOf("Crime")).map { it.title.id })
+        // Time you have: Paddington is under 2h, Heat is 2–3h, nothing is over 3h; a show always fits.
+        assertEquals(listOf("b", "c"), explore(lib, emptySet(), TimeFit.UNDER_2H).map { it.title.id })
+        assertEquals(listOf("a", "c"), explore(lib, emptySet(), TimeFit.TWO_TO_3H).map { it.title.id })
+        assertEquals(listOf("c"), explore(lib, emptySet(), TimeFit.OVER_3H).map { it.title.id })
+        assertFalse(TimeFit.UNDER_2H.fits(null)); assertTrue(TimeFit.ANY.fits(null))
+        assertEquals(listOf("c"), explore(lib, emptySet(), query = "wire").map { it.title.id })
+        assertEquals(listOf("b", "a"), explore(lib, emptySet(), kind = Kind.MOVIE).map { it.title.id })
+        assertEquals(listOf("c"), explore(lib, emptySet(), kind = Kind.TV).map { it.title.id })
+    }
+
+    @Test fun moodsGetTheirOwnPosters() {
+        fun t(id: String, vararg g: String) = Title(id = id, kind = Kind.MOVIE, name = id, poster = "p/$id", genres = g.toList())
+        // "a" is in every mood; without care it fronts all three.
+        val lib = listOf(t("a", "drama film", "crime film", "thriller film"), t("b", "drama film", "crime film"), t("c", "drama film"))
+            .map { Found(it, false, null) }
+        val m = moods(lib)
+        assertEquals(listOf("Drama", "Crime", "Thriller"), m.map { it.genre })
+        assertEquals(listOf(3, 2, 1), m.map { it.count })
+        assertEquals(3, m.mapNotNull { it.cover?.id }.distinct().size)
+        // One title in two moods: the second mood has no other choice, so it repeats.
+        val one = moods(listOf(Found(t("x", "drama film", "crime film"), false, null)))
+        assertEquals(listOf("x", "x"), one.map { it.cover?.id })
     }
 
     @Test fun scrubberMarks() {
@@ -719,9 +732,16 @@ class ModelTest {
         val b = Title(id = "b", kind = Kind.MOVIE, name = "B", scores = listOf(Score("Metacritic", "79/100")))
         val c = Title(id = "c", kind = Kind.MOVIE, name = "C")
         assertEquals(100, Critics.meta(a)); assertEquals(79, Critics.meta(b)); assertEquals(97, Critics.tomatoes(a)); assertEquals(null, Critics.meta(c))
-        assertEquals(listOf("a", "b", "c"), sorted(listOf(c, b, a), ListSort.META).map { it.id })
-        assertEquals(listOf("a", "b", "c"), sortFound(listOf(c, b, a).map { Found(it, false, null) }, ExploreSort.META).map { it.title.id })
-        assertEquals(listOf("a", "b", "c"), sortFound(listOf(c, a, b).map { Found(it, false, null) }, ExploreSort.TOMATOES).map { it.title.id }.let { listOf(it[0]) + it.drop(1).sorted() })
+        // Top rated is IMDb alone (0.41); titles without a rating go last.
+        Imdb.seed(mapOf("tt1" to "8.1", "tt2" to "7.0"))
+        val ia = a.copy(imdb = "tt1"); val ib = b.copy(imdb = "tt2")
+        assertEquals(listOf("a", "b", "c"), sorted(listOf(c, ib, ia), ListSort.IMDB).map { it.id })
+        Imdb.seed(emptyMap())
+        // The year pill flips; the others just pick.
+        assertEquals(ListSort.YEAR_NEW, nextListSort(ListSort.ADDED_NEW, 2))
+        assertEquals(ListSort.YEAR_OLD, nextListSort(ListSort.YEAR_NEW, 2))
+        assertEquals(ListSort.YEAR_NEW, nextListSort(ListSort.YEAR_OLD, 2))
+        assertEquals(ListSort.IMDB, nextListSort(ListSort.YEAR_OLD, 1))
     }
 
     @Test fun whyRoundTrips() {
@@ -811,5 +831,44 @@ class ModelTest {
         // Old files with a verdict still read.
         assertEquals(77, Watch.fromJson(JSONObject(v015)).scores["overall"])
     }
-}
 
+    // ---------- 0.41: the Diary's card slot ----------
+
+    @Test fun spotlightPicksPendingThenMemory() {
+        val today = java.time.LocalDate.of(2026, 12, 11)
+        fun w(id: String, daysAgo: Long, scores: Map<String, Int> = emptyMap(), watching: Boolean = false, memos: List<Memo> = emptyList()) =
+            Watch(id = id, titleId = "t$id", day = today.minusDays(daysAgo).toEpochDay(), scores = scores, watching = watching, memos = memos)
+        val basic = Settings()
+        val adv = Settings(advanced = true)
+        // A recent watch with no score: rate it.
+        val unrated = w("u", 3)
+        assertEquals("rate:u", Spotlight.pick(listOf(unrated), basic, today, emptySet())?.key)
+        // Rated, and Advanced on: Memorable a few days later comes first.
+        val rated = w("r", 3, mapOf("overall" to 80))
+        assertEquals(null, Spotlight.pick(listOf(rated), basic, today, emptySet()))
+        assertEquals("memorable:r", Spotlight.pick(listOf(rated), adv, today, emptySet())?.key)
+        assertEquals(null, Spotlight.pick(listOf(w("fresh", 1, mapOf("overall" to 80))), adv, today, emptySet())) // too soon for Memorable
+        // Old ones aren't pending.
+        assertEquals(null, Spotlight.pick(listOf(w("old", 30)), basic, today, emptySet()))
+        // A show still on.
+        val on = w("s", 20, watching = true)
+        assertEquals("watching:s", Spotlight.pick(listOf(on), basic, today, emptySet())?.key)
+        // Dismissed: falls through to the next thing, then a memory (one with a memo first), then a line, then nothing.
+        val memo = w("m", 365 * 2L + 0, memos = listOf(Memo("a.ogg", 42_000, 0)), scores = mapOf("overall" to 90))
+        val plain = w("p", 365L, scores = mapOf("overall" to 70))
+        val both = listOf(on, plain.copy(day = today.minusYears(1).toEpochDay()), memo.copy(day = today.minusYears(2).toEpochDay()))
+        val m = Spotlight.pick(both, basic, today, setOf("watching:s"))
+        assertTrue(m is Spot.Memory); assertEquals("m", (m as Spot.Memory).w.id); assertTrue(m.exact)
+        val line = Title(id = "l", kind = Kind.MOVIE, name = "L") to Line(id = "q", text = "Hi")
+        assertTrue(Spotlight.pick(emptyList(), basic, today, emptySet(), listOf(line)) is Spot.KeptLine)
+        assertEquals(null, Spotlight.pick(emptyList(), basic, today, emptySet()))
+        assertEquals("yesterday", Spotlight.ago(1)); assertEquals("3 days ago", Spotlight.ago(3))
+        assertEquals("S2", Spotlight.season(Watch(titleId = "x", seasons = listOf(2))))
+    }
+
+    @Test fun diaryYearLine() {
+        assertEquals("14 films in 2026", yearLine(14, 0, 2026))
+        assertEquals("1 film, 3 shows in 2026", yearLine(1, 3, 2026))
+        assertEquals(null, yearLine(0, 0, 2026))
+    }
+}

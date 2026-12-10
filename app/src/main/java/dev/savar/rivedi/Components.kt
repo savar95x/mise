@@ -273,6 +273,8 @@ internal fun Page(
     onBack: (() -> Unit)? = null,
     /** A line under the big title (Material 3 Expressive's flexible large bar), "6 films in 2026". */
     subtitle: String? = null,
+    /** Makes the subtitle a link ("14 films in 2026 ›"). */
+    onSubtitle: (() -> Unit)? = null,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     /** The bar keeps the page's colour when scrolled, so headers that stick under it read as part of it. */
     flat: Boolean = false,
@@ -297,7 +299,14 @@ internal fun Page(
             if (subtitle != null) {
                 LargeFlexibleTopAppBar(
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    subtitle = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    subtitle = {
+                        Text(
+                            if (onSubtitle != null) "$subtitle  ›" else subtitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = if (onSubtitle != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onSubtitle) else Modifier,
+                        )
+                    },
                     navigationIcon = nav,
                     actions = actions,
                     scrollBehavior = scroll,
