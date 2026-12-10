@@ -2,6 +2,12 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.ArrowDropUp
@@ -354,6 +360,15 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                                 }
                             }
                         }
+                        // The reasoning behind the number (0.37, the owner's ask): what earned it, what held it back.
+                        OutlinedTextField(
+                            draft.why, { draft = draft.copy(why = it) },
+                            label = { Text("Why this score") },
+                            placeholder = { Text("What earned it, what held it back") },
+                            minLines = 2,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -362,16 +377,37 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp).animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        if (recording) "Listening…" else "Talk about it",
+                        when {
+                            recorder.paused -> "Paused"
+                            recording -> "Listening…"
+                            else -> "Talk about it"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                     )
                     if (recording) {
                         Text(Fmt.duration(recorder.elapsedMs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.height(16.dp))
-                    val pulse by animateFloatAsState(if (recording) 1f + recorder.level * 0.35f else 1f, label = "pulse")
+                    val pulse by animateFloatAsState(if (recording && !recorder.paused) 1f + recorder.level * 0.35f else 1f, label = "pulse")
+                    // While recording, pause sits to the left of stop (0.37): gaps while you think no longer mean a
+                    // stack of short memos. An empty slot on the right keeps stop centred.
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.animation.AnimatedVisibility(recording && !previewRecording, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                            FilledTonalIconButton(
+                                onClick = { if (recorder.paused) recorder.resume() else recorder.pause() },
+                                modifier = Modifier.size(56.dp),
+                            ) {
+                                Icon(
+                                    if (recorder.paused) Icons.Rounded.Mic else Icons.Rounded.Pause,
+                                    if (recorder.paused) "Resume" else "Pause",
+                                    Modifier.size(26.dp),
+                                )
+                            }
+                        }
+                    }
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(104.dp)) {
-                        if (recording) {
+                        if (recording && !recorder.paused) {
                             Box(Modifier.size(80.dp).scale(pulse * 1.18f).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)))
                         }
                         FilledIconButton(
@@ -389,6 +425,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         ) {
                             Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.Mic, if (recording) "Stop" else "Record", Modifier.size(36.dp))
                         }
+                    }
+                    Spacer(Modifier.size(56.dp))
                     }
                     if (partial.isNotBlank()) {
                         Spacer(Modifier.height(12.dp))

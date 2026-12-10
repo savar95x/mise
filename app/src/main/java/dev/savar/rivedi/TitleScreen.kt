@@ -590,7 +590,7 @@ fun WatchCard(
     var shown by remember(w.id) { mutableStateOf(open) }
     val scheme = MaterialTheme.colorScheme
     val st = Store.settings
-    val empty = !w.watching && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() &&
+    val empty = !w.watching && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() && w.why.isBlank() &&
         w.context.isEmpty() && w.memos.isEmpty() && w.wanted.isBlank() && w.energy.isBlank() && w.effort.isBlank() && w.bestWith.isBlank() && w.line.isBlank()
     Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.animateContentSize()) {
@@ -709,6 +709,7 @@ fun WatchCard(
                             }
                         }
                     }
+                    if (w.why.isNotBlank()) Part("Why this score") { ExpandableText(w.why, lines = 3) }
                     val goingIn = listOfNotNull(
                         w.wanted.takeIf { it.isNotBlank() }?.let { "Wanted ${Opts.label(it).replaceFirstChar { c -> c.lowercase() }}" },
                         w.energy.takeIf { it.isNotBlank() }?.let(Opts::label),

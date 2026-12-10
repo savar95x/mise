@@ -61,6 +61,14 @@ class Recorder {
         private set
     var elapsedMs by mutableLongStateOf(0L)
         private set
+    /** Paused mid-memo (0.37): the mic keeps reading but nothing is written, so the memo has no gap. */
+    var paused by mutableStateOf(false)
+        private set
+    @Volatile private var holding = false
+
+    fun pause() { if (recording) { holding = true; paused = true } }
+    fun resume() { holding = false; paused = false }
+
     /** 0..1, smoothed, for the level meter. */
     var level by mutableFloatStateOf(0f)
         private set
@@ -82,6 +90,8 @@ class Recorder {
         stopRequested = false
         error = null
         elapsedMs = 0
+        holding = false
+        paused = false
         recording = true
         thread = Thread({ loop(record, file, onPcm) }, "mise-recorder").apply { start() }
         return true
@@ -93,6 +103,8 @@ class Recorder {
         thread?.join(5_000)
         thread = null
         recording = false
+        holding = false
+        paused = false
         level = 0f
         return if (error == null) elapsedMs else null
     }
@@ -138,11 +150,21 @@ class Recorder {
             val mux = Mux(muxer)
             val info = MediaCodec.BufferInfo()
             val buf = ByteArray(2048) // 64 ms
+            val silence = ByteArray(buf.size)
             var samples = 0L
             record.startRecording()
             while (!stopRequested) {
                 val n = record.read(buf, 0, buf.size)
                 if (n <= 0) continue
+                if (holding) {
+                    // Paused: drop what the mic hears. Timestamps come from samples written, so the memo plays on
+                    // without a gap. The transcriber gets silence instead, as if you'd stopped talking, so its
+                    // session stays open for when you resume.
+                    java.util.Arrays.fill(silence, 0)
+                    onPcm(silence, n)
+                    level *= 0.6f
+                    continue
+                }
                 onPcm(buf, n)
                 level = level * 0.6f + rms(buf, n) * 0.4f
                 var off = 0

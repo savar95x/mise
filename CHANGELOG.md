@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0] - 2026-12-10
+- **Why this score:** a new field under the scores when you log, for what earned the number and what held it back.
+  It shows on the watch card as its own part, is searchable in the Diary, and goes into the analysis export
+  (`why`). It's private like your thoughts: it syncs only to your own Drive and never appears on the story card.
+- **Pause while recording:** a pause button sits beside stop. Pause while you think, then carry on in the same memo
+  instead of starting a new one. The paused stretch isn't recorded, so the memo plays straight through with no gap.
+
 ## [0.36.0] - 2026-12-10
 - **A new calendar for "When did you watch it?"** Material's date picker needs a fixed width and was cutting off the
   Saturday column on some phones; it also sat in a mismatched grey box. The new one fits any width: seven equal

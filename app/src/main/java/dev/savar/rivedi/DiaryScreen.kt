@@ -130,7 +130,7 @@ internal fun diaryFacetKeys(ws: List<Watch>, title: (String) -> Title?, headline
 
 /** The words a diary search looks through: the title and its people, and everything you wrote. Never leaves the phone. */
 internal fun diaryText(w: Watch, t: Title?): List<String> = listOfNotNull(
-    t?.name, t?.credit, w.mood, w.thoughts, w.line, w.episodes,
+    t?.name, t?.credit, w.mood, w.thoughts, w.why, w.line, w.episodes,
 ) + t?.genres.orEmpty() + w.context.values.map(Opts::label)
 
 /** The few filters worth a tap: what it is, how you rated it, its genre, the year you saw it. */

@@ -285,6 +285,7 @@ data class Watch(
     val bestWith: String = "", // what the film asks: alone … a cinema
     val mood: String = "", // state of mind
     val thoughts: String = "", // transcript + typing
+    val why: String = "", // why the score is what it is (0.37); private like the thoughts
     val line: String = "", // optional public line for the story card
     val memos: List<Memo> = emptyList(),
     val backfill: Boolean = false, // logged from memory, well after watching ("isBackfill")
@@ -308,7 +309,7 @@ data class Watch(
         .put("scoredAt", JSONObject().apply { scoredAt.forEach { (k, v) -> put(k, v) } })
         .put("isBackfill", backfill).put("scaleVersion", scaleVersion).put("v", Title.FORMAT)
         .put("context", JSONObject(context as Map<*, *>)).put("wanted", wanted).put("energy", energy)
-        .put("effort", effort).put("bestWith", bestWith).put("mood", mood).put("thoughts", thoughts).put("line", line)
+        .put("effort", effort).put("bestWith", bestWith).put("mood", mood).put("thoughts", thoughts).put("why", why).put("line", line)
         .put("memos", JSONArray(memos.map { it.toJson() })).put("createdAt", createdAt).put("updatedAt", updatedAt)
         .put("deleted", deleted)
 
@@ -339,6 +340,7 @@ data class Watch(
             bestWith = Opts.key(o.optString("bestWith")),
             mood = o.optString("mood"),
             thoughts = o.optString("thoughts"),
+            why = o.optString("why"),
             line = o.optString("line"),
             memos = o.optJSONArray("memos")?.let { a -> (0 until a.length()).map { Memo.fromJson(a.getJSONObject(it)) } }
                 ?: emptyList(),

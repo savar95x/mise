@@ -92,7 +92,7 @@ object Export {
                     .put("bestWith", w.bestWith.ifBlank { null } ?: JSONObject.NULL)
                     .put("seasons", JSONArray(w.seasons)).put("wholeShow", w.whole)
                     .put("episodes", w.episodes.ifBlank { null } ?: JSONObject.NULL)
-                    .put("mood", w.mood).put("thoughts", w.thoughts).put("storyLine", w.line)
+                    .put("mood", w.mood).put("thoughts", w.thoughts).put("why", w.why).put("storyLine", w.line)
                     .put("memos", JSONArray(w.memos.map { JSONObject().put("file", it.file).put("durationMs", it.durationMs).put("recordedAt", iso(it.createdAt)) }))
             }))
     }

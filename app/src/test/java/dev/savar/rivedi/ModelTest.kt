@@ -684,6 +684,16 @@ class ModelTest {
         assertEquals("", Fmt.compactFacts(Title(id = "f", kind = Kind.MOVIE, name = "F")))
     }
 
+    @Test fun whyRoundTrips() {
+        val w = Watch(id = "w", titleId = "t", thoughts = "Loved it", why = "The score carries the last hour")
+        val back = Watch.fromJson(w.toJson())
+        assertEquals("The score carries the last hour", back.why)
+        // Older journals have no "why": it reads as empty, nothing else changes.
+        val old = w.toJson().apply { remove("why") }
+        assertEquals("", Watch.fromJson(old).why)
+        assertEquals("Loved it", Watch.fromJson(old).thoughts)
+    }
+
     @Test fun watchlistWaiting() {
         val today = java.time.LocalDate.of(2026, 12, 10)
         fun at(d: java.time.LocalDate) = d.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()

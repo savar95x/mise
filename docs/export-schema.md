@@ -81,6 +81,7 @@ have them empty until then.
 | `episodes` | string \| null | Free text, "Ep 1–4" |
 | `mood` | string | State of mind going in (free text) |
 | `thoughts` | string | The review (typed and transcribed) |
+| `why` | string | Why the score is what it is (since app 0.37; empty when not written) |
 | `storyLine` | string | The line for the story card |
 | `memos` | array | `{file, durationMs, recordedAt}`; audio is in the backup zip, not here |
 
