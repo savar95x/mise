@@ -134,12 +134,24 @@ internal fun fold(s: String): String =
     Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
 /** Every word of [query] appears somewhere in [fields] (as a word start), ignoring case, accents and punctuation. */
-internal fun matches(query: String, fields: List<String>): Boolean {
-    val words = fold(query).split(' ').filter { it.isNotEmpty() }
-    if (words.isEmpty()) return true
-    val hay = fields.joinToString(" ") { fold(it) }.let { " $it" }
-    return words.all { hay.contains(" $it") || (it.length >= 3 && hay.contains(it)) }
+internal fun matches(query: String, fields: List<String>): Boolean = Query(query).hits(haystack(fields))
+
+/**
+ * Fields folded once into one searchable string. Lists build these when the journal changes, not per keystroke:
+ * folding thousands of voice-review transcripts on every letter typed would stall the screen.
+ */
+internal fun haystack(fields: List<String>): String = " " + fields.joinToString(" ") { fold(it) }
+
+/** A search, folded once; [hits] checks one prepared [haystack]. */
+internal class Query(text: String) {
+    private val words = fold(text).split(' ').filter { it.isNotEmpty() }
+    val blank get() = words.isEmpty()
+    fun hits(hay: String): Boolean = words.all { hay.contains(" $it") || (it.length >= 3 && hay.contains(it)) }
 }
+
+/** Sorts by [sortName] without re-folding names on every comparison. */
+internal inline fun <T> List<T>.sortedByName(crossinline name: (T) -> String): List<T> =
+    map { it to sortName(name(it)) }.sortedBy { it.second }.map { it.first }
 
 /** Runtime buckets, for "what fits tonight". */
 enum class Length(val label: String) {

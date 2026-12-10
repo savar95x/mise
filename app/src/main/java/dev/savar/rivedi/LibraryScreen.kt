@@ -113,14 +113,16 @@ internal fun shelfKeys(s: Shelf, facet: String): Collection<String> = when (face
 
 /** Sorts and cuts the Library into sections. [headline] is the score shown beside the verdict. */
 internal fun shelfSections(list: List<Shelf>, sort: ShelfSort, group: ShelfGroup, headline: String?): List<Pair<String?, List<Shelf>>> {
-    val byRating = compareBy<Shelf> { it.tier?.ordinal ?: Int.MAX_VALUE }.thenByDescending { it.score(headline) ?: -1 }.thenBy { sortName(it.title.name) }
+    // By name first, then stable sorts on the real keys: ties stay alphabetical, and names are folded once.
+    val byName = list.sortedByName { it.title.name }
+    val byRating = compareBy<Shelf> { it.tier?.ordinal ?: Int.MAX_VALUE }.thenByDescending { it.score(headline) ?: -1 }
     val sorted = when (sort) {
         ShelfSort.LATEST -> list.sortedWith(compareByDescending<Shelf> { it.latest.day }.thenByDescending { it.latest.createdAt })
-        ShelfSort.RATING -> list.sortedWith(byRating)
-        ShelfSort.TITLE -> list.sortedBy { sortName(it.title.name) }
-        ShelfSort.RELEASE_NEW -> list.sortedWith(compareByDescending<Shelf> { it.title.year ?: Int.MIN_VALUE }.thenBy { sortName(it.title.name) })
-        ShelfSort.RELEASE_OLD -> list.sortedWith(compareBy<Shelf> { it.title.year ?: Int.MAX_VALUE }.thenBy { sortName(it.title.name) })
-        ShelfSort.MOST -> list.sortedWith(compareByDescending<Shelf> { it.times }.then(byRating))
+        ShelfSort.RATING -> byName.sortedWith(byRating)
+        ShelfSort.TITLE -> byName
+        ShelfSort.RELEASE_NEW -> byName.sortedByDescending { it.title.year ?: Int.MIN_VALUE }
+        ShelfSort.RELEASE_OLD -> byName.sortedBy { it.title.year ?: Int.MAX_VALUE }
+        ShelfSort.MOST -> byName.sortedWith(compareByDescending<Shelf> { it.times }.then(byRating))
     }
     return when (group) {
         ShelfGroup.NONE -> if (sort == ShelfSort.TITLE) sorted.groupBy { initial(it.title.name) }.toList() else listOf(null to sorted)
@@ -165,7 +167,11 @@ fun LibraryScreen(onPast: () -> Unit) {
             facetOf("more", "More", all, picks, ::shelfKeys, { more[it] ?: it }),
         )
     }
-    val shown = remember(all, picks, query) { all.narrow(picks, ::shelfKeys).filter { matches(query, titleText(it.title)) } }
+    val hay = remember(all) { all.associate { it.title.id to haystack(titleText(it.title)) } }
+    val shown = remember(all, picks, query) {
+        val q = Query(query)
+        all.narrow(picks, ::shelfKeys).let { l -> if (q.blank) l else l.filter { q.hits(hay[it.title.id].orEmpty()) } }
+    }
     val groups = remember(shown, sort, group, headline) { shelfSections(shown, sort, group, headline) }
     val filtering = picks.active().isNotEmpty() || query.isNotBlank()
     Page(

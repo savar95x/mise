@@ -153,13 +153,17 @@ internal fun sections(all: List<Title>, sort: ListSort, today: LocalDate = Local
     return listOf("Pinned" to pinned) + rest.map { (h, list) -> (h ?: "Everything else") to list }
 }
 
-internal fun sorted(titles: List<Title>, sort: ListSort): List<Title> = when (sort) {
-    ListSort.ADDED_NEW -> titles.sortedByDescending { it.watchlistAt ?: 0 }
-    ListSort.ADDED_OLD -> titles.sortedBy { it.watchlistAt ?: 0 }
-    ListSort.TITLE -> titles.sortedBy { sortName(it.name) }
-    ListSort.YEAR_NEW -> titles.sortedWith(compareByDescending<Title> { it.year ?: Int.MIN_VALUE }.thenBy { sortName(it.name) })
-    ListSort.YEAR_OLD -> titles.sortedWith(compareBy<Title> { it.year ?: Int.MAX_VALUE }.thenBy { sortName(it.name) })
-    ListSort.SHORTEST -> titles.sortedWith(compareBy<Title> { it.runtime ?: Int.MAX_VALUE }.thenBy { sortName(it.name) })
+internal fun sorted(titles: List<Title>, sort: ListSort): List<Title> {
+    // By name first, then a stable sort on the real key: ties stay alphabetical, and names are folded once.
+    val byName = titles.sortedByName { it.name }
+    return when (sort) {
+        ListSort.ADDED_NEW -> titles.sortedByDescending { it.watchlistAt ?: 0 }
+        ListSort.ADDED_OLD -> titles.sortedBy { it.watchlistAt ?: 0 }
+        ListSort.TITLE -> byName
+        ListSort.YEAR_NEW -> byName.sortedByDescending { it.year ?: Int.MIN_VALUE }
+        ListSort.YEAR_OLD -> byName.sortedBy { it.year ?: Int.MAX_VALUE }
+        ListSort.SHORTEST -> byName.sortedBy { it.runtime ?: Int.MAX_VALUE }
+    }
 }
 
 private fun grouped(titles: List<Title>, sort: ListSort, group: ListGroup, today: LocalDate): List<Pair<String?, List<Title>>> {
@@ -218,7 +222,11 @@ fun WatchlistScreen(onAdd: () -> Unit) {
     val picks = WatchlistPrefs.picks
     val query = WatchlistPrefs.query
     val folds = WatchlistPrefs.folds
-    val shown = remember(all, picks, query) { all.narrow(picks, ::titleKeys).filter { matches(query, titleText(it)) } }
+    val hay = remember(all) { all.associate { it.id to haystack(titleText(it)) } }
+    val shown = remember(all, picks, query) {
+        val q = Query(query)
+        all.narrow(picks, ::titleKeys).let { l -> if (q.blank) l else l.filter { q.hits(hay[it.id].orEmpty()) } }
+    }
     val facets = remember(all, picks) {
         listOf(
             facetOf("kind", "Type", all, picks, ::titleKeys, { k -> Kind.entries.firstOrNull { it.name == k }?.plural ?: k }, compareBy<Facet.Option> { it.key }),

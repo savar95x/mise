@@ -605,4 +605,54 @@ class ModelTest {
         assertEquals("2019", m.at(500))
         assertEquals(null, Marks().at(4))
     }
+
+    @Test fun rewatchesInOnePassMatchOneByOne() {
+        for (seed in listOf({ Fixtures.seed() }, { Fixtures.seedBig() })) {
+            seed()
+            val slow = Store.diary().filter { Store.isRewatch(it) }.map { it.id }.toSet()
+            assertEquals(slow, Store.rewatchIds())
+            assertTrue(slow.isNotEmpty())
+        }
+    }
+
+    /**
+     * The browsing screens' work for a big journal: 3,000 titles, 6,000 watches with long transcripts. Everything
+     * that runs when the journal changes, and everything that runs per keystroke, must stay well clear of a frame.
+     */
+    @Test fun scalesToThousands() {
+        val genres = listOf("Drama", "Crime", "Thriller", "Science Fiction", "Comedy", "Romance", "Horror", "Animation", "War", "Mystery")
+        val rnd = java.util.Random(7)
+        val titles = (0 until 3000).map { i ->
+            Title(id = "t$i", kind = if (i % 7 == 0) Kind.TV else Kind.MOVIE, name = "Film number $i the ${genres[i % 10]}", year = 1930 + i % 96,
+                credit = "Director ${i % 400}", runtime = 80 + i % 120, genres = listOf(genres[i % 10], genres[(i / 10) % 10]),
+                watchlistAt = if (i % 3 == 0) 2_000_000_000_000L + i else null)
+        }
+        val note = "Thought about the score and the way the third act lands; the cinematography carried the quiet parts. ".repeat(20)
+        val start = java.time.LocalDate.of(2010, 1, 1).toEpochDay()
+        val watches = (0 until 6000).map { i ->
+            Watch(id = "w$i", titleId = "t${rnd.nextInt(3000)}", day = start + rnd.nextInt(6000), tier = Tier.entries[i % 5],
+                scores = mapOf("overall" to 50 + i % 50), context = mapOf("company" to "alone", "screen" to "laptop"), thoughts = note, createdAt = i.toLong())
+        }
+        Store.seed(titles, watches)
+        fun <T> time(label: String, f: () -> T): Pair<T, Long> {
+            val t0 = System.nanoTime(); val r = f(); val ms = (System.nanoTime() - t0) / 1_000_000
+            println("scale: $label ${ms}ms"); return r to ms
+        }
+        val (diary, a) = time("diary") { Store.diary() }
+        val (rw, b) = time("rewatches") { Store.rewatchIds() }
+        val (keys, c) = time("facet keys") { diaryFacetKeys(diary, Store::title) { it.id in rw } }
+        val (hay, d) = time("search index") { diary.associate { it.id to haystack(diaryText(it, Store.title(it.titleId))) } }
+        val keyOf: (Watch, String) -> Collection<String> = { w, f -> keys[w.id]?.get(f).orEmpty() }
+        val picks = mapOf("genre" to setOf("Crime"), "company" to setOf("alone"))
+        val (_, e) = time("facets") { listOf("kind", "tier", "year", "genre", "company", "screen", "place", "more").map { facetOf(it, it, diary, picks, keyOf) } }
+        val (hits, f) = time("keystroke") { val q = Query("third act"); diary.narrow(picks, keyOf).filter { q.hits(hay[it.id]!!) } }
+        assertTrue(hits.isNotEmpty())
+        val (_, g) = time("diary groups") { groupDiary(diary) }
+        val shelves = shelves(diary, Store::title)
+        val (_, h) = time("library sections") { shelfSections(shelves, ShelfSort.RATING, ShelfGroup.GENRE, "overall") }
+        val (_, i) = time("watchlist sections") { sections(Store.watchlist(), ListSort.TITLE, group = ListGroup.GENRE) }
+        // Generous for a shared CI runner; a phone is in the same league as one.
+        assertTrue("per keystroke took ${f}ms", f < 150)
+        assertTrue("on change took ${a + b + c + d + e + g + h + i}ms", a + b + c + d + e + g + h + i < 4000)
+    }
 }

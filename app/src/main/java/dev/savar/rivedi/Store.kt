@@ -152,6 +152,41 @@ object Store {
         }
     }
 
+    /**
+     * Every watch that [isRewatch], worked out in one pass and kept until the journal changes: the lists ask for
+     * every row, and asking [isRewatch] row by row re-sorts the whole diary each time (too slow at thousands).
+     */
+    fun rewatchIds(): Set<String> {
+        val ws = watches
+        val ts = titles
+        rewatchCache?.let { (w, t, ids) -> if (w === ws && t === ts) return ids }
+        val ids = rewatchesOf(diary(), ts)
+        rewatchCache = Triple(ws, ts, ids)
+        return ids
+    }
+
+    private var rewatchCache: Triple<List<Watch>, Map<String, Title>, Set<String>>? = null
+
+    /** [isRewatch] for a whole diary at once: per title, oldest first, so each watch only looks at the ones before it. */
+    internal fun rewatchesOf(diary: List<Watch>, titles: Map<String, Title>): Set<String> {
+        val out = HashSet<String>()
+        diary.groupBy { it.titleId }.forEach { (id, group) ->
+            if (group.size < 2) return@forEach
+            val tv = titles[id]?.kind == Kind.TV
+            val asc = group.sortedWith(compareBy<Watch> { it.day }.thenBy { it.createdAt })
+            asc.forEachIndexed { i, w ->
+                for (j in 0 until i) {
+                    val e = asc[j]
+                    if (!e.watching && (e.day < w.day || (e.day == w.day && e.createdAt < w.createdAt)) && (!tv || coversSame(e, w))) {
+                        out += w.id
+                        break
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     private fun coversSame(a: Watch, b: Watch): Boolean = when {
         a.whole && b.whole -> true
         a.whole -> b.seasons.isNotEmpty()

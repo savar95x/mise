@@ -169,12 +169,15 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val view = DiaryPrefs.view
     var options by remember { mutableStateOf(false) }
     val diary = Store.diary()
-    val keys = remember(diary) { diaryFacetKeys(diary, Store::title, Store::isRewatch) }
+    val rewatches = Store.rewatchIds()
+    val keys = remember(diary) { diaryFacetKeys(diary, Store::title) { it.id in rewatches } }
+    val hay = remember(diary) { diary.associate { it.id to haystack(diaryText(it, Store.title(it.titleId))) } }
     val keyOf: (Watch, String) -> Collection<String> = { w, f -> keys[w.id]?.get(f).orEmpty() }
     val picks = DiaryPrefs.picks
     val query = DiaryPrefs.query
     val shown = remember(diary, picks, query) {
-        diary.narrow(picks, keyOf).filter { matches(query, diaryText(it, Store.title(it.titleId))) }
+        val q = Query(query)
+        diary.narrow(picks, keyOf).let { l -> if (q.blank) l else l.filter { q.hits(hay[it.id].orEmpty()) } }
     }
     val facets = remember(diary, picks) {
         val byTier = compareBy<Facet.Option> { o -> Tier.entries.indexOfFirst { it.name == o.key }.let { if (it < 0) 99 else it } }
@@ -254,7 +257,7 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
                             }
                         }
                         DiarySort.TITLE -> {
-                            shown.sortedWith(compareBy<Watch> { sortName(Store.title(it.titleId)?.name.orEmpty()) }.thenByDescending { it.day })
+                            shown.sortedByDescending { it.day }.sortedByName { Store.title(it.titleId)?.name.orEmpty() }
                                 .groupBy { initial(Store.title(it.titleId)?.name.orEmpty()) }
                                 .forEach { (letter, ws) ->
                                     ix.header("l:$letter", letter) { SectionHeader(letter, ws.size) }
@@ -362,7 +365,7 @@ private fun DayGutter(w: Watch, show: Boolean) {
 internal fun DiaryLine(t: Title, w: Watch, gutter: Boolean, firstOfDay: Boolean, showTier: Boolean = true) {
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
-    val rewatch = Store.isRewatch(w)
+    val rewatch = w.id in Store.rewatchIds()
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { nav.open(Route.TitlePage(t.id)) }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -412,7 +415,7 @@ private fun CompactLine(t: Title, w: Watch, gutter: Boolean, firstOfDay: Boolean
         if (gutter) DayGutter(w, firstOfDay) else Spacer(Modifier.width(4.dp))
         Spacer(Modifier.width(8.dp))
         Text(
-            t.name + if (Store.isRewatch(w)) "  ↺" else "",
+            t.name + if (w.id in Store.rewatchIds()) "  ↺" else "",
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -432,7 +435,7 @@ private fun CompactLine(t: Title, w: Watch, gutter: Boolean, firstOfDay: Boolean
 private fun PosterCell(t: Title, w: Watch, showTier: Boolean, modifier: Modifier) {
     val nav = LocalNav.current
     Column(modifier.clip(RoundedCornerShape(10.dp)).clickable { nav.open(Route.TitlePage(t.id)) }) {
-        CellPoster(t, corner = 10.dp, badge = if (Store.isRewatch(w)) ({ Badge("↺") }) else null)
+        CellPoster(t, corner = 10.dp, badge = if (w.id in Store.rewatchIds()) ({ Badge("↺") }) else null)
         val v = verdictLine(w, showTier)
         Text(
             v.ifBlank { Fmt.watched(w, long = false) },
