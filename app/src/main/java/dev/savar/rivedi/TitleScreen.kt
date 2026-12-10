@@ -586,10 +586,10 @@ private fun RowScope.Action(icon: androidx.compose.ui.graphics.vector.ImageVecto
     ) {
         Box(
             Modifier.size(52.dp).clip(CircleShape)
-                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest),
+                .background(if (selected) Accent.selected else MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+            Icon(icon, null, tint = if (selected) Accent.onSelected else MaterialTheme.colorScheme.onSurface)
         }
         Spacer(Modifier.height(6.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -683,7 +683,7 @@ fun WatchCard(
                                             Text(head.label, style = MaterialTheme.typography.labelLarge)
                                             Spacer(Modifier.width(6.dp))
                                         }
-                                        Text(w.scores[head.id]?.let(Scores::text).orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Text(w.scores[head.id]?.let(Scores::text).orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Accent.text)
                                         if (rest.isNotEmpty()) {
                                             Text("  ·  ${rest.size} more", style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer.copy(alpha = 0.7f))
                                         }

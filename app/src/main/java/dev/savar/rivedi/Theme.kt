@@ -80,93 +80,147 @@ object ThemePrefs {
 fun supportsWallpaperColours(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /*
- * Rivedi's own Material 3 schemes (0.47), seeded from the story cards' coral (`Brand.Coral`, #E2957A, hue 45°):
- * tonal ramps by CIE L* (Material's "tone") with Material 3's tone for every role. Primary at the coral's hue,
- * secondary the same hue muted, tertiary an analogous warm gold, neutrals barely tinted so surfaces read warm
- * (near-black in dark, off-white in light). Generated once and written out (scripts/scheme.py); don't hand-tweak
- * single roles, regenerate.
+ * Rivedi's own schemes (0.48), hand-picked, not seeded: the story cards' paper, ink and a touch of coral. Surfaces
+ * carry no hue (warm paper and white in light, `Brand.Ink` and neutral greys in dark), primary is ink on light and
+ * cream on dark (Log, Add, Save, selected chips and tabs), secondary and tertiary are the same neutral grey. Coral is
+ * not in the scheme at all: it's the accent ([Accent]), for scores, pins, the mic, waveforms, insights and small
+ * highlights. 0.47's coral-seeded tonal scheme tinted every surface pink and peach; don't seed again.
  */
-internal val CoralLight: ColorScheme = lightColorScheme(
-    primary = Color(0xFF8F4C35),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFDBCE),
-    onPrimaryContainer = Color(0xFF331200),
-    inversePrimary = Color(0xFFFFB59B),
-    secondary = Color(0xFF76574C),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFFFDBCF),
-    onSecondaryContainer = Color(0xFF2E1509),
-    tertiary = Color(0xFF616038),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFE8E5B6),
-    onTertiaryContainer = Color(0xFF1E1C00),
-    background = Color(0xFFFFF8F6),
-    onBackground = Color(0xFF211A18),
-    surface = Color(0xFFFFF8F6),
-    onSurface = Color(0xFF211A18),
-    surfaceVariant = Color(0xFFF2DED8),
-    onSurfaceVariant = Color(0xFF53433E),
-    surfaceTint = Color(0xFF8F4C35),
-    inverseSurface = Color(0xFF362F2C),
-    inverseOnSurface = Color(0xFFF9EFEB),
-    error = Color(0xFFB12938),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD8),
-    onErrorContainer = Color(0xFF410004),
-    outline = Color(0xFF85736E),
-    outlineVariant = Color(0xFFD6C3BC),
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFFFFF8F6),
-    surfaceContainer = Color(0xFFF6ECE8),
-    surfaceContainerHigh = Color(0xFFF0E6E3),
-    surfaceContainerHighest = Color(0xFFEAE0DD),
-    surfaceContainerLow = Color(0xFFFCF2EE),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceDim = Color(0xFFE2D8D5),
+private val Paper = Color(0xFFF7F5F1)
+private val InkText = Color(0xFF1A1A1C)
+
+internal val RivediLight: ColorScheme = lightColorScheme(
+    primary = Brand.Ink,
+    onPrimary = Paper,
+    primaryContainer = Color(0xFFE6E5E2),
+    onPrimaryContainer = InkText,
+    inversePrimary = Brand.Cream,
+    secondary = Color(0xFF5C5C5F),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE9E8E5),
+    onSecondaryContainer = InkText,
+    tertiary = Color(0xFF5C5C5F),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE9E8E5),
+    onTertiaryContainer = InkText,
+    background = Paper,
+    onBackground = InkText,
+    surface = Paper,
+    onSurface = InkText,
+    surfaceVariant = Color(0xFFE9E8E5),
+    onSurfaceVariant = Color(0xFF5C5C5F),
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFF2C2C2E),
+    inverseOnSurface = Color(0xFFF2F1EE),
+    error = Color(0xFFB3261E),
+    onError = Color.White,
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
+    outline = Color(0xFF8A8A8D),
+    outlineVariant = Color(0xFFDAD9D6),
+    scrim = Color.Black,
+    surfaceBright = Color.White,
+    surfaceDim = Color(0xFFE2E1DE),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFCFBF9),
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color(0xFFEDECEA),
+    surfaceContainerHighest = Color(0xFFE5E4E2),
 )
 
-internal val CoralDark: ColorScheme = darkColorScheme(
-    primary = Color(0xFFFFB59B),
-    onPrimary = Color(0xFF581D08),
-    primaryContainer = Color(0xFF73341F),
-    onPrimaryContainer = Color(0xFFFFDBCE),
-    inversePrimary = Color(0xFF8F4C35),
-    secondary = Color(0xFFE4BFB2),
-    onSecondary = Color(0xFF452A20),
-    secondaryContainer = Color(0xFF5D4036),
-    onSecondaryContainer = Color(0xFFFFDBCF),
-    tertiary = Color(0xFFCBC99B),
-    onTertiary = Color(0xFF32320C),
-    tertiaryContainer = Color(0xFF494922),
-    onTertiaryContainer = Color(0xFFE8E5B6),
-    background = Color(0xFF19120F),
-    onBackground = Color(0xFFEAE0DD),
-    surface = Color(0xFF19120F),
-    onSurface = Color(0xFFEAE0DD),
-    surfaceVariant = Color(0xFF53433E),
-    onSurfaceVariant = Color(0xFFD6C3BC),
-    surfaceTint = Color(0xFFFFB59B),
-    inverseSurface = Color(0xFFEAE0DD),
-    inverseOnSurface = Color(0xFF362F2C),
-    error = Color(0xFFFFB3B0),
-    onError = Color(0xFF680016),
-    errorContainer = Color(0xFF920023),
-    onErrorContainer = Color(0xFFFFDAD8),
-    outline = Color(0xFF9F8D87),
-    outlineVariant = Color(0xFF53433E),
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF3F3835),
-    surfaceContainer = Color(0xFF251E1C),
-    surfaceContainerHigh = Color(0xFF302826),
-    surfaceContainerHighest = Color(0xFF3B3331),
-    surfaceContainerLow = Color(0xFF211A18),
-    surfaceContainerLowest = Color(0xFF150C08),
-    surfaceDim = Color(0xFF19120F),
+private val CreamText = Color(0xFFEDEBE7)
+
+internal val RivediDark: ColorScheme = darkColorScheme(
+    primary = Brand.Cream,
+    onPrimary = Brand.Ink,
+    primaryContainer = Color(0xFF2E2E31),
+    onPrimaryContainer = CreamText,
+    inversePrimary = Brand.Ink,
+    secondary = Color(0xFFB4B3B0),
+    onSecondary = Color(0xFF1A1A1C),
+    secondaryContainer = Color(0xFF2C2C2F),
+    onSecondaryContainer = CreamText,
+    tertiary = Color(0xFFB4B3B0),
+    onTertiary = Color(0xFF1A1A1C),
+    tertiaryContainer = Color(0xFF2C2C2F),
+    onTertiaryContainer = CreamText,
+    background = Brand.Ink,
+    onBackground = CreamText,
+    surface = Brand.Ink,
+    onSurface = CreamText,
+    surfaceVariant = Color(0xFF2C2C2F),
+    onSurfaceVariant = Color(0xFFAAA9A6),
+    surfaceTint = Color.Transparent,
+    inverseSurface = CreamText,
+    inverseOnSurface = Color(0xFF1A1A1C),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410),
+    errorContainer = Color(0xFF8C1D18),
+    onErrorContainer = Color(0xFFF9DEDC),
+    outline = Color(0xFF7C7C7F),
+    outlineVariant = Color(0xFF3A3A3D),
+    scrim = Color.Black,
+    surfaceBright = Color(0xFF353538),
+    surfaceDim = Brand.Ink,
+    surfaceContainerLowest = Color(0xFF0A0A0B),
+    surfaceContainerLow = Color(0xFF151517),
+    surfaceContainer = Color(0xFF1B1B1E),
+    surfaceContainerHigh = Color(0xFF252528),
+    surfaceContainerHighest = Color(0xFF303033),
+)
+
+/**
+ * The accent and the selected look, beside the scheme. With Rivedi's colours: coral for scores, pins and small
+ * highlights (`Brand.Coral` for fills, icons and large text; `Brand.CoralDeep` for small text on light, for
+ * contrast), and ink (cream on dark) for whatever is selected. With the wallpaper's colours the accent is the
+ * wallpaper's primary and the selected look is Material's own, as in 0.47. The signature moments (mic, recording,
+ * waveforms, insights, story cards) use `Brand` directly and stay coral either way.
+ */
+@androidx.compose.runtime.Immutable
+class Accents(
+    val fill: Color, val onFill: Color, val text: Color,
+    val selected: Color, val onSelected: Color,
+    val action: Color, val onAction: Color,
+)
+
+internal val LocalAccents = androidx.compose.runtime.staticCompositionLocalOf {
+    Accents(Brand.Coral, Brand.Ink, Brand.CoralDeep, Brand.Ink, Paper, Brand.Ink, Paper)
+}
+
+object Accent {
+    /** Fills, icons and large text: badges, pins. */
+    val fill: Color @Composable get() = LocalAccents.current.fill
+    /** Content on [fill]. */
+    val onFill: Color @Composable get() = LocalAccents.current.onFill
+    /** Small text in the accent: scores, highlight labels. */
+    val text: Color @Composable get() = LocalAccents.current.text
+    /** Selected chips, segments and tabs. */
+    val selected: Color @Composable get() = LocalAccents.current.selected
+    val onSelected: Color @Composable get() = LocalAccents.current.onSelected
+    /** The main action (Log, Add): ink with Rivedi's colours, Material's primary container with the wallpaper's. */
+    val action: Color @Composable get() = LocalAccents.current.action
+    val onAction: Color @Composable get() = LocalAccents.current.onAction
+}
+
+/** Filter chips in the selected look (ink on light, cream on dark). */
+@Composable
+internal fun chipColors() = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+    selectedContainerColor = Accent.selected,
+    selectedLabelColor = Accent.onSelected,
+    selectedLeadingIconColor = Accent.onSelected,
+    selectedTrailingIconColor = Accent.onSelected,
+)
+
+/** Segmented buttons in the selected look. */
+@Composable
+internal fun segmentColors() = androidx.compose.material3.SegmentedButtonDefaults.colors(
+    activeContainerColor = Accent.selected,
+    activeContentColor = Accent.onSelected,
 )
 
 /**
  * AMOLED variant of a dark scheme (same recipe as Aria, Minutia and Hiatus): page #000, raised containers pulled
- * most of the way to black but keeping a hint of the wallpaper hue.
+ * most of the way to black (with the wallpaper's colours, keeping a hint of its hue).
  */
 internal fun ColorScheme.pureBlack(): ColorScheme = copy(
     background = Color.Black,
@@ -205,14 +259,28 @@ fun RivediTheme(content: @Composable () -> Unit) {
     ThemePrefs.load(ctx)
     Fonts.load(ctx)
     val dark = isAppDark()
-    // Rivedi's own coral scheme by default, on every Android version (0.47). The wallpaper's colours only when asked,
+    // Rivedi's own neutral scheme by default, on every Android version (0.48). The wallpaper's colours only when asked,
     // and only for the frame: the signature moments use `Brand` directly, so they stay coral either way.
+    val wallpaper = ThemePrefs.wallpaper && supportsWallpaperColours()
     val base = when {
-        ThemePrefs.wallpaper && supportsWallpaperColours() -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> CoralDark
-        else -> CoralLight
+        wallpaper -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+        dark -> RivediDark
+        else -> RivediLight
     }
     val scheme = if (dark && ThemePrefs.pureBlack) base.pureBlack() else base
+    val accents = if (wallpaper) {
+        Accents(
+            scheme.primary, scheme.onPrimary, scheme.primary,
+            scheme.secondaryContainer, scheme.onSecondaryContainer,
+            scheme.primaryContainer, scheme.onPrimaryContainer,
+        )
+    } else {
+        Accents(
+            Brand.Coral, Brand.Ink, if (dark) Brand.Coral else Brand.CoralDeep,
+            scheme.primary, scheme.onPrimary,
+            scheme.primary, scheme.onPrimary,
+        )
+    }
     val font = Fonts.fontFamily
     val typography = remember(font) { font?.let { Typography().withFont(it) } ?: Typography() }
     val activity = ctx as? android.app.Activity
@@ -230,6 +298,7 @@ fun RivediTheme(content: @Composable () -> Unit) {
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),
         typography = typography,
-        content = content,
-    )
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalAccents provides accents, content = content)
+    }
 }

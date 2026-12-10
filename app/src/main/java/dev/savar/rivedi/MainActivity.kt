@@ -40,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarHost
@@ -220,6 +221,7 @@ fun RivediRoot(
                                         onClick = { tab = t },
                                         icon = { Icon(if (tab == t) t.selectedIcon else t.icon, contentDescription = null) },
                                         label = { Text(t.label) },
+                                        colors = NavigationBarItemDefaults.colors(indicatorColor = Accent.selected, selectedIconColor = Accent.onSelected),
                                     )
                                 }
                             }

@@ -177,17 +177,17 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
                     }
                     is Spot.Memory -> {
                         val ago = Rewind.yearsAgo(spot.w, LocalDate.now())
-                        Text(if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                        Text(if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, style = MaterialTheme.typography.labelLarge, color = Accent.text)
                         Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val memo = spot.w.memos.firstOrNull()
                         if (memo != null) {
                             MemoPill(memo)
                         } else {
-                            Store.settings.headlineOf(spot.w)?.let { Text(Scores.text(it), style = MaterialTheme.typography.labelLarge, color = scheme.primary) }
+                            Store.settings.headlineOf(spot.w)?.let { Text(Scores.text(it), style = MaterialTheme.typography.labelLarge, color = Accent.text) }
                         }
                     }
                     is Spot.KeptLine -> {
-                        Text("A line you kept", style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                        Text("A line you kept", style = MaterialTheme.typography.labelLarge, color = Accent.text)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "“" + spot.l.text + "”",
@@ -279,7 +279,7 @@ fun YearPage(start: Int) {
             if (years.size > 1) {
                 item("years") {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        years.forEach { y -> FilterChip(selected = y == year, onClick = { year = y }, label = { Text(y.toString()) }) }
+                        years.forEach { y -> FilterChip(selected = y == year, onClick = { year = y }, label = { Text(y.toString()) }, colors = chipColors()) }
                     }
                 }
             }

@@ -444,6 +444,7 @@ private fun FilterControls(facets: List<Facet>, picks: Picks, onPicks: (Picks) -
                             selected = if (o == null) chosen.isEmpty() else o.key in chosen,
                             onClick = { onPicks(if (o == null) picks - f.id else picks + (f.id to setOf(o.key))) },
                             shape = SegmentedButtonDefaults.itemShape(i, opts.size),
+                            colors = segmentColors(),
                             icon = {},
                         ) { Text(o?.label ?: "All", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
@@ -558,11 +559,14 @@ internal fun CellPoster(t: Title, corner: androidx.compose.ui.unit.Dp = 12.dp, b
 
 /** A tiny label on a poster corner: "×3", a pin. */
 @Composable
-internal fun Badge(text: String? = null, icon: ImageVector? = null, desc: String? = null) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)) {
+internal fun Badge(text: String? = null, icon: ImageVector? = null, desc: String? = null, accent: Boolean = false) {
+    // Scores and pins wear the accent (0.48); counts stay neutral.
+    val bg = if (accent) Accent.fill else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)
+    val on = if (accent) Accent.onFill else MaterialTheme.colorScheme.onSecondaryContainer
+    Surface(shape = CircleShape, color = bg) {
         Row(Modifier.heightIn(min = 22.dp).padding(horizontal = if (text != null) 7.dp else 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) Icon(icon, desc, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            if (text != null) Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            if (icon != null) Icon(icon, desc, Modifier.size(14.dp), tint = on)
+            if (text != null) Text(text, style = MaterialTheme.typography.labelSmall, color = on)
         }
     }
 }
@@ -591,8 +595,8 @@ internal fun OptionsPanel(
                     Surface(
                         onClick = { onSort(i) },
                         shape = CircleShape,
-                        color = if (on) scheme.secondaryContainer else scheme.surfaceContainerHighest,
-                        contentColor = if (on) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                        color = if (on) Accent.selected else scheme.surfaceContainerHighest,
+                        contentColor = if (on) Accent.onSelected else scheme.onSurfaceVariant,
                         modifier = Modifier.height(34.dp),
                     ) {
                         Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
@@ -608,8 +612,8 @@ internal fun OptionsPanel(
                 Surface(
                     onClick = { onView(i) },
                     shape = RoundedCornerShape(14.dp),
-                    color = if (on) scheme.secondaryContainer else scheme.surfaceContainerHighest,
-                    contentColor = if (on) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                    color = if (on) Accent.selected else scheme.surfaceContainerHighest,
+                    contentColor = if (on) Accent.onSelected else scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).height(58.dp),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -676,6 +680,7 @@ internal fun <T> ViewChoice(options: List<T>, selected: T, label: (T) -> String,
                     selected = v == selected,
                     onClick = { onSelect(v) },
                     shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                    colors = segmentColors(),
                     icon = { if (named) Icon(icon(v), null, Modifier.size(18.dp)) },
                 ) { if (named) Text(label(v), maxLines = 1) else Icon(icon(v), label(v), Modifier.size(20.dp)) }
             }

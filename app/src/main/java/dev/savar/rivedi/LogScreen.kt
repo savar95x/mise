@@ -698,7 +698,7 @@ private fun SlideRating(label: String, value: Int?, ladder: Ladder? = null, onCh
             Text(
                 value?.let(Scores::text).orEmpty(),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (value == null) scheme.onSurfaceVariant else scheme.primary,
+                color = if (value == null) scheme.onSurfaceVariant else Accent.text,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 modifier = Modifier.width(44.dp),
@@ -722,7 +722,7 @@ private fun SlideRating(label: String, value: Int?, ladder: Ladder? = null, onCh
                 Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("1", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                     Spacer(Modifier.weight(1f))
-                    Text("Tap to rate", style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                    Text("Tap to rate", style = MaterialTheme.typography.labelLarge, color = Accent.text)
                     Spacer(Modifier.weight(1f))
                     Text("10", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                 }
@@ -742,7 +742,7 @@ private fun SlideRating(label: String, value: Int?, ladder: Ladder? = null, onCh
                     inactiveTickColor = Color.Transparent,
                 )
             } else {
-                SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
+                SliderDefaults.colors(thumbColor = Accent.fill, activeTrackColor = Accent.fill, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
             },
         )
         val near = if (value != null && ladder != null) ladder.near(value) else emptyList()

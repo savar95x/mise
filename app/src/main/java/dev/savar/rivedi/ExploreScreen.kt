@@ -410,6 +410,7 @@ private fun MenuChip(label: String, selected: Boolean, options: List<Pair<String
             onClick = { open = true },
             label = { Text(label) },
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(18.dp)) },
+            colors = chipColors(),
         )
         DropdownMenu(open, onDismissRequest = { open = false }) {
             options.forEachIndexed { i, (text, pick) -> MenuChoice(text, i == current) { pick(); open = false } }
@@ -609,12 +610,9 @@ private fun MoodTile(m: Mood, selected: Boolean, dimmed: Boolean, modifier: Modi
             .clickable(onClick = onClick),
     ) {
         val plain = m.cover == null
-        // No title fits the mood well: a plain tonal tile with the genre's icon, not a misleading poster (0.43).
-        val (tile, onTile) = when (Math.floorMod(m.genre.hashCode(), 3)) {
-            0 -> scheme.primaryContainer to scheme.onPrimaryContainer
-            1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
-            else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-        }
+        // No title fits the mood well: a plain neutral tile with the genre's icon, not a misleading poster (0.43).
+        val tile = scheme.surfaceContainerHighest
+        val onTile = scheme.onSurface
         if (plain) {
             Box(Modifier.fillMaxSize().background(tile)) {
                 Icon(moodIcon(m.genre), null, tint = onTile.copy(alpha = 0.85f), modifier = Modifier.align(Alignment.TopStart).padding(14.dp).size(32.dp))

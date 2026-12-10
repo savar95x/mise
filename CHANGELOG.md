@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.48.0] - 2026-12-11
+**Neutral colours, coral as the accent.** 0.47's coral-seeded scheme tinted every surface pink, peach and olive; this
+replaces it with hand-picked colours in the story cards' spirit: paper, ink, a touch of coral.
+- Light: a warm paper background, white cards and plain greys. Dark: ink near-black and neutral greys. Pure black is
+  unchanged. No olive or tinted containers anywhere.
+- Log, Add, Save and whatever is selected (chips, view and sort options, the tab bar, title page actions) are ink on
+  light and cream on dark.
+- Coral is kept for scores (Diary, title page, the score slider, poster badges), pins, the Diary card's highlights,
+  and the signature moments (mic and recording view, waveforms, insights, story cards). Small coral text on light uses
+  the deeper coral so it stays readable.
+- **Match wallpaper colours** works as before; scores and pins then follow your wallpaper, the signature moments stay
+  coral. Title pages keep their poster tint.
+
 ## [0.47.0] - 2026-12-11
 **Rivedi's own colours.**
 - A full Material 3 colour scheme from Rivedi's coral, light and dark: warm near-black surfaces in dark mode, warm

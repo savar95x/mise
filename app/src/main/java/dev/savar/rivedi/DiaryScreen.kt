@@ -361,7 +361,7 @@ private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit)
         // place: the day over its weekday (or the score, by rating), or a dash when there's nothing to show.
         Box(Modifier.width(48.dp).height(40.dp), contentAlignment = Alignment.Center) {
             when {
-                byRating && v.isNotBlank() -> Text(v, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.primary, maxLines = 1)
+                byRating && v.isNotBlank() -> Text(v, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Accent.text, maxLines = 1)
                 byRating -> Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
                 w.dated -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(w.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
@@ -388,7 +388,7 @@ private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit)
             Text(
                 right,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (byRating) scheme.onSurfaceVariant else scheme.primary,
+                color = if (byRating) scheme.onSurfaceVariant else Accent.text,
                 maxLines = 1,
             )
         }
@@ -416,7 +416,7 @@ private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, 
     Column(modifier.clip(RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)).clickable(onClick = onClick).padding(bottom = 6.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             Poster(t, maxWidth, corner = 14.dp, showName = true)
-            if (v.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { Badge(v) }
+            if (v.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { Badge(v, accent = true) }
         }
         Text(
             t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
@@ -474,7 +474,7 @@ fun DiaryRow(t: Title, w: Watch, byDate: Boolean = true, shape: androidx.compose
             )
             // The headline score, in the accent: "7.1".
             val verdict = scoreLine(w)
-            if (verdict.isNotBlank()) Text(verdict, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            if (verdict.isNotBlank()) Text(verdict, style = MaterialTheme.typography.labelLarge, color = Accent.text)
         }
         if (w.memos.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))

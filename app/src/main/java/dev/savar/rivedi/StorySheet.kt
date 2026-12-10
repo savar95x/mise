@@ -102,6 +102,7 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
                         selected = opt.template == tpl,
                         onClick = { opt = opt.copy(template = tpl) },
                         shape = SegmentedButtonDefaults.itemShape(i, StoryTemplate.entries.size),
+                        colors = segmentColors(),
                     ) { Text(tpl.label) }
                 }
             }

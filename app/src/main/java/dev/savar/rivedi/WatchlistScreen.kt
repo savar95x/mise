@@ -365,7 +365,7 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
 @Composable
 private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        CellPoster(t, corner = 12.dp, badge = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned") }) else null)
+        CellPoster(t, corner = 12.dp, badge = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true) }) else null)
         Spacer(Modifier.height(6.dp))
         Text(
             t.name,
@@ -393,7 +393,7 @@ private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClic
         }
         if (t.pinnedAt != null) {
             Spacer(Modifier.width(8.dp))
-            Badge(icon = Icons.Rounded.PushPin, desc = "Pinned")
+            Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true)
         }
     }
 }

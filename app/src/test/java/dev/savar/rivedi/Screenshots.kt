@@ -296,6 +296,45 @@ class Screenshots {
         done()
     }
 
+    /** 0.48's neutral scheme in light: the Watchlist (list, with pins), its posters, both title pages, a rated log. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigWatchlistLight() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        shot("big_watchlist_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+    }
+
+    @Test fun bigWatchlistPostersLight() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
+        shot("big_watchlist_posters_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigTitleLight() {
+        big()
+        shot("big_title_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigSeen.first().id)) }
+        done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+    fun bigTitleWatchlistLight() {
+        big()
+        shot("big_title_watchlist_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigWatchlist.first { it.onWatchlist }.id)) }
+        done()
+    }
+
+    @Test
+    fun bigDiaryCompactRatingLight() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.COMPACT); shot("big_diary_compact_rating_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
+    fun logLight() {
+        Fixtures.seed()
+        shot("log_quick_light", ThemeMode.LIGHT) { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
+    }
+
     /** The Diary's card slot with something pending (a recent watch without a score), and the year subtitle. */
     @Test fun diarySpotlightAction() {
         Fixtures.seed(); SpotPrefs.reset(); DiaryPrefs.reset()

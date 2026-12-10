@@ -224,6 +224,7 @@ internal fun <T> Segmented(
                 selected = option == selected,
                 onClick = { onSelect(option) },
                 shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
+                colors = segmentColors(),
             ) { Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
@@ -248,6 +249,7 @@ internal fun Chip(selected: Boolean, onClick: () -> Unit, label: @Composable () 
         selected = selected,
         onClick = onClick,
         label = label,
+        colors = chipColors(),
         leadingIcon = if (selected) {
             { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
         } else {
@@ -373,7 +375,7 @@ internal fun rememberFabState(): FabState {
 @Composable
 internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val motion = MaterialTheme.motionScheme
-    androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = modifier) {
+    androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = modifier, containerColor = Accent.action, contentColor = Accent.onAction) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, if (expanded) null else text)
             androidx.compose.animation.AnimatedVisibility(
