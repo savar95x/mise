@@ -238,13 +238,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             Drive.syncSoon(ctx)
             if (existing == null && !draft.watching) nav.storyFor = draft.id
             nav.afterSave(titleId)
-            nav.toast(
-                when {
-                    draft.watching -> "Saved under Watching"
-                    existing == null -> "Logged"
-                    else -> "Saved"
-                },
-            )
+            // No banner: the entry is right there on the page you land on (and a new log opens its story card).
         } else {
             recordedHere.forEach { Store.memoFile(ctx, it).delete() }
             nav.back()

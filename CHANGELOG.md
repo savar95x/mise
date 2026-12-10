@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.18.3] - 2026-12-10
+- No more "Saved" / "Logged" banner after saving a watch, and none for adding to or removing from the watchlist:
+  the change is already in front of you, and the banner covered the list and the Log button.
+
 ## [0.18.2] - 2026-12-10
 - Scores run from 1 to 10 when you rate (the slider starts at 1.0).
 - Shows show their run instead of only the first year: "2022–present" on the title page and story card, "2022–now"

@@ -201,7 +201,6 @@ fun TitleScreen(id: String) {
                         selected = t.onWatchlist,
                     ) {
                         Store.setWatchlist(t.id, !t.onWatchlist)
-                        nav.toast(if (t.onWatchlist) "Removed from watchlist" else "Added to watchlist")
                     }
                     Action(Icons.Rounded.PlayArrow, "Trailer", enabled = t.trailer.isNotBlank()) {
                         openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}")
