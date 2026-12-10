@@ -174,7 +174,7 @@ internal fun sortName(name: String): String = fold(name.replace(Regex("^(the|a|a
 // Remembered UI state
 
 /** Folded sections, per screen, kept across launches. */
-internal class Folds(private val name: String) {
+class Folds(private val name: String) {
     var set by mutableStateOf<Set<String>>(emptySet())
         private set
     private var loaded = false
