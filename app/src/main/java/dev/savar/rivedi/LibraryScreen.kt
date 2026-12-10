@@ -263,7 +263,7 @@ private fun ShelfRow(s: Shelf, headline: String?, showTier: Boolean) {
             val seen = listOfNotNull(
                 if (s.watching) "Watching" else null,
                 if (s.times > 1) "Seen ${s.times} times" else null,
-                Fmt.watched(s.latest, long = false).takeIf { s.latest.year != null }?.let { if (s.times > 1) "last $it" else it },
+                Fmt.watched(s.latest, long = false).takeIf { s.latest.year != null }?.let { if (s.times > 1) "last " + (if (it == "Today" || it == "Yesterday") it.lowercase() else it) else it },
             ).joinToString(" · ")
             Row {
                 if (v.isNotBlank()) Text(v, style = MaterialTheme.typography.labelLarge, color = scheme.primary, maxLines = 1)
