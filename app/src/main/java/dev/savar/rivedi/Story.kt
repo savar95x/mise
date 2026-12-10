@@ -527,6 +527,89 @@ object Story {
         runCatching { activity.startActivity(Intent.createChooser(send, null)) }
     }
 
+    // ---------- Year in film (0.46) ----------
+
+    /**
+     * The year in film: a print on the gallery wall like the Placard, in the bundled serif (Newsreader: the system
+     * serif is sans on OxygenOS). Counts, hours, your top-rated title with its poster, and up to three short notes: a
+     * hot take, what grew on you, your most-used word. Never review text.
+     */
+    suspend fun yearCard(ctx: Context, r: Insights.YearRecap): Bitmap = withContext(Dispatchers.IO) {
+        val poster = r.top?.first?.poster?.takeIf { it.isNotBlank() }?.let { Images.load(ctx, it, 2000) }
+        val bold = Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false)
+        val medium = Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false)
+        val serif = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.quote_regular) }.getOrNull() ?: Typeface.SERIF
+        val italic = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.quote_italic) }.getOrNull() ?: Typeface.create(Typeface.SERIF, Typeface.ITALIC)
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val seed = r.year * 31
+        c.drawColor(CREAM)
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply {
+            shader = RadialGradient(W / 2f, H * 0.4f, H * 0.75f, intArrayOf(0x00000000, 0x22000000), floatArrayOf(0.45f, 1f), Shader.TileMode.CLAMP)
+        })
+        grain(c, RectF(0f, 0f, W.toFloat(), H.toFloat()), seed, 0x12)
+
+        val lx = 110f
+        val lw = W - 220
+        var y = 250f
+        c.drawText("RIVEDI  ·  ${r.year}", lx, y, paint(bold, 26f, CORAL_DEEP).apply { letterSpacing = 0.32f })
+        y += 30f
+        y += text(c, "My year in film", italic, 96f, INK, lx, y, lw, 2, Layout.Alignment.ALIGN_NORMAL)
+        y += 44f
+
+        // Three figures across, like a ticket's printed fields, with a hairline above.
+        c.drawRect(lx, y, lx + lw, y + 3f, Paint().apply { color = withAlpha(INK, 0.85f) })
+        y += 34f
+        val figures = listOf(
+            r.films.toString() to if (r.films == 1) "FILM" else "FILMS",
+            r.shows.toString() to if (r.shows == 1) "SHOW" else "SHOWS",
+            r.hours.toString() to if (r.hours == 1) "HOUR OF FILM" else "HOURS OF FILM",
+        )
+        val cw = lw / 3f
+        figures.forEachIndexed { k, (v, l) ->
+            val x = lx + k * cw
+            c.drawText(v, x, y + 96f, paint(serif, 112f, INK))
+            c.drawText(l, x, y + 142f, paint(medium, 22f, withAlpha(INK, 0.55f)).apply { letterSpacing = 0.2f })
+        }
+        y += 190f
+        c.drawRect(lx, y, lx + lw, y + 2f, Paint().apply { color = withAlpha(INK, 0.25f) })
+        y += 56f
+
+        // Top rated: the print in its frame on the left, the words beside it.
+        r.top?.let { (t, score) ->
+            val pw = 300f
+            val ph = 450f
+            val frame = RectF(lx, y, lx + pw + 24f, y + ph + 24f)
+            c.drawRect(frame, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; setShadowLayer(30f, 0f, 18f, 0x55000000) })
+            val inner = RectF(frame.left + 12f, frame.top + 12f, frame.right - 12f, frame.bottom - 12f)
+            drawPoster(c, poster, inner, 0f, t.name, bold, shadow = false)
+            if (poster != null) grain(c, inner, seed + 1, 0x14)
+            val tx = frame.right + 48f
+            val tw = (lx + lw - tx).toInt()
+            var ty = y + 8f
+            c.drawText("TOP RATED", tx, ty + 24f, paint(bold, 24f, CORAL_DEEP).apply { letterSpacing = 0.3f })
+            ty += 46f
+            ty += text(c, t.name, italic, if (t.name.length > 18) 52f else 64f, INK, tx, ty, tw, 4, Layout.Alignment.ALIGN_NORMAL)
+            ty += 14f
+            c.drawText(Insights.f1(score), tx, ty + 76f, paint(serif, 88f, CORAL_DEEP))
+            y = frame.bottom + 70f
+        }
+
+        // Up to three short notes, museum-label style.
+        val notes = listOfNotNull(
+            r.hotTake?.let { "HOT TAKE" to "${it.label}: ${Insights.f1(it.me)}, IMDb ${Insights.f1(it.crowd)}" },
+            r.grew?.let { "GREW ON ME" to "${it.label}: ${Insights.f1(it.from)} → ${Insights.f1(it.to)}" },
+            r.word?.let { "MOST-USED WORD" to "\u201c$it\u201d" },
+        )
+        notes.forEach { (head, body) ->
+            if (y > H - 330f) return@forEach
+            c.drawText(head, lx, y, paint(bold, 22f, withAlpha(INK, 0.5f)).apply { letterSpacing = 0.28f })
+            y += 12f
+            y += text(c, body, serif, 42f, INK, lx, y, lw, 2, Layout.Alignment.ALIGN_NORMAL) + 34f
+        }
+        bmp
+    }
+
     // ---------- shared ----------
 
     /** The poster blurred (shrunk and stretched back) to fill the card, darkened with [shade] top to bottom. */

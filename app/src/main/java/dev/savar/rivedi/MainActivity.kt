@@ -101,6 +101,8 @@ sealed interface Route {
     data object Tonight : Route
     /** One insight and the films behind it (0.45). */
     data class InsightDetail(val id: String, val span: Span) : Route
+    /** Your year in film, the shareable card (0.46). */
+    data class YearCard(val year: Int) : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -258,6 +260,7 @@ fun RivediRoot(
                                 is Route.YearPage -> YearPage(r.year)
                                 Route.Tonight -> ExploreScreen()
                                 is Route.InsightDetail -> InsightPage(r.id, r.span)
+                                is Route.YearCard -> YearCardPage(r.year)
                             }
                         }
                     }

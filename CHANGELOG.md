@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.46.0] - 2026-12-11
+- **Your year in film:** a story card in the placard style (cream paper, the serif, coral), from the year page's
+  **Share your year** button. It shows the films and shows you watched, hours of film, your top-rated title with its
+  poster and score, a hot take against IMDb, the film that grew on you most, and your most-used word. A part only
+  appears when there's enough for it. No review text, as on every story card. Instagram story, share or save.
+
 ## [0.45.0] - 2026-12-11
 **Insights, in Rewind.** Everything is worked out on your phone, from what you've scored and said. Each insight is a
 card with one plain sentence in the serif and a small chart; tap it for the films behind it. Switch between **This

@@ -418,6 +418,18 @@ class Screenshots {
         Updater.force(Updater.State.Idle)
     }
 
+    /** The year in film card (0.46), from the big fixtures with a few IMDb ratings and memorable scores. */
+    @Test fun yearCard() {
+        big()
+        val year = java.time.LocalDate.now().year
+        val r = Insights.recap(Store.diary(), Store.titles, "overall", { t -> 7.2 + (t.name.length % 5) * 0.3 }, year).let {
+            it.copy(grew = it.grew ?: ChangeRow("Past Lives", 7.5, 8.7), word = it.word ?: "haunting")
+        }
+        val bmp = runBlocking { Story.yearCard(ctx, r.copy(top = r.top?.let { (t, s) -> t.copy(poster = "https://example/${t.name}") to s })) }
+        File(out, "year_card.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        done()
+    }
+
     @Test fun storyCard() {
         Fixtures.seed()
         Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }

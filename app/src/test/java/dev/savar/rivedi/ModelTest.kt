@@ -1008,5 +1008,19 @@ class ModelTest {
         assertEquals(1_700_000_000_000, Store.watches.single().listedAt)
         assertEquals(1_700_000_000_000, Watch.fromJson(Store.watches.single().toJson()).listedAt)
     }
+
+    @Test fun yearRecap() {
+        val ts = (1..6).map { film("r$it", "drama film", runtime = 120) }
+        val ws = ts.mapIndexed { i, t -> seen(t, listOf(85, 70, 72, 74, 60, 92)[i], thoughts = "haunting score, haunting light") } +
+            seen(film("old"), 99, daysAgo = 400)
+        val all = ts + film("old")
+        val imdb = mapOf("r1" to 7.0, "r2" to 7.1, "r3" to 7.2, "r4" to 7.3, "r5" to 8.4, "r6" to 7.9)
+        val r = Insights.recap(ws.sortedByDescending { it.day }, all.associateBy { it.id }, "overall", { imdb[it.id] }, 2026)
+        assertEquals(6, r.films); assertEquals(0, r.shows); assertEquals(12, r.hours)
+        assertEquals("r6", r.top?.first?.id); assertEquals(9.2, r.top!!.second, 0.001) // last year's 9.9 isn't this year's
+        assertEquals("R5", r.hotTake?.label)
+        assertEquals("haunting", r.word)
+        assertEquals(null, r.grew) // no Memorable scores
+    }
 }
 

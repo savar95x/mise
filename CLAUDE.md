@@ -68,7 +68,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterGlow`, the blurred-poster header). |
 
-## Screens today (0.45)
+## Screens today (0.46)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -100,7 +100,10 @@ a "Watching" group first) and **Rating** (`Band`s named Great/Good/Decent/Weak/U
 score and put "Apr 2025" quietly right). Search covers your notes too (index built off the main thread).
 
 **Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (films, shows, hours of film), facts
-(rated 8.5+, most watched genres, busiest month, rewatches), your best five.
+(rated 8.5+, most watched genres, busiest month, rewatches), your best five. **Share your year** (top bar, 0.46) →
+`Route.YearCard` (`YearCardPage` in StorySheet.kt, a page, not a sheet): `Insights.recap` (tested; same thresholds as
+the insights) → `Story.yearCard`, a 1080×1920 placard-style card in bundled Newsreader (`R.font.quote_*`): counts,
+hours, top rated with poster, hot take, grew on me, most-used word. No review text.
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: pin/unpin, remove).
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Posters**

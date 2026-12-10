@@ -553,4 +553,33 @@ object Insights {
             rank = 20,
         )
     }
+
+    // ---------- year in film (0.46) ----------
+
+    /** What the year card shows. Never any review text: only counts, scores and one word. */
+    data class YearRecap(
+        val year: Int,
+        val films: Int,
+        val shows: Int,
+        val hours: Int,
+        val top: Pair<Title, Double>?,
+        val hotTake: VsRow?,
+        val grew: ChangeRow?,
+        val word: String?,
+    )
+
+    /** The year card's facts for [year], from the same rules as the insights (so a thin year leaves parts out). */
+    fun recap(diary: List<Watch>, titles: Map<String, Title>, headline: String?, imdb: (Title) -> Double?, year: Int): YearRecap {
+        val input = InsightInput(diary, titles, headline, imdb, emptyList(), emptySet(), LocalDate.of(year, 12, 31), Span.YEAR)
+        val i = view(input)
+        val ids = i.done.map { it.titleId }.distinct().mapNotNull { titles[it] }
+        val films = ids.filter { it.kind == Kind.MOVIE }
+        val hours = i.done.filter { titles[it.titleId]?.kind == Kind.MOVIE }.sumOf { titles.getValue(it.titleId).runtime ?: 0 } / 60
+        val top = i.rated.sortedWith(compareByDescending<Triple<Title, Watch, Double>> { it.third }.thenByDescending { it.second.day }).firstOrNull()?.let { it.first to it.third }
+        val hot = (hotTakes(input)?.chart as? Chart.Versus)?.rows?.maxByOrNull { abs(it.me - it.crowd) }
+        val grew = (grewOnYou(input)?.chart as? Chart.Change)?.rows?.filter { it.to > it.from }?.maxByOrNull { it.to - it.from }
+        val word = (words(input)?.chart as? Chart.Words)?.words?.firstOrNull()?.first
+        return YearRecap(year, films.size, ids.size - films.size, hours, top, hot, grew, word)
+    }
 }
+

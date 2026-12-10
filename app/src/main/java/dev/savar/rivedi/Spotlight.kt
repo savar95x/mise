@@ -263,7 +263,14 @@ fun YearPage(start: Int) {
             .sortedWith(compareByDescending<Watch> { it.scores[head] }.thenByDescending { it.day }).take(5)
     }
     val great = remember(ofYear, head) { ofYear.count { !it.watching && Band.of(head?.let { h -> it.scores[h] }) == Band.TOP } }
-    Page(year.toString(), onBack = { nav.back() }) { pad ->
+    Page(year.toString(), onBack = { nav.back() }, actions = {
+        // The year as a story card (0.46).
+        if (ofYear.any { !it.watching }) {
+            FilledTonalButton(onClick = { nav.open(Route.YearCard(year)) }, contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.height(36.dp)) {
+                Text("Share your year")
+            }
+        }
+    }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),

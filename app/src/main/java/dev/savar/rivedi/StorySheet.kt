@@ -142,3 +142,62 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
         }
     }
 }
+
+/**
+ * Your year in film (0.46): the card as a page of its own (no sheet), the year's card at full height, and the same
+ * three ways out as the story card: Instagram story, share, save.
+ */
+@Composable
+fun YearCardPage(year: Int) {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    var bmp by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(year, Store.watches) {
+        val r = Insights.recap(Store.diary(), Store.titles, Store.settings.headline?.id, { t -> Critics.imdb(t) }, year)
+        bmp = Story.yearCard(ctx, r)
+    }
+    val activity = ctx as? Activity
+    Page("Your $year", onBack = { nav.back() }) { pad ->
+        Column(
+            Modifier.fillMaxWidth().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.height(480.dp).aspectRatio(9f / 16f),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    val b = bmp
+                    if (b == null) LoadingIndicator()
+                    else Image(b.asImageBitmap(), contentDescription = "Your year in film", contentScale = ContentScale.Fit, modifier = Modifier.clip(RoundedCornerShape(20.dp)))
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = { val b = bmp; if (b != null && activity != null) scope.launch { Story.toInstagram(activity, b) } },
+                enabled = bmp != null && activity != null,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) { Text("Instagram story") }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    onClick = { val b = bmp; if (b != null && activity != null) scope.launch { Story.share(activity, b) } },
+                    enabled = bmp != null && activity != null,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Share")
+                }
+                FilledTonalButton(
+                    onClick = { val b = bmp; if (b != null) scope.launch { nav.toast(if (Story.save(ctx, b, "My year in film $year")) "Saved to Pictures/Rivedi" else "Couldn't save") } },
+                    enabled = bmp != null,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Rounded.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Save")
+                }
+            }
+        }
+    }
+}
+
