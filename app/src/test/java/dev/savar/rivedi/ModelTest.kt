@@ -684,6 +684,32 @@ class ModelTest {
         assertEquals("", Fmt.compactFacts(Title(id = "f", kind = Kind.MOVIE, name = "F")))
     }
 
+    @Test fun linesRoundTripAndSurviveRefresh() {
+        val t = Title(id = "wd:Q1", kind = Kind.MOVIE, name = "Interstellar", lines = listOf(Line(id = "a", text = "Do not go gentle", who = "Brand", createdAt = 5)))
+        val back = Title.fromJson(t.toJson())
+        assertEquals(t.lines, back.lines)
+        // Older titles have no lines.
+        assertEquals(emptyList<Line>(), Title.fromJson(t.toJson().apply { remove("lines") }).lines)
+        // A details refresh (a fresh Title from the network) keeps the lines you kept.
+        Store.seed(listOf(t), emptyList())
+        Store.putTitle(t.copy(lines = emptyList(), runtime = 169))
+        assertEquals(1, Store.title("wd:Q1")!!.lines.size)
+        Store.saveLine("wd:Q1", Line(id = "b", text = "Second", createdAt = 9))
+        assertEquals(listOf("b", "a"), Store.lines().map { it.second.id })
+        Store.deleteLine("wd:Q1", "a")
+        assertEquals(listOf("b"), Store.title("wd:Q1")!!.lines.map { it.id })
+    }
+
+    @Test fun criticsSortTheList() {
+        val a = Title(id = "a", kind = Kind.MOVIE, name = "A", scores = listOf(Score("Metacritic", "100"), Score("Rotten Tomatoes", "97%")))
+        val b = Title(id = "b", kind = Kind.MOVIE, name = "B", scores = listOf(Score("Metacritic", "79/100")))
+        val c = Title(id = "c", kind = Kind.MOVIE, name = "C")
+        assertEquals(100, Critics.meta(a)); assertEquals(79, Critics.meta(b)); assertEquals(97, Critics.tomatoes(a)); assertEquals(null, Critics.meta(c))
+        assertEquals(listOf("a", "b", "c"), sorted(listOf(c, b, a), ListSort.META).map { it.id })
+        assertEquals(listOf("a", "b", "c"), sortFound(listOf(c, b, a).map { Found(it, false, null) }, ExploreSort.META).map { it.title.id })
+        assertEquals(listOf("a", "b", "c"), sortFound(listOf(c, a, b).map { Found(it, false, null) }, ExploreSort.TOMATOES).map { it.title.id }.let { listOf(it[0]) + it.drop(1).sorted() })
+    }
+
     @Test fun whyRoundTrips() {
         val w = Watch(id = "w", titleId = "t", thoughts = "Loved it", why = "The score carries the last hour")
         val back = Watch.fromJson(w.toJson())

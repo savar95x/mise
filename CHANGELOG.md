@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.38.0] - 2026-12-11
+Tabs are now **Diary · Watchlist · Lines**.
+- **Explore folded into the Watchlist.** A switch at the top picks **List** (the watchlist as it was: search,
+  sort, Compact / List / Grid / Large, pinning, long-press menu, Add) or **Tonight** (what Explore was: the stage,
+  moods, Surprise me, Stage / Grid). Nothing from either was dropped, and the mode you leave it in is remembered.
+- **Sort by the critics:** IMDb, Metascore and Rotten Tomatoes in both modes. Titles without that score go last.
+  Tonight also sorts by release, length and title, and the stage turns in that order.
+- **Tonight's filters page now holds everything except moods:** Not seen / Seen / Seen or not, films or shows,
+  time you have, and decades. One "Filters · n" chip says how many are on.
+- **Lines**, a new tab for the lines you keep from films:
+  - One line sits in the spotlight in a serif; shuffle for another. Below it are all your lines, newest first.
+  - Search them; tap a line to open its film; hold a line to edit or delete it.
+  - Add one from the tab (pick the film first) or from any title's ⋮ menu. Each line has its words, who said it,
+    and an optional note on where.
+  - A title's page lists its lines under your watches.
+  - Lines sync with the title and go into the analysis export.
+
 ## [0.37.0] - 2026-12-10
 - **Why this score:** a new field under the scores when you log, for what earned the number and what held it back.
   It shows on the watch card as its own part, is searchable in the Diary, and goes into the analysis export

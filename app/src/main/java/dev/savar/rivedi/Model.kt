@@ -9,6 +9,37 @@ import java.util.UUID
 
 data class Score(val source: String, val value: String)
 
+/**
+ * A line from a film you want to keep (0.38): the words, who said them (optional), a note on where (optional).
+ * Kept on the [Title], so they sync with it; typed by you, never fetched (lines from the web would spoil).
+ */
+data class Line(
+    val id: String = UUID.randomUUID().toString(),
+    val text: String,
+    val who: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("text", text).put("who", who).put("note", note).put("createdAt", createdAt)
+
+    companion object {
+        fun fromJson(o: JSONObject) = Line(
+            id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
+            text = o.optString("text"),
+            who = o.optString("who"),
+            note = o.optString("note"),
+            createdAt = o.optLong("createdAt"),
+        )
+    }
+}
+
+/** Critics' numbers as numbers, for sorting (0.38): IMDb 0–10, Metascore and the Tomatometer 0–100. */
+object Critics {
+    fun imdb(t: Title): Double? = Imdb.rating(t.imdb)?.toDoubleOrNull()
+    fun meta(t: Title): Int? = t.scores.firstOrNull { it.source == "Metacritic" }?.value?.substringBefore("/")?.trim()?.toIntOrNull()
+    fun tomatoes(t: Title): Int? = t.scores.firstOrNull { it.source == "Rotten Tomatoes" }?.value?.trim()?.removeSuffix("%")?.toIntOrNull()
+}
+
 enum class Kind(val label: String, val plural: String) { MOVIE("Film", "Films"), TV("Show", "Shows") }
 
 /**
@@ -194,6 +225,7 @@ data class Title(
     val countries: List<String> = emptyList(),
     val languages: List<String> = emptyList(),
     val people: List<String> = emptyList(), // Wikidata ids, "Q25191"
+    val lines: List<Line> = emptyList(), // lines you kept from it (0.38), oldest first
     val detailsAt: Long = 0, // when details were last fetched; 0 = before 0.4.2, refresh once
     val detailsV: Int = 0, // which Wiki.DETAILS_V fetched them; older ones refresh once
     val updatedAt: Long = System.currentTimeMillis(),
@@ -209,6 +241,7 @@ data class Title(
         .put("scores", JSONArray(scores.map { JSONObject().put("source", it.source).put("value", it.value) }))
         .put("trailer", trailer).put("imdb", imdb).put("released", released).put("detailsAt", detailsAt).put("detailsV", detailsV)
         .put("countries", JSONArray(countries)).put("languages", JSONArray(languages)).put("people", JSONArray(people))
+        .put("lines", JSONArray(lines.map { it.toJson() }))
         .put("v", FORMAT).put("updatedAt", updatedAt).put("deleted", deleted)
 
     companion object {
@@ -237,6 +270,7 @@ data class Title(
             countries = o.optJSONArray("countries")?.strings() ?: emptyList(),
             languages = o.optJSONArray("languages")?.strings() ?: emptyList(),
             people = o.optJSONArray("people")?.strings() ?: emptyList(),
+            lines = o.optJSONArray("lines").mapObjects { Line.fromJson(it) }.filter { it.text.isNotBlank() },
             detailsAt = o.optLong("detailsAt"),
             detailsV = o.optInt("detailsV"),
             updatedAt = o.optLong("updatedAt"),

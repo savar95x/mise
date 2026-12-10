@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.AutoStories
@@ -74,7 +76,8 @@ class RivediApp : Application() {
 enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     DIARY("Diary", Icons.Outlined.AutoStories, Icons.Rounded.AutoStories),
     WATCHLIST("Watchlist", Icons.Outlined.BookmarkBorder, Icons.Rounded.Bookmark),
-    EXPLORE("Explore", Icons.Outlined.Explore, Icons.Rounded.Explore),
+    // Explore folded into the Watchlist in 0.38 (its Tonight mode); the third tab is Lines.
+    LINES("Lines", Icons.Outlined.FormatQuote, Icons.Rounded.FormatQuote),
 }
 
 /** Full-screen pages that open over the tabs. */
@@ -87,6 +90,7 @@ sealed interface Route {
     /** Settings left the tab bar in 0.25: it opens from the ⋮ at the top of each tab. */
     data object SettingsPage : Route
     data object ExploreFilters : Route
+    data object PickForLine : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -213,8 +217,8 @@ fun RivediRoot(
                             AnimatedContent(tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
                                 when (t) {
                                     Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })
-                                    Tab.WATCHLIST -> WatchlistScreen(onAdd = { search = SearchFor.WATCHLIST }, onPast = { search = SearchFor.PAST })
-                                    Tab.EXPLORE -> ExploreScreen(onPast = { search = SearchFor.PAST })
+                                    Tab.WATCHLIST -> WatchlistTab(onAdd = { search = SearchFor.WATCHLIST }, onPast = { search = SearchFor.PAST })
+                                    Tab.LINES -> LinesScreen(onPast = { search = SearchFor.PAST })
                                 }
                             }
                         }
@@ -239,6 +243,7 @@ fun RivediRoot(
                                 Route.WatchingPage -> WatchingScreen()
                                 Route.SettingsPage -> SettingsScreen(onBack = { nav.back() })
                                 Route.ExploreFilters -> ExploreFiltersPage()
+                                Route.PickForLine -> PickForLinePage()
                             }
                         }
                     }

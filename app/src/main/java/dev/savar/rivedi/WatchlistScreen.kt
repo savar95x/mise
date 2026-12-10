@@ -82,7 +82,15 @@ enum class ListSort(val label: String, val short: String) {
     YEAR_NEW("Newest release", "Newest"),
     YEAR_OLD("Oldest release", "Oldest"),
     SHORTEST("Shortest first", "Shortest"),
+    // Critics (0.38). Titles without the score go to the end; Metascore and the Tomatometer only exist once a
+    // title's details have been fetched.
+    IMDB("IMDb rating", "IMDb"),
+    META("Metascore", "Metascore"),
+    TOMATOES("Rotten Tomatoes", "Tomatoes"),
 }
+
+/** The Watchlist's two modes (0.38, when Explore folded into it): the list itself, and Tonight, for choosing. */
+enum class WatchMode(val label: String) { LIST("List"), TONIGHT("Tonight") }
 
 /**
  * How the watchlist is laid out: one line per title (Compact, the default: a watchlist is a herd that only grows),
@@ -103,6 +111,7 @@ object WatchlistPrefs {
         private set
     var view by mutableStateOf(ListView.LIST)
         private set
+    var mode by mutableStateOf(WatchMode.LIST)
     private var loaded = false
 
     fun load(ctx: Context) {
@@ -112,6 +121,12 @@ object WatchlistPrefs {
         sort = ListSort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: ListSort.ADDED_NEW
         // Posters by default (0.24): on a watchlist you need them to remember what a film is. "layout" since 0.23.
         view = ListView.entries.firstOrNull { it.name == p.getString("layout", null) } ?: ListView.LIST
+        mode = WatchMode.entries.firstOrNull { it.name == p.getString("mode", null) } ?: WatchMode.LIST
+    }
+
+    fun setMode(ctx: Context, m: WatchMode) {
+        mode = m
+        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("mode", m.name).apply()
     }
 
     fun set(ctx: Context, sort: ListSort = this.sort, view: ListView = this.view) {
@@ -156,6 +171,9 @@ internal fun sorted(titles: List<Title>, sort: ListSort): List<Title> {
         ListSort.YEAR_NEW -> byName.sortedByDescending { it.year ?: Int.MIN_VALUE }
         ListSort.YEAR_OLD -> byName.sortedBy { it.year ?: Int.MAX_VALUE }
         ListSort.SHORTEST -> byName.sortedBy { it.runtime ?: Int.MAX_VALUE }
+        ListSort.IMDB -> byName.sortedByDescending { Critics.imdb(it) ?: -1.0 }
+        ListSort.META -> byName.sortedByDescending { Critics.meta(it) ?: -1 }
+        ListSort.TOMATOES -> byName.sortedByDescending { Critics.tomatoes(it) ?: -1 }
     }
 }
 
@@ -194,7 +212,7 @@ internal fun monthHeading(at: Long?, today: LocalDate): String {
 }
 
 @Composable
-fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
+fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit, header: @Composable () -> Unit = {}) {
     val ctx = LocalContext.current
     remember { WatchlistPrefs.load(ctx) }
     val view = WatchlistPrefs.view
@@ -217,6 +235,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                 ) {
                     val ix = Indexer(this)
                     marks.marks = ix.marks
+                    ix.item("mode") { header() }
                     if (all.isEmpty()) {
                         ix.item("empty") {
                             Empty(

@@ -207,6 +207,8 @@ object Store {
             watchlistAt = if (old != null && !old.deleted) old.watchlistAt else t.watchlistAt,
             pinnedAt = if (old != null && !old.deleted) old.pinnedAt else t.pinnedAt,
             note = if (old != null && !old.deleted) old.note else t.note,
+            // Lines are yours, not the source's: a details refresh never touches them.
+            lines = if (old != null && !old.deleted) old.lines else t.lines,
             updatedAt = System.currentTimeMillis(),
             deleted = false,
         )
@@ -229,6 +231,26 @@ object Store {
         titles = titles + (id to t.copy(pinnedAt = if (on) System.currentTimeMillis() else null, updatedAt = System.currentTimeMillis()))
         changed()
     }
+
+    /** Adds a line to a title, or replaces the one with the same id. */
+    fun saveLine(titleId: String, line: Line) {
+        val t = titles[titleId] ?: return
+        val i = t.lines.indexOfFirst { it.id == line.id }
+        val lines = if (i < 0) t.lines + line else t.lines.toMutableList().also { it[i] = line }
+        titles = titles + (titleId to t.copy(lines = lines, updatedAt = System.currentTimeMillis()))
+        changed()
+    }
+
+    fun deleteLine(titleId: String, lineId: String) {
+        val t = titles[titleId] ?: return
+        if (t.lines.none { it.id == lineId }) return
+        titles = titles + (titleId to t.copy(lines = t.lines.filterNot { it.id == lineId }, updatedAt = System.currentTimeMillis()))
+        changed()
+    }
+
+    /** Every line you've kept, newest first, with its title. */
+    fun lines(): List<Pair<Title, Line>> =
+        titles.values.filter { !it.deleted }.flatMap { t -> t.lines.map { t to it } }.sortedByDescending { it.second.createdAt }
 
     fun setNote(id: String, note: String) {
         val t = titles[id] ?: return

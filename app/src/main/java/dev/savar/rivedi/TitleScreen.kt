@@ -79,6 +79,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
@@ -218,6 +219,24 @@ fun TitleScreen(id: String) {
             }
         }
 
+        // Lines you kept from it (0.38), in a serif like the Lines tab, where they're edited.
+        if (t.lines.isNotEmpty()) {
+            item { SectionTitle(if (t.lines.size == 1) "A line you kept" else "Lines you kept · ${t.lines.size}") }
+            items(t.lines.asReversed(), key = { "line:" + it.id }) { l ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
+                ) {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                        Text("“" + l.text + "”", style = MaterialTheme.typography.bodyLarge, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                        val by = listOfNotNull(l.who.ifBlank { null }?.let { "— $it" }, l.note.ifBlank { null }).joinToString(" · ")
+                        if (by.isNotBlank()) Text(by, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+            }
+        }
+
         item { Spacer(Modifier.height(32.dp)) }
         item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
     }
@@ -323,6 +342,8 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
     val scope = rememberCoroutineScope()
     var invite by remember { mutableStateOf(false) }
     if (invite) InviteSheet(t) { invite = false }
+    var addLine by remember { mutableStateOf(false) }
+    if (addLine) LineDialog(t, null, onDismiss = { addLine = false }) { Store.saveLine(t.id, it); addLine = false }
     var menu by remember { mutableStateOf(false) }
     val surface = MaterialTheme.colorScheme.surface
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -378,6 +399,11 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
                         onClick = { menu = false; openUrl(ctx, "https://en.wikipedia.org/wiki/" + Uri.encode(t.wiki.replace(' ', '_'))) },
                     )
                 }
+                DropdownMenuItem(
+                    text = { Text("Add a line") },
+                    leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) },
+                    onClick = { menu = false; addLine = true },
+                )
                 DropdownMenuItem(
                     text = { Text("Remove from Rivedi") },
                     leadingIcon = { Icon(Icons.Rounded.Delete, null) },

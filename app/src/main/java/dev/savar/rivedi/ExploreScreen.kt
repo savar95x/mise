@@ -48,6 +48,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -102,6 +103,26 @@ enum class ExploreView(val label: String, val icon: androidx.compose.ui.graphics
     STAGE("Stage", Icons.Rounded.ViewCarousel), GRID("Grid", Icons.Rounded.GridView),
 }
 
+/**
+ * Tonight's order around the stage (0.38). [MINE] is the library's own: unseen first in watchlist order (pinned on
+ * top), then seen by your score. Critics' sorts put titles without that score last.
+ */
+enum class ExploreSort(val label: String) {
+    MINE("Your order"), IMDB("IMDb"), META("Metascore"), TOMATOES("Tomatoes"),
+    NEWEST("Newest"), OLDEST("Oldest"), SHORTEST("Shortest"), TITLE("A–Z"),
+}
+
+internal fun sortFound(list: List<Found>, sort: ExploreSort): List<Found> = when (sort) {
+    ExploreSort.MINE -> list
+    ExploreSort.IMDB -> list.sortedByDescending { Critics.imdb(it.title) ?: -1.0 }
+    ExploreSort.META -> list.sortedByDescending { Critics.meta(it.title) ?: -1 }
+    ExploreSort.TOMATOES -> list.sortedByDescending { Critics.tomatoes(it.title) ?: -1 }
+    ExploreSort.NEWEST -> list.sortedByDescending { it.title.year ?: Int.MIN_VALUE }
+    ExploreSort.OLDEST -> list.sortedBy { it.title.year ?: Int.MAX_VALUE }
+    ExploreSort.SHORTEST -> list.sortedBy { it.title.runtime ?: Int.MAX_VALUE }
+    ExploreSort.TITLE -> list.sortedBy { sortName(it.title.name) }
+}
+
 /** The lengths the time slider stops at; the last stop (null) is "any length". */
 internal val TIME_STOPS: List<Int?> = listOf(90, 120, 150, 180, null)
 
@@ -119,6 +140,7 @@ object ExplorePrefs {
     /** Release decades by their first year (1990 = the 1990s); empty is any. */
     var decades by mutableStateOf<Set<Int>>(emptySet())
     var view by mutableStateOf(ExploreView.STAGE)
+    var sort by mutableStateOf(ExploreSort.MINE)
     fun reset() { query = ""; seen = Seen.NOT_SEEN; kind = null; genres = emptySet(); stop = TIME_STOPS.lastIndex; decades = emptySet() }
 }
 
@@ -210,7 +232,7 @@ internal fun hours(min: Int): String = if (min % 60 == 0) "${min / 60}h" else "$
  * reloads. Surprise me spins it. The grid view lays the same titles out flat.
  */
 @Composable
-fun ExploreScreen(onPast: () -> Unit) {
+fun ExploreScreen(onPast: () -> Unit, header: @Composable () -> Unit = {}) {
     val nav = LocalNav.current
     val diary = Store.diary()
     val headline = Store.settings.headline?.id
@@ -225,22 +247,24 @@ fun ExploreScreen(onPast: () -> Unit) {
             .sortedByDescending { it.count }
     }
     // Everything the choices leave, before the search; the search bar counts these, and searches only these.
-    val narrowed = remember(all, p.seen, p.kind, p.genres, minutes, p.decades) { explore(all, p.seen, p.genres, minutes, "", p.kind, p.decades) }
+    val narrowed = remember(all, p.seen, p.kind, p.genres, minutes, p.decades, p.sort) { sortFound(explore(all, p.seen, p.genres, minutes, "", p.kind, p.decades), p.sort) }
     val shown = remember(narrowed, p.query) { if (p.query.isBlank()) narrowed else explore(narrowed, Seen.ALL, emptySet(), null, p.query) }
     val stage = p.view == ExploreView.STAGE
 
-    Page("Explore", actions = { TabMenu(onPast) }) { pad ->
+    // Explore lives in the Watchlist since 0.38, as its Tonight mode (the owner found two tabs over one list redundant).
+    Page("Watchlist", actions = { TabMenu(onPast) }) { pad ->
         val list = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
             state = list,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
         ) {
+            item("mode") { header() }
             if (all.isEmpty()) {
                 item("empty") {
                     Empty(
                         Icons.Rounded.Explore,
-                        "Nothing to explore yet",
+                        "Nothing to choose from yet",
                         "Everything you save or log lands here, to browse by mood and by how long you have.",
                         "Add past watches",
                         onPast,
@@ -252,7 +276,7 @@ fun ExploreScreen(onPast: () -> Unit) {
                 SearchField(
                     p.query, { p.query = it }, "Search ${narrowed.size} " + if (narrowed.size == 1) "title" else "titles", Modifier.padding(top = 4.dp, bottom = 8.dp),
                     options = { close -> ExploreOptions(close) },
-                    optionsLabel = p.view.label,
+                    optionsLabel = if (p.sort == ExploreSort.MINE) p.view.label else p.sort.label,
                 )
             }
             item("chips") { Choices() }
@@ -327,14 +351,38 @@ fun ExploreFiltersPage() {
     val recent = eras.take(6)
     val older = eras.drop(6).toSet()
     val n = remember(all, p.seen, p.kind, p.genres, minutes, p.decades, p.query) { explore(all, p.seen, p.genres, minutes, p.query, p.kind, p.decades).size }
-    val any = p.stop != TIME_STOPS.lastIndex || p.decades.isNotEmpty()
+    val any = p.seen != Seen.NOT_SEEN || p.kind != null || p.stop != TIME_STOPS.lastIndex || p.decades.isNotEmpty()
     Page(
         "Filters",
         onBack = { nav.back() },
-        actions = { if (any) TextButton(onClick = { p.stop = TIME_STOPS.lastIndex; p.decades = emptySet() }) { Text("Reset") } },
+        actions = {
+            if (any) TextButton(onClick = { p.seen = Seen.NOT_SEEN; p.kind = null; p.stop = TIME_STOPS.lastIndex; p.decades = emptySet() }) { Text("Reset") }
+        },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            Column(Modifier.weight(1f).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                Column {
+                    FilterHead("Show")
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // "Seen" is for picking a rewatch; the Diary holds everything you've watched.
+                        Seen.entries.forEach { o -> FilterChip(selected = p.seen == o, onClick = { p.seen = o }, label = { Text(o.label) }) }
+                    }
+                }
+                Column {
+                    FilterHead("Films or shows")
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf<Kind?>(null, Kind.MOVIE, Kind.TV).forEach { k ->
+                            FilterChip(
+                                selected = p.kind == k,
+                                onClick = { p.kind = k },
+                                label = { Text(when (k) { null -> "Both"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) },
+                            )
+                        }
+                    }
+                }
                 if (p.kind != Kind.TV) {
                     Column {
                         FilterHead("Time you have")
@@ -378,7 +426,10 @@ private fun FilterHead(text: String) =
 /** The view, in the menu at the end of Explore's search bar, like the other tabs' sort and view. */
 @Composable
 private fun ColumnScope.ExploreOptions(close: () -> Unit) {
-    OptionsPanel(emptyList(), 0, {}, ExploreView.entries.map { it.icon to it.label }, ExplorePrefs.view.ordinal) { ExplorePrefs.view = ExploreView.entries[it] }
+    OptionsPanel(
+        ExploreSort.entries.map { it.label }, ExplorePrefs.sort.ordinal, { ExplorePrefs.sort = ExploreSort.entries[it] },
+        ExploreView.entries.map { it.icon to it.label }, ExplorePrefs.view.ordinal, { ExplorePrefs.view = ExploreView.entries[it] },
+    )
 }
 
 /**
@@ -393,17 +444,11 @@ private fun Choices() {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MenuChip(p.seen.label, p.seen != Seen.ALL, Seen.entries.map { it.label to { p.seen = it } }, Seen.entries.indexOf(p.seen))
-        val kinds = listOf<Kind?>(null, Kind.MOVIE, Kind.TV)
-        MenuChip(
-            when (p.kind) { null -> "Films & shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" },
-            p.kind != null,
-            kinds.map { k -> (when (k) { null -> "Films & shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) to { p.kind = k } },
-            kinds.indexOf(p.kind),
-        )
-        // Time and years live on their own page (0.29: the owner wanted no sliders on Explore); this chip says how many are set.
+        // Everything but the moods lives on the Filters page (0.38: seen-or-not and films-or-shows moved there too);
+        // this chip says how many are narrowing.
         val nav = LocalNav.current
-        val set = (if (p.stop != TIME_STOPS.lastIndex && p.kind != Kind.TV) 1 else 0) + (if (p.decades.isNotEmpty()) 1 else 0)
+        val set = (if (p.seen != Seen.NOT_SEEN) 1 else 0) + (if (p.kind != null) 1 else 0) +
+            (if (p.stop != TIME_STOPS.lastIndex && p.kind != Kind.TV) 1 else 0) + (if (p.decades.isNotEmpty()) 1 else 0)
         FilterChip(
             selected = set > 0,
             onClick = { nav.open(Route.ExploreFilters) },

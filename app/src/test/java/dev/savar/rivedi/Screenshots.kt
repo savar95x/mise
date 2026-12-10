@@ -117,26 +117,45 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
     fun bigExplore() {
-        big(); ExplorePrefs.reset()
-        shot("big_explore_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.EXPLORE) }
-        done()
+        big(); ExplorePrefs.reset(); WatchlistPrefs.load(ctx); WatchlistPrefs.setMode(ctx, WatchMode.TONIGHT)
+        shot("big_explore_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        WatchlistPrefs.setMode(ctx, WatchMode.LIST); done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
     fun bigExplorePicked() {
-        big(); ExplorePrefs.reset()
+        big(); ExplorePrefs.reset(); WatchlistPrefs.load(ctx); WatchlistPrefs.setMode(ctx, WatchMode.TONIGHT)
         ExplorePrefs.seen = Seen.ALL; ExplorePrefs.genres = setOf("Crime", "Sci-fi"); ExplorePrefs.stop = 2; ExplorePrefs.decades = setOf(1990, 2000)
-        shot("big_explore_picked_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.EXPLORE) }
-        ExplorePrefs.reset(); done()
+        shot("big_explore_picked_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        ExplorePrefs.reset(); WatchlistPrefs.setMode(ctx, WatchMode.LIST); done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
     fun bigExploreGrid() {
-        big(); ExplorePrefs.reset(); ExplorePrefs.view = ExploreView.GRID; ExplorePrefs.kind = Kind.MOVIE
-        shot("big_explore_grid_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.EXPLORE) }
-        ExplorePrefs.reset(); ExplorePrefs.view = ExploreView.STAGE; done()
+        big(); ExplorePrefs.reset(); WatchlistPrefs.load(ctx); WatchlistPrefs.setMode(ctx, WatchMode.TONIGHT)
+        ExplorePrefs.view = ExploreView.GRID; ExplorePrefs.kind = Kind.MOVIE; ExplorePrefs.sort = ExploreSort.TITLE
+        shot("big_explore_grid_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        ExplorePrefs.reset(); ExplorePrefs.view = ExploreView.STAGE; ExplorePrefs.sort = ExploreSort.MINE; WatchlistPrefs.setMode(ctx, WatchMode.LIST); done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
+    fun bigLines() {
+        big()
+        // A few kept lines across the fixtures' films (placeholder words, not real quotes).
+        Fixtures.bigSeen.take(4).forEachIndexed { i, t ->
+            Store.saveLine(t.id, Line(id = "l$i", text = "A line kept from ${t.name}, number ${i + 1}, long enough to wrap onto a second line.", who = if (i % 2 == 0) "Someone" else "", note = if (i == 1) "The last scene" else "", createdAt = 1_700_000_000_000L + i))
+        }
+        shot("big_lines_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.LINES) }
+        done()
+    }
+
+    @Test fun linesEmpty() {
+        big()
+        shot("lines_empty_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.LINES) }
+        done()
     }
 
     @Test fun bigExploreFilters() {
