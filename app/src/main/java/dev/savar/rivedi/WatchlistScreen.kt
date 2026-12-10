@@ -224,7 +224,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
         // Tonight opens as its own page (0.42: the List | Tonight switch is gone); back returns here.
         Page("Watchlist", actions = {
             if (all.isNotEmpty()) {
-                FilledTonalButton(onClick = { nav.open(Route.Tonight) }, contentPadding = PaddingValues(start = 12.dp, end = 16.dp), modifier = Modifier.height(36.dp)) {
+                FilledTonalButton(onClick = { ExplorePrefs.pool = Pool.UNSEEN; nav.open(Route.Tonight) }, contentPadding = PaddingValues(start = 12.dp, end = 16.dp), modifier = Modifier.height(36.dp)) {
                     Icon(Icons.Rounded.Theaters, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Tonight")

@@ -154,6 +154,24 @@ class Screenshots {
         ExplorePrefs.reset(); done()
     }
 
+    /** Tonight with seen titles (0.47): by your score, coral badges, "Seen · 9.4 · last watched …", Log a rewatch. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigTonightSeen() {
+        big(); ExplorePrefs.reset(); ExplorePrefs.pool = Pool.SEEN
+        shot("big_tonight_seen_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.Tonight) }
+        ExplorePrefs.reset(); done()
+    }
+
+    /** Both, in the light coral scheme: seen titles by score first, then unseen. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigTonightSeenLight() {
+        big(); ExplorePrefs.reset(); ExplorePrefs.pool = Pool.BOTH
+        shot("big_tonight_both_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.Tonight) }
+        ExplorePrefs.reset(); done()
+    }
+
     /** Rewind (0.40): on this day (a watch two years ago today), the lines deck, your numbers, by year. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")

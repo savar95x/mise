@@ -37,6 +37,9 @@ object ThemePrefs {
         private set
     var mode by mutableStateOf(ThemeMode.SYSTEM)
         private set
+    /** Use the wallpaper's colours (dynamic colour, Android 12+) for the frame instead of Rivedi's own (0.47; off). */
+    var wallpaper by mutableStateOf(false)
+        private set
     private var loaded = false
 
     private fun p(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
@@ -46,6 +49,12 @@ object ThemePrefs {
         loaded = true
         pureBlack = p(ctx).getBoolean("pure_black", false)
         mode = ThemeMode.entries.firstOrNull { it.name == p(ctx).getString("theme", null) } ?: ThemeMode.SYSTEM
+        wallpaper = p(ctx).getBoolean("wallpaper", false)
+    }
+
+    fun setWallpaper(ctx: Context, on: Boolean) {
+        wallpaper = on
+        p(ctx).edit().putBoolean("wallpaper", on).apply()
     }
 
     fun setPureBlack(ctx: Context, on: Boolean) {
@@ -59,12 +68,101 @@ object ThemePrefs {
     }
 
     /** Screenshots only. */
-    fun force(mode: ThemeMode, pureBlack: Boolean) {
+    fun force(mode: ThemeMode, pureBlack: Boolean, wallpaper: Boolean = false) {
         loaded = true
         this.mode = mode
         this.pureBlack = pureBlack
+        this.wallpaper = wallpaper
     }
 }
+
+/** Dynamic colour exists from Android 12. */
+fun supportsWallpaperColours(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+/*
+ * Rivedi's own Material 3 schemes (0.47), seeded from the story cards' coral (`Brand.Coral`, #E2957A, hue 45°):
+ * tonal ramps by CIE L* (Material's "tone") with Material 3's tone for every role. Primary at the coral's hue,
+ * secondary the same hue muted, tertiary an analogous warm gold, neutrals barely tinted so surfaces read warm
+ * (near-black in dark, off-white in light). Generated once and written out (scripts/scheme.py); don't hand-tweak
+ * single roles, regenerate.
+ */
+internal val CoralLight: ColorScheme = lightColorScheme(
+    primary = Color(0xFF8F4C35),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFDBCE),
+    onPrimaryContainer = Color(0xFF331200),
+    inversePrimary = Color(0xFFFFB59B),
+    secondary = Color(0xFF76574C),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFFFDBCF),
+    onSecondaryContainer = Color(0xFF2E1509),
+    tertiary = Color(0xFF616038),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE8E5B6),
+    onTertiaryContainer = Color(0xFF1E1C00),
+    background = Color(0xFFFFF8F6),
+    onBackground = Color(0xFF211A18),
+    surface = Color(0xFFFFF8F6),
+    onSurface = Color(0xFF211A18),
+    surfaceVariant = Color(0xFFF2DED8),
+    onSurfaceVariant = Color(0xFF53433E),
+    surfaceTint = Color(0xFF8F4C35),
+    inverseSurface = Color(0xFF362F2C),
+    inverseOnSurface = Color(0xFFF9EFEB),
+    error = Color(0xFFB12938),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD8),
+    onErrorContainer = Color(0xFF410004),
+    outline = Color(0xFF85736E),
+    outlineVariant = Color(0xFFD6C3BC),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFFFFF8F6),
+    surfaceContainer = Color(0xFFF6ECE8),
+    surfaceContainerHigh = Color(0xFFF0E6E3),
+    surfaceContainerHighest = Color(0xFFEAE0DD),
+    surfaceContainerLow = Color(0xFFFCF2EE),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFE2D8D5),
+)
+
+internal val CoralDark: ColorScheme = darkColorScheme(
+    primary = Color(0xFFFFB59B),
+    onPrimary = Color(0xFF581D08),
+    primaryContainer = Color(0xFF73341F),
+    onPrimaryContainer = Color(0xFFFFDBCE),
+    inversePrimary = Color(0xFF8F4C35),
+    secondary = Color(0xFFE4BFB2),
+    onSecondary = Color(0xFF452A20),
+    secondaryContainer = Color(0xFF5D4036),
+    onSecondaryContainer = Color(0xFFFFDBCF),
+    tertiary = Color(0xFFCBC99B),
+    onTertiary = Color(0xFF32320C),
+    tertiaryContainer = Color(0xFF494922),
+    onTertiaryContainer = Color(0xFFE8E5B6),
+    background = Color(0xFF19120F),
+    onBackground = Color(0xFFEAE0DD),
+    surface = Color(0xFF19120F),
+    onSurface = Color(0xFFEAE0DD),
+    surfaceVariant = Color(0xFF53433E),
+    onSurfaceVariant = Color(0xFFD6C3BC),
+    surfaceTint = Color(0xFFFFB59B),
+    inverseSurface = Color(0xFFEAE0DD),
+    inverseOnSurface = Color(0xFF362F2C),
+    error = Color(0xFFFFB3B0),
+    onError = Color(0xFF680016),
+    errorContainer = Color(0xFF920023),
+    onErrorContainer = Color(0xFFFFDAD8),
+    outline = Color(0xFF9F8D87),
+    outlineVariant = Color(0xFF53433E),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFF3F3835),
+    surfaceContainer = Color(0xFF251E1C),
+    surfaceContainerHigh = Color(0xFF302826),
+    surfaceContainerHighest = Color(0xFF3B3331),
+    surfaceContainerLow = Color(0xFF211A18),
+    surfaceContainerLowest = Color(0xFF150C08),
+    surfaceDim = Color(0xFF19120F),
+)
 
 /**
  * AMOLED variant of a dark scheme (same recipe as Aria, Minutia and Hiatus): page #000, raised containers pulled
@@ -107,10 +205,12 @@ fun RivediTheme(content: @Composable () -> Unit) {
     ThemePrefs.load(ctx)
     Fonts.load(ctx)
     val dark = isAppDark()
+    // Rivedi's own coral scheme by default, on every Android version (0.47). The wallpaper's colours only when asked,
+    // and only for the frame: the signature moments use `Brand` directly, so they stay coral either way.
     val base = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
+        ThemePrefs.wallpaper && supportsWallpaperColours() -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+        dark -> CoralDark
+        else -> CoralLight
     }
     val scheme = if (dark && ThemePrefs.pureBlack) base.pureBlack() else base
     val font = Fonts.fontFamily

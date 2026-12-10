@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Notifications
@@ -159,6 +160,12 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                         enabled = isAppDark(),
                         icon = Icons.Rounded.Contrast,
                     ) { ThemePrefs.setPureBlack(ctx, it) }
+                }
+                // Rivedi's own coral colours by default (0.47); the wallpaper's only for the frame, when asked.
+                if (supportsWallpaperColours()) {
+                    item {
+                        SwitchRow("Match wallpaper colours", ThemePrefs.wallpaper, icon = Icons.Rounded.Wallpaper) { ThemePrefs.setWallpaper(ctx, it) }
+                    }
                 }
                 item {
                     NavRow(Icons.Rounded.FontDownload, "Font", Fonts.family.ifBlank { "System default" }) { fontSheet = true }

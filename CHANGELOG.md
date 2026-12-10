@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.47.0] - 2026-12-11
+**Rivedi's own colours.**
+- A full Material 3 colour scheme from Rivedi's coral, light and dark: warm near-black surfaces in dark mode, warm
+  off-white in light, coral as the accent. It's the default on every Android version.
+- **Settings → Look → Match wallpaper colours** (off by default, Android 12+ only) switches the frame (bars,
+  surfaces, buttons, chips) to your wallpaper's colours. The signature moments stay coral either way: the mic and
+  recording view, the waveforms, Rewind's insight cards and the story cards. Pure black works with both.
+
+**Tonight can include films you've seen.**
+- A new chip next to Time and Films & shows: **Unseen** (default) · **Seen** · **Both**. Tonight opens on Unseen
+  every time. Seen means titles in your Diary; ones you're still watching count as unseen.
+- With seen titles in the pool, the stage runs by your score, highest first (Shuffle still spins it). Seen posters
+  wear your score as a coral badge, and the spotlight says "Seen · 9.4 · last watched Dec 2026". The main action
+  for a seen title is **Log a rewatch**.
+- Mood tiles, their counts and their cover posters follow the pool. Time and genre work the same for seen titles.
+
 ## [0.46.0] - 2026-12-11
 - **Your year in film:** a story card in the placard style (cream paper, the serif, coral), from the year page's
   **Share your year** button. It shows the films and shows you watched, hours of film, your top-rated title with its

@@ -1,5 +1,6 @@
 package dev.savar.rivedi
 
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.MilitaryTech
@@ -135,17 +136,25 @@ enum class TimeFit(val label: String) {
  * owner's trim) that's all there is: time, films or shows, moods, and the search. No views, sorts, years, seen
  * filter or score bands: the stage runs in your order, and Shuffle spins it.
  */
+/** Which titles Tonight picks from (0.47): unseen (the default, every time), seen ones for a rewatch, or both. */
+enum class Pool(val label: String) { UNSEEN("Unseen"), SEEN("Seen"), BOTH("Both") }
+
 object ExplorePrefs {
     var query by mutableStateOf("")
+    /** Not remembered: Tonight opens on Unseen every time, because finding something new is still the main job. */
+    var pool by mutableStateOf(Pool.UNSEEN)
     /** Films or shows; null is both. */
     var kind by mutableStateOf<Kind?>(null)
     var genres by mutableStateOf<Set<String>>(emptySet())
     var time by mutableStateOf(TimeFit.ANY)
-    fun reset() { query = ""; kind = null; genres = emptySet(); time = TimeFit.ANY }
+    fun reset() { query = ""; kind = null; genres = emptySet(); time = TimeFit.ANY; pool = Pool.UNSEEN }
 }
 
-/** One title in Tonight: whether it's seen, and its headline score from the latest watch that has one. */
-internal data class Found(val title: Title, val seen: Boolean, val score: Int?)
+/**
+ * One title in Tonight: whether it's seen, its headline score from the latest watch that has one, and its latest
+ * finished watch (for "last watched").
+ */
+internal data class Found(val title: Title, val seen: Boolean, val score: Int?, val last: Watch? = null)
 
 /**
  * Your library: everything on the watchlist and everything you've logged, nothing from the internet. A title counts
@@ -157,7 +166,7 @@ internal fun library(titles: Collection<Title>, diary: List<Watch>, headline: St
     return titles.asSequence().filter { !it.deleted && (it.onWatchlist || byTitle.containsKey(it.id)) }.map { t ->
         val ws = byTitle[t.id].orEmpty()
         val score = headline?.let { h -> ws.firstNotNullOfOrNull { it.scores[h] } } // the diary comes newest first
-        Found(t, ws.any { !it.watching }, score)
+        Found(t, ws.any { !it.watching }, score, ws.firstOrNull { !it.watching })
     }.sortedWith(
         compareBy<Found> { it.seen }
             .thenByDescending { if (it.seen) -1L else it.title.pinnedAt ?: -1L }
@@ -169,6 +178,16 @@ internal fun library(titles: Collection<Title>, diary: List<Watch>, headline: St
 
 /** What Tonight chooses from (0.41): unseen only, in your order (pinned first). */
 internal fun unseen(all: List<Found>): List<Found> = all.filter { !it.seen }
+
+/**
+ * The pool for [pool] (0.47). Unseen: your order, pinned first. Seen: your diary's titles by your score, highest
+ * first. Both: the same, seen by score first, then unseen in your order. A title you're still watching is unseen.
+ */
+internal fun pooled(all: List<Found>, pool: Pool): List<Found> = when (pool) {
+    Pool.UNSEEN -> all.filter { !it.seen }
+    Pool.SEEN -> all.filter { it.seen }.sortedByDescending { it.score ?: -1 }
+    Pool.BOTH -> all.filter { it.seen }.sortedByDescending { it.score ?: -1 } + all.filter { !it.seen }
+}
 
 /** Tonight's narrowing: films or shows, any of the picked moods, what fits the time, and the search. */
 internal fun explore(
@@ -285,8 +304,9 @@ fun ExploreScreen() {
     val nav = LocalNav.current
     val diary = Store.diary()
     val headline = Store.settings.headline?.id
-    val all = remember(Store.titles, diary, headline) { unseen(library(Store.titles.values, diary, headline)) }
     val p = ExplorePrefs
+    val lib = remember(Store.titles, diary, headline) { library(Store.titles.values, diary, headline) }
+    val all = remember(lib, p.pool) { pooled(lib, p.pool) }
     val time = if (p.kind == Kind.TV) TimeFit.ANY else p.time
     // The tiles follow films-or-shows and the time, so they never promise what can't show.
     val side = remember(all, p.kind, time) { explore(all, emptySet(), time, kind = p.kind) }
@@ -303,7 +323,7 @@ fun ExploreScreen() {
             state = list,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
         ) {
-            if (all.isEmpty()) {
+            if (lib.isEmpty()) {
                 item("empty") {
                     Empty(
                         Icons.Rounded.Explore,
@@ -358,6 +378,7 @@ private fun Choices() {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        MenuChip(p.pool.label, p.pool != Pool.UNSEEN, Pool.entries.map { o -> o.label to { p.pool = o } }, p.pool.ordinal)
         if (p.kind != Kind.TV) {
             MenuChip(
                 if (p.time == TimeFit.ANY) "Time" else p.time.label,
@@ -373,7 +394,7 @@ private fun Choices() {
             kinds.map { k -> (when (k) { null -> "Films & shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) to { p.kind = k } },
             kinds.indexOf(p.kind),
         )
-        val narrowing = p.kind != null || p.genres.isNotEmpty() || p.time != TimeFit.ANY || p.query.isNotBlank()
+        val narrowing = p.kind != null || p.genres.isNotEmpty() || p.time != TimeFit.ANY || p.query.isNotBlank() || p.pool != Pool.UNSEEN
         AnimatedVisibility(narrowing, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             TextButton(onClick = { p.reset() }) { Text("Reset") }
         }
@@ -492,6 +513,12 @@ private fun Stage(shown: List<Found>) {
                                 if (page == pager.currentPage) nav.open(Route.TitlePage(f.title.id)) else scope.launch { pager.animateScrollToPage(page) }
                             },
                         )
+                        // Seen titles wear your score, in coral (0.47).
+                        if (f.seen && f.score != null) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).padding(10.dp).clip(CircleShape).background(Brand.Coral).padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) { Text(Scores.text(f.score), style = MaterialTheme.typography.labelLarge, color = Brand.Ink) }
+                        }
                     }
                 }
             }
@@ -504,7 +531,6 @@ private fun Stage(shown: List<Found>) {
                         if (sliding) "${pager.currentPage % n + 1} / $n" else listOfNotNull(
                             Fmt.years(f.title, short = true),
                             if (f.title.kind == Kind.MOVIE) Fmt.runtime(f.title.runtime) else f.title.seasons?.let { "$it season" + if (it == 1) "" else "s" },
-                            f.score?.let { "Rated " + Scores.text(it) },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -512,9 +538,28 @@ private fun Stage(shown: List<Found>) {
                         maxLines = 1,
                         modifier = Modifier.padding(top = 2.dp),
                     )
+                    if (f.seen && !sliding) {
+                        Text(
+                            listOfNotNull("Seen", f.score?.let(Scores::text), f.last?.takeIf { it.precision != Precision.UNKNOWN }?.let { "last watched " + lastWatched(it) }).joinToString(" · "),
+                            style = MaterialTheme.typography.labelLarge,
+                            // Coral text needs the deeper coral on the light scheme's off-white to stay readable.
+                            color = if (isAppDark()) Brand.Coral else Brand.CoralDeep,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.Center) {
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+                // A seen title's main action is a rewatch (0.47).
+                if (now.seen) {
+                    androidx.compose.material3.Button(onClick = { nav.open(Route.Log(now.title.id)) }) {
+                        Icon(Icons.Rounded.Replay, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Log a rewatch")
+                    }
+                }
                 FilledTonalButton(
                     onClick = {
                         // A real spin: at least once round (a few chambers for a big set), landing anywhere.
@@ -596,3 +641,8 @@ private fun Modifier.bleed(by: androidx.compose.ui.unit.Dp) = layout { m, c ->
     val p = m.measure(c.copy(minWidth = c.maxWidth + extra, maxWidth = c.maxWidth + extra))
     layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
 }
+
+/** "Dec 2026", or the year alone for a watch with only a year. */
+internal fun lastWatched(w: Watch): String =
+    if (w.precision == Precision.YEAR) w.date.year.toString()
+    else java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.getDefault()).format(w.date)

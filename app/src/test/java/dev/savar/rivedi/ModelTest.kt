@@ -1022,5 +1022,32 @@ class ModelTest {
         assertEquals("haunting", r.word)
         assertEquals(null, r.grew) // no Memorable scores
     }
+
+    // ---------- 0.47: Tonight's pool ----------
+
+    @Test fun tonightPools() {
+        val a = Title(id = "a", kind = Kind.MOVIE, name = "A", watchlistAt = 5)
+        val b = Title(id = "b", kind = Kind.MOVIE, name = "B", watchlistAt = 9, pinnedAt = 1)
+        val c = Title(id = "c", kind = Kind.MOVIE, name = "C")
+        val d = Title(id = "d", kind = Kind.MOVIE, name = "D")
+        val e = Title(id = "e", kind = Kind.TV, name = "E")
+        val diary = listOf(
+            Watch(id = "c1", titleId = "c", scores = mapOf("overall" to 70), day = 20_000),
+            Watch(id = "d1", titleId = "d", scores = mapOf("overall" to 94), day = 20_100),
+            Watch(id = "e1", titleId = "e", watching = true), // still watching: unseen
+        )
+        val lib = library(listOf(a, b, c, d, e), diary, "overall")
+        assertEquals(listOf("b", "a", "e"), pooled(lib, Pool.UNSEEN).map { it.title.id })
+        assertEquals(listOf("d", "c"), pooled(lib, Pool.SEEN).map { it.title.id }) // by your score
+        assertEquals(listOf("d", "c", "b", "a", "e"), pooled(lib, Pool.BOTH).map { it.title.id })
+        assertEquals("d1", pooled(lib, Pool.SEEN).first().last?.id)
+        // Moods follow the pool.
+        val drama = Title(id = "x", kind = Kind.MOVIE, name = "X", genres = listOf("drama film"), poster = "p")
+        val mlib = library(listOf(drama, a), listOf(Watch(id = "x1", titleId = "x", scores = mapOf("overall" to 80))), "overall")
+        assertEquals(emptyList<String>(), moods(pooled(mlib, Pool.UNSEEN)).map { it.genre })
+        assertEquals(listOf("Drama"), moods(pooled(mlib, Pool.SEEN)).map { it.genre })
+        assertTrue(lastWatched(Watch(titleId = "x", day = java.time.LocalDate.of(2026, 12, 3).toEpochDay())).endsWith("2026"))
+        assertEquals("2019", lastWatched(Watch(titleId = "x", day = java.time.LocalDate.of(2019, 1, 1).toEpochDay(), precision = Precision.YEAR)))
+    }
 }
 
