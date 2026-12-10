@@ -111,6 +111,10 @@ class Screenshots {
     fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS); shot("big_diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
     @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun bigDiaryPostersDate() { big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.POSTERS); shot("big_diary_posters_date_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+
+    @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
     fun bigExplore() {
         big(); ExplorePrefs.reset()

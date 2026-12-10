@@ -2,6 +2,7 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.ColumnScope
 import android.content.Context
@@ -333,26 +334,21 @@ private fun verdictLine(w: Watch, showTier: Boolean): String = Store.settings.he
 /** A paper-diary line: the day on the left, the title, the verdict on the right. */
 @Composable
 private fun CompactRow(t: Title, w: Watch, showTier: Boolean, onClick: () -> Unit) {
-    // Sorted by rating there's no month heading above, so the block carries the month and year too (0.28).
+    // Sorted by rating, the score leads (0.34: the owner found a full date in the block messy there): the score in
+    // the block on the left, where the day is when sorted by date, and the month it was watched, quiet, on the right.
     val byRating = !showTier
     val scheme = MaterialTheme.colorScheme
+    val v = verdictLine(w, showTier)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // A fixed block, everything centred in it, so every row is the same height and the title starts at the same
-        // place: the day over its weekday, or just the year ("2019"), or a dash when even that isn't known.
-        Box(Modifier.width(if (byRating) 56.dp else 48.dp).height(40.dp), contentAlignment = Alignment.Center) {
+        // place: the day over its weekday (or the score, by rating), or a dash when there's nothing to show.
+        Box(Modifier.width(48.dp).height(40.dp), contentAlignment = Alignment.Center) {
             when {
-                byRating && w.dated -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "${w.date.dayOfMonth} " + w.date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                    )
-                    Text(w.date.year.toString(), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                }
-                byRating && w.precision == Precision.YEAR -> Text(w.date.year.toString(), style = MaterialTheme.typography.titleSmall)
+                byRating && v.isNotBlank() -> Text(v, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.primary, maxLines = 1)
+                byRating -> Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
                 w.dated -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(w.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -361,7 +357,7 @@ private fun CompactRow(t: Title, w: Watch, showTier: Boolean, onClick: () -> Uni
                         color = scheme.onSurfaceVariant,
                     )
                 }
-                 else -> Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                else -> Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -372,28 +368,58 @@ private fun CompactRow(t: Title, w: Watch, showTier: Boolean, onClick: () -> Uni
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        val v = verdictLine(w, showTier)
-        if (v.isNotBlank()) {
+        val right = if (byRating) monthOf(w) else v
+        if (!right.isNullOrBlank()) {
             Spacer(Modifier.width(12.dp))
-            Text(v, style = MaterialTheme.typography.labelLarge, color = scheme.primary, maxLines = 1)
+            Text(
+                right,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (byRating) scheme.onSurfaceVariant else scheme.primary,
+                maxLines = 1,
+            )
         }
     }
 }
 
-/** A poster on the wall, with its verdict under it. */
+/** "Apr 2025" for a dated watch, "2025" when only the year is known, nothing otherwise. */
+internal fun monthOf(w: Watch): String? = when {
+    w.dated -> w.date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) + " " + w.date.year
+    w.precision == Precision.YEAR -> w.date.year.toString()
+    else -> null
+}
+
+/**
+ * A poster on the wall (0.34: the owner found the bare wall bland, and the 12 dp clip cut the date in the corner):
+ * the poster wears its score as a badge; under it, the title, and a quiet line saying when (the day when sorted by
+ * date, under its month heading; the month and year when sorted by rating).
+ */
 @Composable
 private fun PosterCell(t: Title, w: Watch, showTier: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) { Poster(t, maxWidth, corner = 12.dp, showName = true) }
-        val v = verdictLine(w, showTier)
+    val scheme = MaterialTheme.colorScheme
+    val v = verdictLine(w, showTier)
+    val byRating = !showTier
+    // Rounded like the poster on top, barely at the foot, with room under the last line so nothing is clipped.
+    Column(modifier.clip(RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)).clickable(onClick = onClick).padding(bottom = 6.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Poster(t, maxWidth, corner = 14.dp, showName = true)
+            if (v.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { Badge(v) }
+        }
         Text(
-            v.ifBlank { if (w.dated) Fmt.day(w.date) else t.year?.toString().orEmpty() },
-            style = MaterialTheme.typography.labelMedium,
-            color = if (v.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
+            style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
+        val whenLine = when {
+            w.watching -> "Watching"
+            byRating -> monthOf(w)
+            w.dated -> Fmt.day(w.date)
+            else -> null
+        }
+        if (whenLine != null) {
+            Text(whenLine, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

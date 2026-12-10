@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0] - 2026-12-10
+- **Diary · Posters, redone:** each poster wears its score as a small badge, with the title under it and a quiet line
+  saying when: the day when sorted by date, the month and year when sorted by rating. Fixed the corner clip that cut
+  the date at the bottom-left.
+- **Diary · Compact by rating leads with the score:** the score sits in the left block where the day is in date order,
+  then the title, then the month watched ("Apr 2025") on the right, quiet. No more stacked dates.
+
 ## [0.33.0] - 2026-12-10
 - **Explore's stage is far more sensitive.** Sliding on the title now moves one title every 6 dp instead of 18 (three
   times as fast). A quick fling on the posters can carry the cylinder up to 12 titles instead of stopping after one.
