@@ -441,11 +441,11 @@ class ModelTest {
     @Test fun showRuns() {
         val show = Title(id = "s", kind = Kind.TV, name = "S", year = 2022)
         assertEquals("2022", Fmt.years(show))
-        assertEquals("2022–present", Fmt.years(show.copy(ongoing = true)))
-        assertEquals("2022–now", Fmt.years(show.copy(ongoing = true), short = true))
-        assertEquals("2008–2013", Fmt.years(show.copy(year = 2008, endYear = 2013)))
-        assertEquals("2008–13", Fmt.years(show.copy(year = 2008, endYear = 2013), short = true))
-        assertEquals("1999–2003", Fmt.years(show.copy(year = 1999, endYear = 2003), short = true))
+        assertEquals("2022\u00A0–\u00A0present", Fmt.years(show.copy(ongoing = true)))
+        assertEquals("2022\u00A0–\u00A0now", Fmt.years(show.copy(ongoing = true), short = true))
+        assertEquals("2008\u00A0–\u00A02013", Fmt.years(show.copy(year = 2008, endYear = 2013)))
+        assertEquals("2008\u00A0–\u00A013", Fmt.years(show.copy(year = 2008, endYear = 2013), short = true))
+        assertEquals("1999\u00A0–\u00A02003", Fmt.years(show.copy(year = 1999, endYear = 2003), short = true))
         assertEquals("2019", Fmt.years(show.copy(year = 2019, endYear = 2019)))
         assertEquals("2014", Fmt.years(show.copy(kind = Kind.MOVIE, year = 2014, endYear = 2016)))
         val t = show.copy(endYear = 2025, ongoing = false)
@@ -522,5 +522,87 @@ class ModelTest {
         assertEquals(listOf("All-time", "Good", "No verdict"), g.map { it.first })
         assertEquals(listOf("c", "b"), g[0].second.map { it.id })
         assertEquals(listOf("a", "e"), g[1].second.map { it.id })
+    }
+
+    @Test fun filtersCombine() {
+        data class I(val kind: String, val genres: List<String>)
+        val items = listOf(I("F", listOf("Drama")), I("F", listOf("Crime", "Drama")), I("S", listOf("Crime")), I("S", emptyList()))
+        val keys: (I, String) -> Collection<String> = { i, f -> if (f == "kind") listOf(i.kind) else i.genres }
+        assertEquals(4, items.narrow(emptyMap(), keys).size)
+        assertEquals(3, items.narrow(mapOf("genre" to setOf("Drama", "Crime")), keys).size) // any within a facet
+        assertEquals(1, items.narrow(mapOf("genre" to setOf("Crime"), "kind" to setOf("S")), keys).size) // all across
+        assertEquals(4, items.narrow(mapOf("genre" to emptySet()), keys).size)
+        // Counts apply the other facets, not this one, and keep a chosen option even at zero.
+        val g = facetOf("genre", "Genre", items, mapOf("kind" to setOf("F"), "genre" to setOf("Sci-fi")), keys)
+        assertEquals(mapOf("Drama" to 2, "Crime" to 1, "Sci-fi" to 0), g.options.associate { it.key to it.count })
+        assertEquals(mapOf("x" to setOf("a")), emptyMap<String, Set<String>>().toggle("x", "a"))
+        assertEquals(emptySet<String>(), mapOf("x" to setOf("a")).toggle("x", "a")["x"])
+    }
+
+    @Test fun searchIsForgiving() {
+        assertTrue(matches("amelie", listOf("Amélie")))
+        assertTrue(matches("eternal sun", listOf("Eternal Sunshine of the Spotless Mind")))
+        assertTrue(matches("nolan dark", listOf("The Dark Knight", "Christopher Nolan")))
+        assertTrue(matches("", listOf("x")))
+        assertTrue(matches("spider-verse", listOf("Spider-Man: Into the Spider-Verse")))
+        assertEquals(false, matches("heat", listOf("Whiplash", "Damien Chazelle")))
+        assertEquals("G", initial("The Godfather"))
+        assertEquals("#", initial("2001: A Space Odyssey"))
+        assertEquals("A", initial("Amélie"))
+    }
+
+    @Test fun lengthsAndDecades() {
+        val f = Title(id = "f", kind = Kind.MOVIE, name = "F", runtime = 104)
+        assertEquals(Length.SHORT, Length.of(f))
+        assertEquals(Length.MID, Length.of(f.copy(runtime = 150)))
+        assertEquals(Length.LONG, Length.of(f.copy(runtime = 151)))
+        assertEquals(Length.UNKNOWN, Length.of(f.copy(runtime = null)))
+        assertEquals(null, Length.of(f.copy(kind = Kind.TV)))
+        assertEquals("1990s", decade(1999))
+        assertTrue(TimeFit.MID.fits(f) && !TimeFit.LONG.fits(f) && !TimeFit.EPISODE.fits(f))
+    }
+
+    @Test fun watchlistGroups() {
+        val ts = listOf(
+            Title(id = "a", kind = Kind.MOVIE, name = "Alpha", year = 1952, runtime = 90, genres = listOf("Drama")),
+            Title(id = "b", kind = Kind.MOVIE, name = "Beta", year = 2017, runtime = 170, genres = listOf("Crime", "Drama")),
+            Title(id = "c", kind = Kind.TV, name = "Gamma", year = 2014, genres = listOf("Crime")),
+            Title(id = "d", kind = Kind.MOVIE, name = "Delta", year = 2015),
+        )
+        assertEquals(listOf("Crime", "Drama", "No genre"), sections(ts, ListSort.TITLE, group = ListGroup.GENRE).map { it.first })
+        assertEquals(listOf("Films", "Shows"), sections(ts, ListSort.TITLE, group = ListGroup.KIND).map { it.first })
+        assertEquals(listOf("Under 1h 45m", "Over 2h 30m", "Shows", "Length unknown"), sections(ts, ListSort.TITLE, group = ListGroup.LENGTH).map { it.first })
+        assertEquals(listOf("1950s", "2010s"), sections(ts, ListSort.YEAR_OLD, group = ListGroup.DECADE).map { it.first })
+        assertEquals(listOf("Beta", "Delta", "Gamma"), sections(ts, ListSort.TITLE, group = ListGroup.DECADE).first().second.map { it.name })
+    }
+
+    @Test fun libraryShelves() {
+        val d = java.time.LocalDate.of(2026, 12, 1).toEpochDay()
+        val titles = listOf("a", "b", "c").associateWith { Title(id = it, kind = Kind.MOVIE, name = it.uppercase()) }
+        val ws = listOf(
+            Watch(id = "1", titleId = "a", day = d - 400, tier = Tier.GOOD, scores = mapOf("overall" to 70)),
+            Watch(id = "2", titleId = "a", day = d, tier = Tier.ALL_TIME, scores = mapOf("overall" to 95)),
+            Watch(id = "3", titleId = "b", day = d - 10, tier = Tier.ALL_TIME, scores = mapOf("overall" to 90)),
+            Watch(id = "4", titleId = "c", day = d - 5),
+        )
+        val s = shelves(ws, titles::get)
+        val a = s.first { it.title.id == "a" }
+        assertEquals(2, a.times)
+        assertEquals(Tier.ALL_TIME, a.tier) // the latest verdict
+        assertEquals(95, a.score("overall"))
+        val g = shelfSections(s, ShelfSort.RATING, ShelfGroup.VERDICT, "overall")
+        assertEquals(listOf("All-time", "No verdict"), g.map { it.first })
+        assertEquals(listOf("A", "B"), g[0].second.map { it.title.name })
+        assertEquals(listOf("A", "B", "C"), shelfSections(s, ShelfSort.TITLE, ShelfGroup.NONE, null).map { it.first })
+    }
+
+    @Test fun scrubberMarks() {
+        val m = Marks()
+        m.add(3, "Dec 2026"); m.add(10, "Nov 2026"); m.add(20, "2019")
+        assertEquals("Dec 2026", m.at(0))
+        assertEquals("Dec 2026", m.at(9))
+        assertEquals("Nov 2026", m.at(10))
+        assertEquals("2019", m.at(500))
+        assertEquals(null, Marks().at(4))
     }
 }

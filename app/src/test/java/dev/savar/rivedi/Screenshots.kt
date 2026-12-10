@@ -58,25 +58,117 @@ class Screenshots {
         CompositionLocalProvider(LocalNav provides nav) { content() }
     }
 
-    @Test fun diaryLight() { Fixtures.seed(); shot("diary_light", ThemeMode.LIGHT) { RivediRoot(preview = true) } }
+    @Test fun diaryLight() { Fixtures.seed(); DiaryPrefs.reset(); shot("diary_light", ThemeMode.LIGHT) { RivediRoot(preview = true) } }
 
-    @Test fun diaryDark() { Fixtures.seed(); shot("diary_dark", ThemeMode.DARK) { RivediRoot(preview = true) } }
-
-    private fun diaryPrefs(view: String?, sort: String?) = ctx.getSharedPreferences("diary", Context.MODE_PRIVATE).edit().clear()
-        .apply { view?.let { putString("view", it) }; sort?.let { putString("sort", it) } }.commit()
+    @Test fun diaryDark() { Fixtures.seed(); DiaryPrefs.reset(); shot("diary_dark", ThemeMode.DARK) { RivediRoot(preview = true) } }
 
     @Test fun diaryCompact() {
         Fixtures.seed()
-        diaryPrefs("COMPACT", null)
+        DiaryPrefs.reset(); DiaryPrefs.set(ctx, view = DiaryView.COMPACT)
         shot("diary_compact_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
-        diaryPrefs(null, null)
+        DiaryPrefs.reset()
     }
 
     @Test fun diaryPostersRating() {
         Fixtures.seed()
-        diaryPrefs("POSTERS", "RATING")
+        DiaryPrefs.reset(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS)
         shot("diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
-        diaryPrefs(null, null)
+        DiaryPrefs.reset()
+    }
+
+    // The browsing screens with a lived-in journal (45 to watch, two years of diary) and stand-in posters.
+    private val posters = HashMap<String, Bitmap>()
+    private fun big() {
+        Fixtures.seedBig()
+        Images.fake = { url -> posters.getOrPut(url) { fakePoster(url) } }
+        DiaryPrefs.reset()
+        WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
+        LibraryPrefs.query = ""; LibraryPrefs.picks = emptyMap()
+        ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+    private fun done() { Images.fake = null; DiaryPrefs.reset() }
+
+    @Test fun bigDiary() { big(); shot("big_diary_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
+    fun bigDiaryTall() { big(); shot("big_diary_tall_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true) }; done() }
+
+    @Test fun bigDiaryLight() { big(); shot("big_diary_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun bigDiaryCompact() { big(); DiaryPrefs.set(ctx, view = DiaryView.COMPACT); shot("big_diary_compact_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS); shot("big_diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun bigDiaryCalendar() { big(); DiaryPrefs.set(ctx, view = DiaryView.CALENDAR); shot("big_diary_calendar_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+
+    @Test fun bigDiaryFiltered() {
+        big()
+        DiaryPrefs.picks = mapOf("genre" to setOf("Science Fiction"), "company" to setOf("alone"))
+        shot("big_diary_filtered_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        done()
+    }
+
+    @Test fun bigDiarySearch() {
+        big()
+        DiaryPrefs.query = "nolan"
+        shot("big_diary_search_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun bigWatchlist() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID, ListGroup.ADDED)
+        shot("big_watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun bigWatchlistGenres() {
+        big(); WatchlistPrefs.set(ctx, ListSort.TITLE, ListView.DENSE, ListGroup.GENRE)
+        WatchlistPrefs.folds.toggle(ctx, "GENRE:Thriller")
+        shot("big_watchlist_dense_genre_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        WatchlistPrefs.folds.toggle(ctx, "GENRE:Thriller"); done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun bigWatchlistTitles() {
+        big(); WatchlistPrefs.set(ctx, ListSort.TITLE, ListView.LIST, ListGroup.NONE)
+        shot("big_watchlist_list_az_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+    }
+
+    @Test fun bigWatchlistFiltered() {
+        big(); WatchlistPrefs.set(ctx, ListSort.YEAR_OLD, ListView.GRID, ListGroup.DECADE)
+        WatchlistPrefs.picks = mapOf("length" to setOf("SHORT", "MID"), "genre" to setOf("Crime"))
+        shot("big_watchlist_filtered_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+    }
+
+    @Test fun bigWhatToWatch() {
+        big()
+        shot("big_what_to_watch_dark", ThemeMode.DARK) { WithNav { WhatToWatch(Store.watchlist()) {} } }; done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun bigLibrary() {
+        big(); LibraryPrefs.set(ctx, ShelfSort.RATING, ShelfGroup.VERDICT, ShelfView.GRID)
+        shot("big_library_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.LIBRARY) }; done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun bigLibraryList() {
+        big(); LibraryPrefs.set(ctx, ShelfSort.LATEST, ShelfGroup.WATCHED, ShelfView.LIST)
+        shot("big_library_list_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startTab = Tab.LIBRARY) }
+        LibraryPrefs.set(ctx, ShelfSort.RATING, ShelfGroup.VERDICT, ShelfView.GRID); done()
     }
 
     @Test fun diaryEmpty() {
@@ -87,15 +179,17 @@ class Screenshots {
 
     @Test fun watchlist() {
         Fixtures.seed()
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID)
+        WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID, ListGroup.ADDED)
         shot("watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
     }
 
     @Test fun watchlistList() {
         Fixtures.seed()
-        WatchlistPrefs.set(ctx, ListSort.YEAR_NEW, ListView.LIST)
+        WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
+        WatchlistPrefs.set(ctx, ListSort.YEAR_NEW, ListView.LIST, ListGroup.DECADE)
         shot("watchlist_list_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GRID, ListGroup.ADDED)
     }
 
     @Test fun titlePage() {
@@ -150,11 +244,11 @@ class Screenshots {
     @Test fun settingsDrive() {
         Fixtures.seed()
         Drive.seed(on = true, email = "savar@gmail.com", inDrive = 23, lastSync = System.currentTimeMillis() - 120_000)
-        shot("settings_drive_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.SETTINGS) }
+        shot("settings_drive_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) }
         Drive.seed(on = false)
     }
 
-    @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.SETTINGS) } }
+    @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
 
     @Test fun scoresPage() { Fixtures.seed(); shot("scores_dark", ThemeMode.DARK, black = true) { WithNav { ScoresScreen() } } }
 

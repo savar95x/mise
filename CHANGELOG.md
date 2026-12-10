@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.19.0] - 2026-12-10
+A new look for finding things, built for a journal with hundreds of entries rather than five.
+- **Library**, a new tab: every film and show you've seen, once each, sectioned by verdict (or type, genre, decade,
+  the year you saw it). Rewatched titles carry a ×2 badge. Settings moves to the gear at the top of each tab.
+- **Search and filters everywhere.** Each tab has a search bar (the Diary's also looks through your notes, all on the
+  phone) and a row of filters that combine: type, verdict, year, genre, who you watched with, screen, place,
+  rewatches and voice memos in the Diary; genre, decade, length and director on the Watchlist and in the Library.
+  Every option shows how many it would leave.
+- **The Diary reads like a diary:** flat lines with the day down the left, month headings that stay at the top as you
+  scroll, and a short summary opening each year ("12 films · 3 shows · 2 all-time · 31h of film", "Mostly Drama").
+  The big year card is gone.
+- **Calendar view** for the Diary (the calendar icon up top): a month at a time, posters on the days you watched,
+  tap a day to see it.
+- **Drag the scrollbar** and a bubble shows where you'd land: "Oct 2025", "1970s", "G".
+- **Watchlist sections fold away.** Group by date added, genre, decade, type or length; tap a heading to fold it.
+  Sorted by title, it gets A–Z headings.
+- A denser **four-across** view for the Watchlist and the Library.
+- **What to watch** (the dice on the Watchlist): pick how long you've got and a mood, and it offers three that fit;
+  shuffle, or let it pick one.
+- Shows' runs are spaced properly ("2025 – now", "2008 – 13"), and films and shows get the same line under their
+  posters: a small film or TV mark and the year, instead of "Show" on some and nothing on others.
+
 ## [0.18.3] - 2026-12-10
 - No more "Saved" / "Logged" banner after saving a watch, and none for adding to or removing from the watchlist:
   the change is already in front of you, and the banner covered the list and the Log button.

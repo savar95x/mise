@@ -56,22 +56,25 @@ object Fmt {
     }
 
 
-    /** "2014 · Christopher Nolan · 2h 49m" or "2021 · Christian Linke, Alex Yee · 2 seasons". */
+    /** Between the ends of a run: an en dash with no-break spaces, so "2025 – now" reads cleanly and never wraps. */
+    const val RANGE = "\u00A0–\u00A0"
+
     /**
-     * A show's run instead of just its first year: "2022–present", "2008–2013", or the one year. [short], for tiles
-     * and rows: "2022–now", "2008–13". Films (and shows whose end isn't known) are just the year.
+     * A show's run instead of just its first year: "2022 – present", "2008 – 2013", or the one year. [short], for
+     * tiles and rows: "2022 – now", "2008 – 13". Films (and shows whose end isn't known) are just the year.
      */
     fun years(t: Title, short: Boolean = false): String? {
         val y = t.year ?: return null
         val end = t.endYear
         return when {
             t.kind != Kind.TV -> "$y"
-            t.ongoing -> if (short) "$y–now" else "$y–present"
-            end != null && end > y -> if (short && end / 100 == y / 100) "$y–" + (end % 100).toString().padStart(2, '0') else "$y–$end"
+            t.ongoing -> if (short) "$y${RANGE}now" else "$y${RANGE}present"
+            end != null && end > y -> if (short && end / 100 == y / 100) "$y$RANGE" + (end % 100).toString().padStart(2, '0') else "$y$RANGE$end"
             else -> "$y"
         }
     }
 
+    /** "2014 · Christopher Nolan · 2h 49m" or "2021 – 24 · Christian Linke, Alex Yee · 2 seasons": the same shape for both. */
     fun meta(t: Title, short: Boolean = false): String = listOfNotNull(
         years(t, short),
         t.credit.takeIf { it.isNotBlank() },

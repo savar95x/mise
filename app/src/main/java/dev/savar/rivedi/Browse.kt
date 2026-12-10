@@ -1,0 +1,577 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+
+package dev.savar.rivedi
+
+import android.content.Context
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.Normalizer
+
+// Finding things in a long list: search, filters, headers that stay put, a scrubber that says where you are, and
+// sections that fold away. Shared by the Diary, the Watchlist and the Library so all three browse the same way.
+
+// ---------------------------------------------------------------------------------------------------------------
+// Filtering (pure, unit-tested)
+
+/** One way to narrow a list, e.g. Genre: its options in display order, each with how many items it would leave. */
+data class Facet(val id: String, val label: String, val options: List<Option>) {
+    data class Option(val key: String, val label: String, val count: Int)
+}
+
+/** Chosen options per facet id. Within a facet any chosen option matches; across facets every facet must match. */
+typealias Picks = Map<String, Set<String>>
+
+internal fun Picks.active(): Picks = filterValues { it.isNotEmpty() }
+internal fun Picks.toggle(facet: String, key: String): Picks {
+    val now = this[facet].orEmpty()
+    return this + (facet to if (key in now) now - key else now + key)
+}
+
+/** The items that match every facet in [picks]; [keys] gives an item's values for a facet id. */
+internal fun <T> List<T>.narrow(picks: Picks, keys: (T, String) -> Collection<String>): List<T> {
+    val on = picks.active()
+    if (on.isEmpty()) return this
+    return filter { item -> on.all { (facet, chosen) -> keys(item, facet).any { it in chosen } } }
+}
+
+/**
+ * Builds a facet from the items in play. Counts are taken with the *other* facets applied (how many you'd see if you
+ * also ticked this), the usual way for filters so a count never promises an empty list. Options with nothing left
+ * are dropped unless already chosen. [order] sorts options; by default the most common first.
+ */
+internal fun <T> facetOf(
+    id: String,
+    label: String,
+    items: List<T>,
+    picks: Picks,
+    keys: (T, String) -> Collection<String>,
+    optionLabel: (String) -> String = { it },
+    order: Comparator<Facet.Option>? = null,
+): Facet {
+    val pool = items.narrow(picks - id, keys)
+    val counts = LinkedHashMap<String, Int>()
+    pool.forEach { item -> keys(item, id).toSet().forEach { counts[it] = (counts[it] ?: 0) + 1 } }
+    picks[id].orEmpty().forEach { counts.putIfAbsent(it, 0) }
+    val opts = counts.map { (k, n) -> Facet.Option(k, optionLabel(k), n) }
+    return Facet(id, label, opts.sortedWith(order ?: compareByDescending<Facet.Option> { it.count }.thenBy { it.label }))
+}
+
+/** Lowercase, no accents, letters and digits only: "Amélie!" → "amelie". */
+internal fun fold(s: String): String =
+    Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+/** Every word of [query] appears somewhere in [fields] (as a word start), ignoring case, accents and punctuation. */
+internal fun matches(query: String, fields: List<String>): Boolean {
+    val words = fold(query).split(' ').filter { it.isNotEmpty() }
+    if (words.isEmpty()) return true
+    val hay = fields.joinToString(" ") { fold(it) }.let { " $it" }
+    return words.all { hay.contains(" $it") || (it.length >= 3 && hay.contains(it)) }
+}
+
+/** Runtime buckets, for "what fits tonight". */
+enum class Length(val label: String) {
+    SHORT("Under 1h 45m"), MID("1h 45m – 2h 30m"), LONG("Over 2h 30m"), UNKNOWN("Length unknown");
+
+    companion object {
+        fun of(t: Title): Length? = when {
+            t.kind == Kind.TV -> null
+            t.runtime == null || t.runtime <= 0 -> UNKNOWN
+            t.runtime < 105 -> SHORT
+            t.runtime <= 150 -> MID
+            else -> LONG
+        }
+    }
+}
+
+/** "1990s"; null when the year isn't known. */
+internal fun decade(year: Int?): String? = year?.let { "${it / 10 * 10}s" }
+
+/** Comparator for decade labels, newest first. */
+internal val newestDecade: Comparator<Facet.Option> = compareByDescending { it.key.removeSuffix("s").toIntOrNull() ?: Int.MIN_VALUE }
+
+/** The first letter a title sorts under ("The Godfather" → G), or # for digits and symbols. */
+internal fun initial(name: String): String {
+    val c = fold(name.replace(Regex("^(the|a|an)\\s+", RegexOption.IGNORE_CASE), "")).firstOrNull() ?: return "#"
+    return if (c.isLetter()) c.uppercaseChar().toString() else "#"
+}
+
+internal fun sortName(name: String): String = fold(name.replace(Regex("^(the|a|an)\\s+", RegexOption.IGNORE_CASE), ""))
+
+// ---------------------------------------------------------------------------------------------------------------
+// Remembered UI state
+
+/** Folded sections, per screen, kept across launches. */
+internal class Folds(private val name: String) {
+    var set by mutableStateOf<Set<String>>(emptySet())
+        private set
+    private var loaded = false
+
+    fun load(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        set = ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).getStringSet(name, emptySet()).orEmpty().toSet()
+    }
+
+    fun toggle(ctx: Context, key: String) {
+        set = if (key in set) set - key else set + key
+        ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).edit().putStringSet(name, set).apply()
+    }
+
+    operator fun contains(key: String) = key in set
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Components
+
+/** A pill search bar for the list below it. The keyboard's search key just closes the keyboard: results are live. */
+@Composable
+internal fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    val focus = LocalFocusManager.current
+    val scheme = MaterialTheme.colorScheme
+    TextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+        trailingIcon = if (value.isNotEmpty()) ({ IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Clear search") } }) else null,
+        singleLine = true,
+        shape = CircleShape,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = scheme.surfaceContainerHigh,
+            unfocusedContainerColor = scheme.surfaceContainerHigh,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+        ),
+    )
+}
+
+/**
+ * The filter row: a clear chip when anything is on, [quick] facets as plain chips (Films 12, Shows 4), every other
+ * facet as a drop-down chip that opens its options in a sheet ("Genre" → "Drama +1"), and [trailing] at the end
+ * (sort and view). Facets with fewer than two options are left out: nothing to choose between.
+ */
+@Composable
+internal fun FilterRow(
+    facets: List<Facet>,
+    picks: Picks,
+    onPicks: (Picks) -> Unit,
+    quick: Set<String> = setOf("kind"),
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    var open by remember { mutableStateOf<String?>(null) }
+    val on = picks.active()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (on.isNotEmpty()) {
+                FilterChip(
+                    selected = true,
+                    onClick = { onPicks(emptyMap()) },
+                    label = { Text("Clear") },
+                    leadingIcon = { Icon(Icons.Rounded.Close, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                )
+            }
+            facets.forEach { f ->
+                val chosen = picks[f.id].orEmpty()
+                if (f.options.size < 2 && chosen.isEmpty()) return@forEach
+                if (f.id in quick) {
+                    f.options.forEach { o -> Chip(o.key in chosen, { onPicks(picks.toggle(f.id, o.key)) }) { Text("${o.label} ${o.count}") } }
+                } else {
+                    val first = f.options.firstOrNull { it.key in chosen }?.label
+                    FilterChip(
+                        selected = chosen.isNotEmpty(),
+                        onClick = { open = f.id },
+                        label = { Text(if (first == null) f.label else if (chosen.size > 1) "$first +${chosen.size - 1}" else first, maxLines = 1) },
+                        trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                    )
+                }
+            }
+        }
+        trailing()
+    }
+    open?.let { id ->
+        facets.firstOrNull { it.id == id }?.let { f ->
+            FacetSheet(f, picks[f.id].orEmpty(), onToggle = { onPicks(picks.toggle(f.id, it)) }, onClear = { onPicks(picks - f.id) }) { open = null }
+        }
+    }
+}
+
+/** A facet's options as chips with counts. Ticks apply straight away; the list behind updates as you go. */
+@Composable
+private fun FacetSheet(f: Facet, chosen: Set<String>, onToggle: (String) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(f.label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (chosen.isNotEmpty()) TextButton(onClick = onClear) { Text("Clear") }
+            }
+            Spacer(Modifier.height(12.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                f.options.forEach { o ->
+                    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+                    Chip(o.key in chosen, { onToggle(o.key) }) {
+                        Text(
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                append(o.label)
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = dim))
+                                append("  ${o.count}")
+                                pop()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "6 of 48 · Clear", under the filters while they're narrowing things. */
+@Composable
+internal fun ResultLine(shown: Int, total: Int, noun: String, onClear: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (shown == 0) "Nothing matches" else "$shown of $total $noun",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onClear) { Text("Clear all") }
+    }
+}
+
+/**
+ * A section heading that stays at the top while its section scrolls under it: the label, how many, and (when
+ * [folded] isn't null) a chevron to fold the section away. Opaque so rows don't show through.
+ */
+@Composable
+internal fun SectionHeader(label: String, count: Int?, folded: Boolean? = null, onToggle: (() -> Unit)? = null, trailing: String? = null) {
+    val scheme = MaterialTheme.colorScheme
+    val turn by animateFloatAsState(if (folded == true) -90f else 0f, label = "chevron")
+    Row(
+        Modifier.fillMaxWidth().background(scheme.surface)
+            .then(if (onToggle != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onToggle) else Modifier)
+            .padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (count != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.weight(1f))
+        if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1)
+        if (folded != null) {
+            Icon(
+                Icons.Rounded.ExpandMore,
+                if (folded) "Show $label" else "Hide $label",
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp).size(20.dp).rotate(turn),
+            )
+        }
+    }
+}
+
+/** Items laid out [columns] to a row inside a LazyColumn, so grids can share sticky headers and folding. */
+internal fun <T> LazyListScope.gridRows(
+    items: List<T>,
+    columns: Int,
+    key: (T) -> Any,
+    gap: androidx.compose.ui.unit.Dp = 12.dp,
+    cell: @Composable (T, Modifier) -> Unit,
+) {
+    items.chunked(columns).forEach { row ->
+        item(key = "row:" + key(row.first())) {
+            Row(Modifier.fillMaxWidth().padding(bottom = gap), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                row.forEach { cell(it, Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** A small film or TV mark and the year (or a show's run): the same line for both kinds. */
+@Composable
+internal fun YearLine(t: Title, modifier: Modifier = Modifier, extra: String? = null) {
+    val c = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (t.kind == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.Movie, t.kind.label, tint = c, modifier = Modifier.size(12.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            listOfNotNull(Fmt.years(t, short = true), extra).joinToString(" · ").ifBlank { t.kind.label },
+            style = MaterialTheme.typography.bodySmall,
+            color = c,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A poster that fills its cell, with an optional badge in the corner. */
+@Composable
+internal fun CellPoster(t: Title, corner: androidx.compose.ui.unit.Dp = 12.dp, badge: (@Composable () -> Unit)? = null) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        Poster(t, maxWidth, corner = corner, showName = true)
+        if (badge != null) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { badge() }
+    }
+}
+
+/** A tiny label on a poster corner: "×3", a pin. */
+@Composable
+internal fun Badge(text: String? = null, icon: ImageVector? = null, desc: String? = null) {
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)) {
+        Row(Modifier.heightIn(min = 22.dp).padding(horizontal = if (text != null) 7.dp else 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Icon(icon, desc, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            if (text != null) Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+    }
+}
+
+/** A settings-style sheet for sort, grouping and view: [content] fills it with [ChoiceRow]s and [ViewChoice]. */
+@Composable
+internal fun OptionsSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) { content() }
+    }
+}
+
+/** One single-choice setting as chips: compact, and every option visible at once. */
+@Composable
+internal fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    Column {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEach { o -> Chip(o == selected, { onSelect(o) }) { Text(label(o)) } }
+        }
+    }
+}
+
+/** Layouts as a segmented row with icons. */
+@Composable
+internal fun <T> ViewChoice(options: List<T>, selected: T, label: (T) -> String, icon: (T) -> ImageVector, onSelect: (T) -> Unit) {
+    Column {
+        Text("View", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, v ->
+                SegmentedButton(
+                    selected = v == selected,
+                    onClick = { onSelect(v) },
+                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                    icon = { Icon(icon(v), null, Modifier.size(18.dp)) },
+                ) { Text(label(v), maxLines = 1) }
+            }
+        }
+    }
+}
+
+/**
+ * A scrollbar that tells you where you are: a slim thumb on the right edge that shows while you scroll; drag it and
+ * a bubble beside it names the place you'd land ("Oct 2025", "G", "1970s") from [label], given the index of the
+ * first visible item. Lay it over the list with fillMaxSize: only the thin strip on the right takes touches.
+ */
+@Composable
+internal fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var dragging by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(false) }
+    val scrolling = state.isScrollInProgress
+    LaunchedEffect(scrolling, dragging) {
+        if (scrolling || dragging) shown = true else { delay(1400); shown = false }
+    }
+    val alpha by animateFloatAsState(if (shown) 1f else 0f, label = "thumb")
+    val info = state.layoutInfo
+    val total = info.totalItemsCount
+    val visible = info.visibleItemsInfo.size
+    val span = (total - visible).coerceAtLeast(0)
+    if (span == 0 || visible == 0) return
+    val density = LocalDensity.current
+    val thumbPx = with(density) { 48.dp.toPx() }
+    val latestLabel = rememberUpdatedState(label)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val range = (constraints.maxHeight - thumbPx).coerceAtLeast(1f)
+        var held by remember { mutableStateOf(0f) }
+        val fraction = if (dragging) held else (state.firstVisibleItemIndex.toFloat() / span).coerceIn(0f, 1f)
+        val y = (fraction * range).toInt()
+        val latestSpan = rememberUpdatedState(span)
+        val latestRange = rememberUpdatedState(range)
+        // The bubble: only while dragging, level with the thumb.
+        val text = if (dragging) latestLabel.value(state.firstVisibleItemIndex) else null
+        if (text != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 24.dp, bottomEnd = 6.dp),
+                shadowElevation = 2.dp,
+                modifier = Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (y - with(density) { 8.dp.toPx() }).toInt().coerceAtLeast(0)) }.padding(end = 32.dp),
+            ) {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                )
+            }
+        }
+        Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().width(28.dp)) {
+            Box(
+                Modifier.align(Alignment.TopEnd)
+                    .offset { IntOffset(0, y) }
+                    .padding(end = 3.dp)
+                    .width(if (dragging) 8.dp else 4.dp)
+                    .height(48.dp)
+                    .graphicsLayer { this.alpha = alpha }
+                    .background(if (dragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), CircleShape),
+            )
+            if (shown) {
+                Box(
+                    Modifier.fillMaxSize().pointerInput(Unit) {
+                        fun go(f: Float) {
+                            held = f.coerceIn(0f, 1f)
+                            scope.launch { state.scrollToItem(kotlin.math.round(held * latestSpan.value).toInt()) }
+                        }
+                        detectVerticalDragGestures(
+                            onDragStart = { o -> dragging = true; go((o.y - thumbPx / 2) / latestRange.value) },
+                            onDragEnd = { dragging = false },
+                            onDragCancel = { dragging = false },
+                        ) { change, dy ->
+                            change.consume()
+                            go(held + dy / latestRange.value)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** For [FastScroller]: the label of the section an item index falls in, from (first index, label) marks in order. */
+internal class Marks {
+    private val starts = ArrayList<Int>()
+    private val labels = ArrayList<String>()
+    fun add(index: Int, label: String) { starts += index; labels += label }
+    fun at(index: Int): String? {
+        if (starts.isEmpty()) return null
+        var lo = 0
+        var hi = starts.lastIndex
+        if (index < starts[0]) return labels[0]
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (starts[mid] <= index) lo = mid else hi = mid - 1
+        }
+        return labels[lo]
+    }
+}
+
+/** Where a list's [Marks] are kept between building the list and dragging its scrollbar (not state: read on drag). */
+internal class MarksRef { var marks = Marks() }
+
+/**
+ * Counts the items a LazyColumn will have as you declare them, so [Marks] can map indexes to sections. Wrap every
+ * `item`/`stickyHeader` call through [item]/[header] while building.
+ */
+internal class Indexer(val scope: LazyListScope, val marks: Marks = Marks()) {
+    var count = 0
+        private set
+
+    fun item(key: Any? = null, content: @Composable () -> Unit) {
+        scope.item(key = key) { content() }
+        count++
+    }
+
+    fun header(key: Any, mark: String?, content: @Composable () -> Unit) {
+        if (mark != null) marks.add(count, mark)
+        scope.stickyHeader(key = key) { content() }
+        count++
+    }
+
+    fun mark(label: String) = marks.add(count, label)
+
+    fun <T> grid(items: List<T>, columns: Int, key: (T) -> Any, gap: androidx.compose.ui.unit.Dp = 12.dp, cell: @Composable (T, Modifier) -> Unit) {
+        scope.gridRows(items, columns, key, gap, cell)
+        count += (items.size + columns - 1) / columns
+    }
+
+    fun <T> rows(items: List<T>, key: (T) -> Any, row: @Composable (T) -> Unit) {
+        items.forEach { t -> scope.item(key = key(t)) { row(t) } }
+        count += items.size
+    }
+}

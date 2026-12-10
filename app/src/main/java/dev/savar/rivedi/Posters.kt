@@ -61,7 +61,7 @@ object Images {
     /** Screenshot tests: a stand-in poster for the story card. */
     @Volatile var fake: ((String) -> Bitmap?)? = null
 
-    fun cached(url: String, px: Int): Bitmap? = mem.get("$url@$px")
+    fun cached(url: String, px: Int): Bitmap? = fake?.let { f -> if (url.isBlank()) null else f(url) } ?: mem.get("$url@$px")
 
     suspend fun load(ctx: Context, url: String, px: Int): Bitmap? = withContext(Dispatchers.IO) {
         fake?.let { return@withContext it(url) }
