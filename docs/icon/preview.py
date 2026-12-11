@@ -29,13 +29,21 @@ MASKS = {
 
 _tmp = tempfile.mkdtemp(prefix="rivedi-icon-")
 _n = [0]
+def tile(bg):
+    """A flat colour "#rrggbb" or a gradient (top-left, bottom-right) as SVG defs + rect over the 108 canvas."""
+    if isinstance(bg, str): return "", f'<rect width="108" height="108" fill="{bg}"/>'
+    c1, c2 = bg
+    return (f'<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="18" y1="18" x2="90" y2="90">'
+            f'<stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient>',
+            '<rect width="108" height="108" fill="url(#g)"/>')
+
 def icon(bg, inner, s, px, mask="rounded", glyph=None):
     """Adaptive icon (tile + placed foreground) clipped to a launcher mask, as an RGBA image px wide.
     glyph recolours the mark (themed icons)."""
     if glyph: inner = inner.replace(C, glyph).replace(A, glyph)
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="19 19 70 70" width="{px}" height="{px}">'
-           f'<defs><clipPath id="m">{MASKS[mask]}</clipPath></defs><g clip-path="url(#m)">'
-           f'<rect width="108" height="108" fill="{bg}"/>'
+           f'<defs><clipPath id="m">{MASKS[mask]}</clipPath>{tile(bg)[0]}</defs><g clip-path="url(#m)">'
+           f'{tile(bg)[1]}'
            f'<g transform="translate(54 54) scale({s}) translate(-54 -54)">{inner}</g></g></svg>')
     _n[0] += 1
     f = os.path.join(_tmp, f"i{_n[0]}")
@@ -55,13 +63,19 @@ WALL = {"dark": ("#0E1218", "#2A2F3B"), "light": ("#F1EEE8", "#D3DEE6")}
 # Generic neighbours for the mini home screen: dark, white and green tiles with plain shapes (no real brands).
 def neighbour(kind, px, mask):
     tile, g = {"dark": ("#202124", "#E8EAED"), "white": ("#FFFFFF", "#3C4043"), "green": ("#2E9E5B", "#FFFFFF"),
-               "black": ("#000000", "#F2F2F2"), "blue": ("#E8F0FE", "#1A73E8"), "grey": ("#3A3D42", "#CFD3D8")}[kind]
+               "black": ("#000000", "#F2F2F2"), "blue": ("#E8F0FE", "#1A73E8"), "grey": ("#3A3D42", "#CFD3D8"),
+               "orangered": ("#FF4500", "#FFFFFF"), "satblue": ("#1877F2", "#FFFFFF"), "satgreen": ("#25D366", "#FFFFFF"),
+               "colour": ("#FFFFFF", "#E8453C")}[kind]
     shape = {"dark": f'<circle cx="54" cy="54" r="13" fill="none" stroke="{g}" stroke-width="7"/>',
              "white": f'<rect x="40" y="40" width="28" height="28" rx="7" fill="{g}"/>',
              "green": f'<path d="M41,55 L50,64 L68,44" fill="none" stroke="{g}" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>',
              "black": f'<path d="M42,66 L54,40 L66,66 Z" fill="{g}" stroke="{g}" stroke-width="4" stroke-linejoin="round"/>',
              "blue": f'<circle cx="54" cy="54" r="14" fill="{g}"/>',
-             "grey": f'<path d="M40,46 H68 M40,54 H68 M40,62 H60" stroke="{g}" stroke-width="6" stroke-linecap="round"/>'}[kind]
+             "grey": f'<path d="M40,46 H68 M40,54 H68 M40,62 H60" stroke="{g}" stroke-width="6" stroke-linecap="round"/>',
+             "orangered": f'<circle cx="54" cy="56" r="14" fill="{g}"/><circle cx="62" cy="38" r="4" fill="{g}"/>',
+             "satblue": f'<path d="M40,44 L54,36 L68,44 L68,64 L54,72 L40,64 Z" fill="{g}"/>',
+             "satgreen": f'<path d="M42,66 L44,58 A15,15 0 1 1 50,64 Z" fill="{g}"/>',
+             "colour": f'<circle cx="47" cy="47" r="7" fill="#E8453C"/><circle cx="61" cy="47" r="7" fill="#F9BB2D"/><circle cx="47" cy="61" r="7" fill="#34A853"/><circle cx="61" cy="61" r="7" fill="#4285F4"/>'}[kind]
     return icon(tile, shape, 1.0, px, mask)
 
 def contrast(a, b):
@@ -75,7 +89,7 @@ def contrast(a, b):
 def export_png(bg, inner, s, out, px):
     """Full-bleed square of the 72-unit visible area (18..90), no mask: the Play Store rounds it itself."""
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="{px}" height="{px}">'
-           f'<rect width="108" height="108" fill="{bg}"/>'
+           f'<defs>{tile(bg)[0]}</defs>{tile(bg)[1]}'
            f'<g transform="translate(54 54) scale({s}) translate(-54 -54)">{inner}</g></svg>')
     f = os.path.join(_tmp, "export.svg"); open(f, "w").write(svg)
     subprocess.run(["rsvg-convert", f, "-o", out], check=True)
@@ -121,5 +135,56 @@ def final_sheet(bg, inner, s, out):
                 panel.alpha_composite(ic, (400 + c * 92, 60 + r * 100))
         im.alpha_composite(panel, (M, y + 34))
         y += 350
+    im.convert("RGB").save(out, optimize=True)
+    print("wrote", out, im.size)
+
+
+def compare_v2(current, variants, out):
+    """current: (label, flat colour, placed svg, scale); variants: [(label, (c1, c2), placed svg, scale)]."""
+    tiles = [current] + variants
+    COL, M = 300, 40
+    W = M * 2 + COL * len(tiles)
+    im = Image.new("RGBA", (W, 1840), SHEET_BG); d = ImageDraw.Draw(im)
+    d.text((M, 30), "Rivedi icon v2: pick a gradient", font=font(40), fill="#FFFFFF")
+    d.text((M, 86), "Saturated warm gradient tile, deeper notches, same cream ticket. Leftmost is what ships today. "
+           "View at 100%.", font=font(20, False), fill="#A8A8A8")
+    def colx(i): return M + i * COL
+    y = 140
+    for i, (lab, bg, inner, s) in enumerate(tiles):
+        x = colx(i)
+        im.alpha_composite(icon(bg, inner, s, 220), (x + 20, y))
+        d.text((x, y + 236), lab, font=font(20), fill="#F0F0F0")
+        sub = bg if isinstance(bg, str) else f"{bg[0]} → {bg[1]}"
+        d.text((x, y + 266), sub, font=font(16, False), fill="#9A9A9A")
+    y = 450
+    big = [["orangered", None, "satblue"], ["satgreen", "colour", "black"]]
+    small = ["orangered", None, "satblue", "satgreen", "black"]
+    for wall in ("dark", "light"):
+        d.text((M, y), f"{wall.capitalize()} wallpaper: among saturated apps at 80 px (two rows), then 48 px (with circle and squircle masks)",
+               font=font(20), fill="#EDEDED")
+        for i, (lab, bg, inner, s) in enumerate(tiles):
+            panel = gradient(COL - 20, 330, *WALL[wall])
+            for r, row in enumerate(big):
+                for c, k in enumerate(row):
+                    ic = icon(bg, inner, s, 80) if k is None else neighbour(k, 80, "rounded")
+                    panel.alpha_composite(ic, (8 + c * 92, 16 + r * 96))
+            for c, k in enumerate(small):
+                ic = icon(bg, inner, s, 48) if k is None else neighbour(k, 48, "rounded")
+                panel.alpha_composite(ic, (8 + c * 54, 214))
+            for c, mk in enumerate(("circle", "squircle", "rounded")):
+                panel.alpha_composite(icon(bg, inner, s, 48, mk), (8 + c * 54, 272))
+            im.alpha_composite(panel, (colx(i), y + 36))
+        y += 390
+    d.text((M, y), "Themed icon (monochrome layer) and the Android 12+ splash on #F7F7F2", font=font(20), fill="#EDEDED")
+    for i, (lab, bg, inner, s) in enumerate(tiles):
+        panel = gradient(COL - 20, 200, *WALL["dark"])
+        panel.alpha_composite(icon("#D3E4EC", inner, s, 80, "circle", glyph="#0E4A5B"), (14, 18))
+        panel.alpha_composite(icon("#1F3A44", inner, s, 80, "circle", glyph="#BFE6F3"), (14, 104))
+        splash = Image.new("RGBA", (150, 176), "#F7F7F2")
+        splash.alpha_composite(icon(bg, inner, s, 96, "circle"), (27, 40))
+        panel.alpha_composite(splash, (116, 12))
+        im.alpha_composite(panel, (colx(i), y + 36))
+    y += 260
+    im = im.crop((0, 0, W, y))
     im.convert("RGB").save(out, optimize=True)
     print("wrote", out, im.size)
