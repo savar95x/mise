@@ -128,7 +128,7 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
                         Text(
                             t.label,
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-                            fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                             color = color,
                         )
                     }

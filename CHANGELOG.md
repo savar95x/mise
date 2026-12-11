@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.72.0] - 2026-12-11
+- Tab bar: the open tab in semibold, between 0.71's medium and the earlier bold.
+
 ## [0.71.0] - 2026-12-11
 - Tab bar: the open tab is a little heavier than the others instead of bold, so switching tabs is a calmer change.
 
