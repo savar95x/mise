@@ -17,12 +17,13 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * The app font: the system font by default, a handful of picks, or any Google Fonts family (downloaded once at
- * four weights and kept on disk). Catalogue, preview and download code adapted from Minutia/Hiatus.
+ * The body font: the system font by default or one of a short list of good sans fonts from Google Fonts (downloaded
+ * once at four weights and kept on disk). Only the sans: Rivedi's serif (`QuoteFont`) is fixed. The full catalogue
+ * browser was dropped in 0.52. Preview and download code adapted from Minutia/Hiatus.
  */
 object Fonts {
-    /** Curated picks shown as chips. Any Google Fonts family works through the browser. */
-    val picks = listOf("Google Sans Flex", "Inter", "Manrope", "DM Sans", "Outfit", "Space Grotesk", "Plus Jakarta Sans", "Figtree")
+    /** The sans fonts on offer in Settings → Font, after System default. */
+    val picks = listOf("Google Sans Flex", "Inter", "Manrope", "DM Sans", "Figtree", "Plus Jakarta Sans", "Outfit")
 
     private val WEIGHTS = listOf(400, 500, 600, 700)
 
@@ -55,7 +56,7 @@ object Fonts {
 
     /** Downloads (if needed) and applies [fam]. Fails only if even the regular weight can't be fetched. */
     suspend fun use(ctx: Context, fam: String): Result<Unit> = withContext(Dispatchers.IO) {
-        val name = catalogueName(ctx, fam)
+        val name = fam.trim()
         for (w in WEIGHTS) {
             val f = file(ctx, name, w)
             if (looksLikeFont(f)) continue
@@ -115,50 +116,7 @@ object Fonts {
         return runCatching { Typeface.createFromFile(file(ctx, family, w)) }.getOrNull()
     }
 
-    // ---------- catalogue (~1,900 families, most popular first) ----------
-
-    data class Family(val name: String, val category: String)
-
-    @Volatile private var entries: List<Family>? = null
-    private fun catalogueFile(ctx: Context) = File(dir(ctx), "catalogue2.tsv")
-
-    fun cachedFamilies(ctx: Context): List<Family> {
-        entries?.let { return it }
-        val f = catalogueFile(ctx)
-        if (!f.exists()) return emptyList()
-        return f.readLines().mapNotNull { line ->
-            val parts = line.split('\t')
-            if (parts[0].isBlank()) null else Family(parts[0], parts.getOrElse(1) { "" })
-        }.also { entries = it }
-    }
-
-    private fun catalogueName(ctx: Context, typed: String): String =
-        cachedFamilies(ctx).firstOrNull { it.name.equals(typed.trim(), ignoreCase = true) }?.name ?: typed.trim()
-
-    suspend fun loadCatalogue(ctx: Context): List<Family> = withContext(Dispatchers.IO) {
-        val f = catalogueFile(ctx)
-        val fresh = f.exists() && System.currentTimeMillis() - f.lastModified() < 7L * 86_400_000L
-        if (!fresh) {
-            runCatching {
-                val text = httpGetText("https://fonts.google.com/metadata/fonts", USER_AGENTS[0])
-                val root = org.json.JSONObject(text.substring(text.indexOf('{')))
-                val arr = root.getJSONArray("familyMetadataList")
-                val list = (0 until arr.length()).map { arr.getJSONObject(it) }
-                    .filterNot { it.optBoolean("isBrandFont", false) }
-                    .map { Triple(it.optString("family"), it.optString("category"), it.optInt("popularity", Int.MAX_VALUE)) }
-                    .filter { it.first.isNotBlank() }
-                    .sortedBy { it.third }
-                    .map { Family(it.first, it.second) }
-                if (list.size > 500) {
-                    f.writeText(list.joinToString("\n") { "${it.name}\t${it.category}" })
-                    entries = list
-                }
-            }
-        }
-        cachedFamilies(ctx)
-    }
-
-    // ---------- tiny preview fonts for the browser ----------
+    // ---------- previews ----------
 
     private val previewGate = kotlinx.coroutines.sync.Semaphore(4)
     private val previewCache = HashMap<String, Typeface?>()

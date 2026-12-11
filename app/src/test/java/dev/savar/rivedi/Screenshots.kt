@@ -508,6 +508,21 @@ class Screenshots {
 
     @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
 
+    /** 0.52's Settings: the whole page in light and dark, and the font and language pages. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun settingsTall() { Fixtures.seed(); shot("settings_tall_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun settingsTallLight() { Fixtures.seed(); shot("settings_tall_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
+
+    @Test fun fontPage() { Fixtures.seed(); shot("font_page_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.FontPage) } }
+
+    @Test fun fontPageLight() { Fixtures.seed(); shot("font_page_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.FontPage) } }
+
+    @Test fun languagePage() { Fixtures.seed(); shot("language_page_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.LanguagePage) } }
+
     @Test fun scoresPage() { Fixtures.seed(); shot("scores_dark", ThemeMode.DARK, black = true) { WithNav { ScoresScreen() } } }
 
     @Test fun watchingPage() {

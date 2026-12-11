@@ -112,14 +112,17 @@ val SPEECH_LANGS = listOf(
     "hi-IN" to "Hindi",
 )
 
+/**
+ * Settings (0.52): trimmed and in the identity. A big serif title, grouped pills, small grey-caps headers, no coral
+ * (switches are ink on light, cream on dark). No sheets: the font and the transcription language open as pages.
+ * Look · Journal · Sync and backup · About. IMDb ratings and TVmaze have no switches; they're just on.
+ */
 @Composable
 fun SettingsScreen(onBack: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val s = Store.settings
-    var fontSheet by remember { mutableStateOf(false) }
-    var langDialog by remember { mutableStateOf(false) }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) scope.launch { Backup.export(ctx, uri).onSuccess { nav.toast(it) }.onFailure { nav.toast("Backup failed: ${it.message}") } }
@@ -140,10 +143,19 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch { Backup.import(ctx, uri).onSuccess { nav.toast(it) }.onFailure { nav.toast("Import failed: ${it.message}") } }
     }
+    fun connectDrive() {
+        driveScope.launch {
+            when (val step = Drive.connect(ctx)) {
+                is Drive.Step.Consent -> consent.launch(IntentSenderRequest.Builder(step.intent.intentSender).build())
+                is Drive.Step.Failed -> driveMessage = step.message
+                Drive.Step.Done -> Unit
+            }
+        }
+    }
 
-    Page("Settings", onBack = onBack) { pad ->
+    Page("Settings", onBack = onBack, serif = true) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
             Group("Look") {
                 item {
                     Pad {
@@ -153,26 +165,14 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                     }
                 }
                 item {
-                    SwitchRow(
-                        "Pure black",
-                        ThemePrefs.pureBlack,
-                        enabled = isAppDark(),
-                        icon = Icons.Rounded.Contrast,
-                    ) { ThemePrefs.setPureBlack(ctx, it) }
+                    SwitchRow("Pure black", ThemePrefs.pureBlack, enabled = isAppDark(), icon = Icons.Rounded.Contrast) { ThemePrefs.setPureBlack(ctx, it) }
                 }
                 item {
-                    NavRow(Icons.Rounded.FontDownload, "Font", Fonts.family.ifBlank { "System default" }) { fontSheet = true }
+                    NavRow(Icons.Rounded.FontDownload, "Font", Fonts.family.ifBlank { "System default" }) { nav.open(Route.FontPage) }
                 }
             }
 
             Group("Journal") {
-                item {
-                    NavRow(
-                        Icons.Rounded.Language,
-                        "Transcription language",
-                        SPEECH_LANGS.firstOrNull { it.first == s.speechLang }?.second ?: s.speechLang,
-                    ) { langDialog = true }
-                }
                 // Off by default (0.40): a log is the headline score and your voice. On, it also asks for the other
                 // scores and how you watched, and their settings appear here.
                 item {
@@ -190,28 +190,12 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                         }
                     }
                 }
-            }
-
-            Group("IMDb ratings") {
                 item {
                     NavRow(
-                        Icons.Rounded.Star,
-                        if (Imdb.busy) "Downloading…" else "Update now",
-                        when {
-                            Imdb.busy -> "Several MB"
-                            Imdb.error != null -> "Last try failed: ${Imdb.error}"
-                            Imdb.updatedAt == 0L -> "Not downloaded yet"
-                            else -> "Updated ${Fmt.ago(Imdb.updatedAt)}"
-                        },
-                    ) { if (!Imdb.busy) Imdb.refreshIfDue(ctx, now = true) }
-                }
-                item {
-                    SwitchRow(
-                        "Use mobile data",
-                        Imdb.mobileData,
-                        icon = Icons.Rounded.SignalCellularAlt,
-                        summary = if (Imdb.mobileData) "Any network" else "Wi-Fi only",
-                    ) { Imdb.setMobileData(ctx, it) }
+                        Icons.Rounded.Language,
+                        "Transcription language",
+                        SPEECH_LANGS.firstOrNull { it.first == s.speechLang }?.second ?: s.speechLang,
+                    ) { nav.open(Route.LanguagePage) }
                 }
             }
 
@@ -225,58 +209,36 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                             driveMessage != null -> driveMessage
                             !Drive.on -> "Off · everything stays on this phone"
                             Drive.needsConsent -> "Paused · approve again"
+                            Drive.waitingForWifi -> "Waiting for Wi-Fi"
                             Drive.busy -> "Syncing…"
                             Drive.error != null -> Drive.error
                             Drive.lastSync == 0L -> listOf(Drive.email, "starting").filter { it.isNotBlank() }.joinToString(" · ")
-                            else -> listOf(
-                                Drive.email,
-                                "synced ${Fmt.ago(Drive.lastSync)}",
-                            ).filter { it.isNotBlank() }.joinToString(" · ")
+                            else -> listOf(Drive.email, "synced ${Fmt.ago(Drive.lastSync)}").filter { it.isNotBlank() }.joinToString(" · ")
                         },
                     ) { want ->
                         driveMessage = null
-                        if (!want) {
-                            Drive.disconnect(ctx)
-                        } else {
-                            driveScope.launch {
-                                when (val step = Drive.connect(ctx)) {
-                                    is Drive.Step.Consent -> consent.launch(IntentSenderRequest.Builder(step.intent.intentSender).build())
-                                    is Drive.Step.Failed -> driveMessage = step.message
-                                    Drive.Step.Done -> Unit
-                                }
-                            }
-                        }
+                        if (!want) Drive.disconnect(ctx) else connectDrive()
                     }
                 }
                 if (Drive.on && Drive.needsConsent) {
-                    item {
-                        NavRow(Icons.Rounded.Refresh, "Reconnect Google Drive", "") {
-                            driveScope.launch {
-                                when (val step = Drive.connect(ctx)) {
-                                    is Drive.Step.Consent -> consent.launch(IntentSenderRequest.Builder(step.intent.intentSender).build())
-                                    is Drive.Step.Failed -> driveMessage = step.message
-                                    Drive.Step.Done -> Unit
-                                }
-                            }
-                        }
-                    }
+                    item { NavRow(Icons.Rounded.Refresh, "Reconnect Google Drive", "") { connectDrive() } }
                 }
                 item {
-                    NavRow(Icons.Rounded.Backup, "Back up everything", "") {
-                        exporter.launch(Backup.fileName())
-                    }
+                    SwitchRow(
+                        "Use mobile data for sync",
+                        Net.mobileData,
+                        icon = Icons.Rounded.SignalCellularAlt,
+                        summary = if (Net.mobileData) "" else "Waits for Wi-Fi",
+                    ) { Net.setMobileData(ctx, it) }
                 }
+                item { NavRow(Icons.Rounded.Backup, "Back up everything", "") { exporter.launch(Backup.fileName()) } }
                 item {
                     NavRow(Icons.Rounded.Restore, "Restore from backup", "Merges in; nothing is wiped") {
                         importer.launch(arrayOf("application/zip", "application/octet-stream"))
                     }
                 }
-                item {
-                    // For a notebook: plain JSON, documented in docs/export-schema.md. Save it to Drive from the picker.
-                    NavRow(Icons.Rounded.DataObject, "Export for analysis", "") {
-                        analysis.launch(Export.fileName())
-                    }
-                }
+                // For a notebook: plain JSON, documented in docs/export-schema.md. Save it to Drive from the picker.
+                item { NavRow(Icons.Rounded.DataObject, "Export for analysis", "") { analysis.launch(Export.fileName()) } }
             }
 
             Group("About") {
@@ -306,219 +268,141 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                     }
                 }
                 item {
-                    NavRow(Icons.Rounded.Code, "Source code", "github.com/savar95x/rivedi") {
-                        openUrl(ctx, "https://github.com/savar95x/rivedi")
-                    }
+                    NavRow(Icons.Rounded.Code, "Source code", "github.com/savar95x/rivedi") { openUrl(ctx, "https://github.com/savar95x/rivedi") }
                 }
-                item {
-                    // TVmaze's licence asks for a link back.
-                    NavRow(Icons.Rounded.Tv, "Show data from TVmaze", "tvmaze.com · CC BY-SA") {
-                        openUrl(ctx, "https://www.tvmaze.com")
-                    }
-                }
-                item {
-                    Pad {
-                        Text(
-                            "Film and show details from Wikidata (CC0) and Wikipedia (CC BY-SA); film posters are the ones on Wikipedia, show posters TVmaze's. Your thoughts, scores and voice memos never leave your phone unless you turn on sync, which keeps them in a hidden folder in your own Google Drive that only Rivedi can read.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+            }
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Your reviews stay on your phone and in your own Google Drive.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // The data's licences ask for credit, and TVmaze's for a link back: kept, small.
+                Text(
+                    "Film details from Wikidata and Wikipedia. Show data from TVmaze (CC BY-SA).",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { openUrl(ctx, "https://www.tvmaze.com") },
+                )
             }
         }
     }
     }
+}
 
-    if (fontSheet) FontSheet { fontSheet = false }
-    if (langDialog) {
-        AlertDialog(
-            onDismissRequest = { langDialog = false },
-            title = { Text("Transcription language") },
-            text = {
-                Column {
-                    Text(
-                        "What you speak in. Offline transcription needs the language downloaded in your phone's speech settings.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                    SPEECH_LANGS.forEach { (tag, label) ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                                .selectable(selected = s.speechLang == tag, role = Role.RadioButton) {
-                                    Store.updateSettings(ctx) { it.copy(speechLang = tag) }
-                                    langDialog = false
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = s.speechLang == tag, onClick = null)
-                            Spacer(Modifier.width(16.dp))
-                            Text(label, style = MaterialTheme.typography.bodyLarge)
+/** Settings → Transcription language, as a page (0.52; was a dialog). */
+@Composable
+fun LanguagePage() {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    val s = Store.settings
+    Page("Transcription language", onBack = { nav.back() }) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+            Text(
+                "What you speak in. Offline transcription needs the language downloaded in your phone's speech settings.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            )
+            Group {
+                SPEECH_LANGS.forEach { (tag, label) ->
+                    item {
+                        ChoiceRow(label, selected = s.speechLang == tag) {
+                            Store.updateSettings(ctx) { it.copy(speechLang = tag) }
+                            nav.back()
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { langDialog = false }) { Text("Done") } },
-        )
+            }
+        }
     }
 }
 
 /**
- * Font picker: System default, a short list of picks (each shown in its own face), and "More fonts" for the full
- * Google Fonts catalogue. Picking downloads in place with a spinner on that row; the sheet closes when it's applied.
+ * Settings → Font, as a page (0.52; was a sheet with a full Google Fonts browser). Only the body sans changes: the
+ * serif is part of Rivedi's look and stays. System default, then a short list of good sans fonts, each shown in its
+ * own face. Picking downloads it in place (a spinner on the row) and goes back once it's applied.
  */
 @Composable
-fun FontSheet(onDismiss: () -> Unit) {
+fun FontPage() {
     val ctx = LocalContext.current
+    val nav = LocalNav.current
     val scope = rememberCoroutineScope()
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var browse by remember { mutableStateOf(false) }
-
     fun apply(name: String?) {
         if (busy != null) return
         error = null
-        if (name == null) { Fonts.useSystem(ctx); onDismiss(); return }
-        if (Fonts.family.equals(name, true)) { onDismiss(); return }
+        if (name == null) { Fonts.useSystem(ctx); nav.back(); return }
+        if (Fonts.family.equals(name, true)) { nav.back(); return }
         busy = name
         scope.launch {
             Fonts.use(ctx, name)
-                .onSuccess { busy = null; onDismiss() }
+                .onSuccess { busy = null; nav.back() }
                 .onFailure { busy = null; error = it.message ?: "Couldn't download $name" }
         }
     }
-
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            Text("Font", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
-            FontChoice("System default", null, selected = Fonts.family.isBlank(), busy = false) { apply(null) }
-            val shown = (Fonts.picks + listOfNotNull(Fonts.family.takeIf { f -> f.isNotBlank() && Fonts.picks.none { it.equals(f, true) } }))
-            shown.forEach { name ->
-                FontChoice(name, name, selected = Fonts.family.equals(name, true), busy = busy == name) { apply(name) }
-            }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { browse = true }.padding(horizontal = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(16.dp))
-                Text("More fonts", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Page("Font", onBack = { nav.back() }) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+            Text(
+                "For everything except titles, quotes and your thoughts, which keep Rivedi's serif.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            )
+            Group {
+                item { FontChoice("System default", null, selected = Fonts.family.isBlank(), busy = false) { apply(null) } }
+                // A font picked in an older version from the full catalogue stays listed, so it can still be seen as chosen.
+                val shown = Fonts.picks + listOfNotNull(Fonts.family.takeIf { f -> f.isNotBlank() && Fonts.picks.none { it.equals(f, true) } })
+                shown.forEach { name ->
+                    item { FontChoice(name, name, selected = Fonts.family.equals(name, true), busy = busy == name) { apply(name) } }
+                }
             }
             error?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
             }
         }
     }
-    if (browse) FontBrowserSheet(selected = Fonts.family, onPick = { browse = false; apply(it) }, onDismiss = { browse = false })
 }
 
-/** One radio row; [family] null = system font. The name is drawn in its own face once a tiny preview arrives. */
+/** A row in a single-choice list: the label, and a check on the chosen one (no coral). */
+@Composable
+private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** One font row; [family] null = system font. The name is drawn in its own face once a tiny preview arrives. */
 @Composable
 private fun FontChoice(label: String, family: String?, selected: Boolean, busy: Boolean, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val tf by produceState<Typeface?>(null, family) { if (family != null) value = Fonts.previewTypeface(ctx, family) }
     val face = remember(tf) { tf?.let { FontFamily(it) } }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        Modifier.fillMaxWidth().heightIn(min = 64.dp)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            if (busy) LoadingIndicator(Modifier.size(24.dp)) else RadioButton(selected = selected, onClick = null)
-        }
-        Spacer(Modifier.width(16.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            fontFamily = if (family == null) FontFamily.Default else face,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-private val CATEGORIES = listOf(
-    "All" to null,
-    "Sans" to "Sans Serif",
-    "Serif" to "Serif",
-    "Display" to "Display",
-    "Mono" to "Monospace",
-    "Handwriting" to "Handwriting",
-)
-
-/** Every Google Fonts family, searchable and filterable, each previewed in its own face. */
-@Composable
-fun FontBrowserSheet(selected: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val ctx = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val families by produceState(Fonts.cachedFamilies(ctx)) { value = Fonts.loadCatalogue(ctx) }
-    var query by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf<String?>(null) }
-    val shown = remember(families, query, category) {
-        val q = query.trim().lowercase().replace(" ", "")
-        families.filter { f ->
-            (category == null || f.category == category) && (q.isEmpty() || f.name.lowercase().replace(" ", "").contains(q))
-        }
-    }
-    val listState = rememberLazyListState()
-    LaunchedEffect(query, category) { listState.scrollToItem(0) }
-
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxHeight(0.92f)) {
-            Text("Google Fonts", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                placeholder = { Text("Search ${if (families.isEmpty()) "" else "${families.size} "}fonts") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(CATEGORIES) { (label, value) -> Chip(selected = category == value, onClick = { category = value }) { Text(label) } }
-            }
-            HorizontalDivider()
-            if (families.isEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
-            }
-            LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
-                items(shown, key = { it.name }) { fam -> FontRow(fam, fam.name.equals(selected, ignoreCase = true)) { onPick(fam.name) } }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FontRow(fam: Fonts.Family, isSelected: Boolean, onClick: () -> Unit) {
-    val ctx = LocalContext.current
-    val tf by produceState<Typeface?>(null, fam.name) { value = Fonts.previewTypeface(ctx, fam.name) }
-    val family = remember(tf) { tf?.let { FontFamily(it) } }
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                fam.name,
-                style = MaterialTheme.typography.titleLarge,
-                fontFamily = family,
-                color = if (family == null) scheme.onSurfaceVariant else scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(label, style = MaterialTheme.typography.titleMedium, fontFamily = if (family == null) FontFamily.Default else face)
             Text(
                 Fonts.PREVIEW_TEXT,
                 style = MaterialTheme.typography.bodyMedium,
-                fontFamily = family,
-                color = scheme.onSurfaceVariant,
+                fontFamily = if (family == null) FontFamily.Default else face,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        if (isSelected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = scheme.primary)
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            if (busy) LoadingIndicator(Modifier.size(24.dp))
+            else if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.onSurface)
+        }
     }
 }
-
-

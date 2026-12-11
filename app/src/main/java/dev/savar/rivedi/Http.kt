@@ -70,3 +70,37 @@ object Http {
         }
     }
 }
+
+/**
+ * Settings → "Use mobile data for sync" (0.52): one switch for everything Rivedi fetches in the background, Drive
+ * sync and the weekly IMDb ratings file. On (the default) they run on any network; off, they wait for Wi-Fi or
+ * another unmetered network. Replaces 0.x's separate IMDb switch.
+ */
+object Net {
+    var mobileData by androidx.compose.runtime.mutableStateOf(true)
+        private set
+
+    private fun prefs(ctx: android.content.Context) = ctx.getSharedPreferences("net", android.content.Context.MODE_PRIVATE)
+
+    fun load(ctx: android.content.Context) {
+        mobileData = prefs(ctx).getBoolean("mobile", true)
+    }
+
+    fun setMobileData(ctx: android.content.Context, on: Boolean) {
+        mobileData = on
+        prefs(ctx).edit().putBoolean("mobile", on).apply()
+        if (on) {
+            Drive.syncSoon(ctx)
+            Imdb.refreshIfDue(ctx)
+        }
+    }
+
+    /** Whether background fetching may run now. */
+    fun allowed(ctx: android.content.Context): Boolean = mobileData || unmetered(ctx)
+
+    fun unmetered(ctx: android.content.Context): Boolean {
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+}

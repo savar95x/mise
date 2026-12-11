@@ -98,10 +98,12 @@ internal fun Group(title: String? = null, modifier: Modifier = Modifier, build: 
     if (items.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
         if (title != null) {
+            // Small muted grey caps (0.52), like the rest of the app's section labels.
             Text(
-                title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                title.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                letterSpacing = 1.2.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
             )
         }

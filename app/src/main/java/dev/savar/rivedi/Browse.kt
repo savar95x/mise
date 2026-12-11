@@ -721,14 +721,18 @@ internal fun FastScroller(state: LazyListState, label: (Int) -> String?, modifie
     val density = LocalDensity.current
     val thumbPx = with(density) { 48.dp.toPx() }
     val latestLabel = rememberUpdatedState(label)
-    // Where the list is, as a fraction of the way down: the first item plus how far into it.
+    // 0.52, no more jitter: where the list is, in pixels, from the heights of the rows it has measured (headings and
+    // rows differ a lot), not from item counts. The same estimate is used both ways, for the thumb and for dragging, so
+    // the two never disagree and nothing jumps when a drag ends.
+    val extent = remember(state) { Extent() }
     val at by remember(state) {
         derivedStateOf {
             val i = state.layoutInfo
-            val n = (i.totalItemsCount - i.visibleItemsInfo.size).coerceAtLeast(1)
-            val first = i.visibleItemsInfo.firstOrNull()
-            val into = if (first != null && first.size > 0) (-first.offset).toFloat() / first.size else 0f
-            ((state.firstVisibleItemIndex + into.coerceIn(0f, 1f)) / n).coerceIn(0f, 1f)
+            extent.note(i)
+            val first = i.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf 0f
+            val viewport = (i.viewportEndOffset - i.viewportStartOffset).toFloat()
+            val room = (extent.total() - viewport).coerceAtLeast(1f)
+            ((extent.before(first.index) - first.offset) / room).coerceIn(0f, 1f)
         }
     }
     var held by remember { mutableStateOf(0f) }
@@ -737,11 +741,9 @@ internal fun FastScroller(state: LazyListState, label: (Int) -> String?, modifie
         snapshotFlow { if (dragging) held else null }.collect { f ->
             if (f == null) return@collect
             val i = state.layoutInfo
-            val n = (i.totalItemsCount - i.visibleItemsInfo.size).coerceAtLeast(0)
-            val exact = f * n
-            val index = kotlin.math.floor(exact).toInt().coerceIn(0, maxOf(0, i.totalItemsCount - 1))
-            val avg = i.visibleItemsInfo.map { it.size }.average().takeIf { !it.isNaN() } ?: 0.0
-            state.scrollToItem(index, ((exact - index) * avg).toInt())
+            val viewport = (i.viewportEndOffset - i.viewportStartOffset).toFloat()
+            val (index, offset) = extent.at(f * (extent.total() - viewport).coerceAtLeast(0f))
+            state.scrollToItem(index, offset)
         }
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -803,6 +805,56 @@ internal fun FastScroller(state: LazyListState, label: (Int) -> String?, modifie
                 )
             }
         }
+    }
+}
+
+/**
+ * For [FastScroller]: the heights of a list's items as they've been measured, with the average of those standing in
+ * for the ones not seen yet. Kept as a plain array, so summing a few thousand rows a frame costs next to nothing.
+ */
+internal class Extent {
+    private var sizes = IntArray(0)
+    private var known = 0
+    private var knownSum = 0L
+
+    fun note(info: androidx.compose.foundation.lazy.LazyListLayoutInfo) {
+        val n = info.totalItemsCount
+        if (n != sizes.size) {
+            // A changed list (a new sort, a search) is measured afresh.
+            sizes = IntArray(n)
+            known = 0
+            knownSum = 0
+        }
+        info.visibleItemsInfo.forEach { item ->
+            if (item.index !in sizes.indices) return@forEach
+            val was = sizes[item.index]
+            if (was == 0) { known++; knownSum += item.size } else knownSum += item.size - was
+            sizes[item.index] = item.size
+        }
+    }
+
+    private fun avg(): Float = if (known == 0) 1f else knownSum.toFloat() / known
+
+    /** The height of everything above item [index]. */
+    fun before(index: Int): Float {
+        val a = avg()
+        var sum = 0f
+        for (k in 0 until index.coerceAtMost(sizes.size)) sum += if (sizes[k] == 0) a else sizes[k].toFloat()
+        return sum
+    }
+
+    fun total(): Float = before(sizes.size)
+
+    /** The item and the offset into it at [px] from the top. */
+    fun at(px: Float): Pair<Int, Int> {
+        val a = avg()
+        var sum = 0f
+        for (k in sizes.indices) {
+            val h = if (sizes[k] == 0) a else sizes[k].toFloat()
+            if (sum + h > px) return k to (px - sum).toInt().coerceAtLeast(0)
+            sum += h
+        }
+        return maxOf(0, sizes.size - 1) to 0
     }
 }
 

@@ -41,6 +41,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
@@ -84,6 +86,7 @@ class RivediApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Store.load(this)
+        Net.load(this)
         Imdb.load(this)
         Drive.load(this)
     }
@@ -100,12 +103,13 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 /**
  * The tab bar (0.50, 0.51): Rivedi's own, not Material's pill. Three plain labels on the page's ink (paper in light),
  * a thin line above. The open tab's label is full strength, the others half; under the open one a short coral line,
- * as wide as its label, slides to the next tab on a soft spring. Taps still ripple; each tab reads as a selectable
- * tab to TalkBack.
+ * as wide as its label, slides to the next tab on a soft spring. Always shown (it never hides on scroll). No ripple:
+ * a press dips the label and ticks; each tab still reads as a selectable tab to TalkBack.
  */
 @Composable
 internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val view = androidx.compose.ui.platform.LocalView.current
     val density = androidx.compose.ui.platform.LocalDensity.current
     // Where each label sits, measured, so the line matches the label's own width.
     val spots = remember { androidx.compose.runtime.mutableStateMapOf<Tab, Pair<Float, Float>>() }
@@ -127,9 +131,27 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
                 Tab.entries.forEach { t ->
                     val on = t == tab
                     val fade by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.5f, tween(220), label = "tab")
+                    // No ripple and no boxes (0.52): pressing dips the label a little and it springs back, with a
+                    // light tick.
+                    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val pressed by press.collectIsPressedAsState()
+                    val dip by androidx.compose.animation.core.animateFloatAsState(
+                        if (pressed) 0.94f else 1f,
+                        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f),
+                        label = "dip",
+                    )
                     Box(
                         Modifier.weight(1f).fillMaxHeight()
-                            .selectable(selected = on, onClick = { onTab(t) }, role = androidx.compose.ui.semantics.Role.Tab),
+                            .selectable(
+                                selected = on,
+                                interactionSource = press,
+                                indication = null,
+                                role = androidx.compose.ui.semantics.Role.Tab,
+                                onClick = {
+                                    view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                                    onTab(t)
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -137,7 +159,7 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                             color = scheme.onSurface.copy(alpha = fade),
-                            modifier = Modifier.onGloballyPositioned { c ->
+                            modifier = Modifier.graphicsLayer { scaleX = dip; scaleY = dip }.onGloballyPositioned { c ->
                                 val x = c.positionInParent().x + (c.parentLayoutCoordinates?.positionInParent()?.x ?: 0f)
                                 spots[t] = x to c.size.width.toFloat()
                             },
@@ -162,6 +184,8 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
 sealed interface Route {
     /** [from]: the key of the poster it was opened from, for the poster-to-page transition (Shared.kt). */
     data class TitlePage(val id: String, val from: String? = null) : Route
+    data object FontPage : Route
+    data object LanguagePage : Route
     /** [finish]: a show marked "still watching" is being finished, so it opens with today's date and watching off. */
     data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
     data object ScoresPage : Route
@@ -343,6 +367,8 @@ fun RivediRoot(
                                 Route.Tonight -> ExploreScreen()
                                 is Route.InsightDetail -> InsightPage(r.id, r.span)
                                 is Route.YearCard -> YearCardPage(r.year)
+                                Route.FontPage -> FontPage()
+                                Route.LanguagePage -> LanguagePage()
                             }
                         }
                     }

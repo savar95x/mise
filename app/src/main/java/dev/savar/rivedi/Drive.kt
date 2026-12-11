@@ -191,10 +191,16 @@ object Drive {
         if (on && System.currentTimeMillis() - lastSync > 2 * 60_000L) syncSoon(ctx)
     }
 
+    /** True while sync is held back for Wi-Fi (Settings → "Use mobile data for sync" off, on a metered network). */
+    var waitingForWifi by mutableStateOf(false)
+        private set
+
     /** Sync in the background. Safe to call often: runs one at a time. */
     fun syncSoon(ctx: Context? = app) {
         val c = ctx?.applicationContext ?: return
         if (!on) return
+        waitingForWifi = !Net.allowed(c)
+        if (waitingForWifi) return
         scope.launch {
             if (lock.isLocked) return@launch
             lock.withLock {

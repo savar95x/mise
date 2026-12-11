@@ -21,7 +21,7 @@ import java.util.zip.GZIPInputStream
  * IMDb ratings, from IMDb's own non-commercial dataset (title.ratings.tsv.gz, refreshed daily by IMDb, free for
  * personal use, no key). Wikidata doesn't carry IMDb ratings, so this is the only clean source.
  *
- * The file (several MB) is downloaded at most once a week, on Wi-Fi or another unmetered network only, and kept
+ * The file (several MB) is downloaded at most once a week (on Wi-Fi only if "Use mobile data for sync" is off), and kept
  * in the app's files. Ratings for the titles in the journal are looked up from it and kept in a small map, so a
  * title page shows its rating instantly. Not synced: each phone builds its own.
  */
@@ -42,17 +42,7 @@ object Imdb {
         private set
     var updatedAt by androidx.compose.runtime.mutableLongStateOf(0L)
         private set
-    /** Settings → "Use mobile data": also download on metered networks. */
-    var mobileData by androidx.compose.runtime.mutableStateOf(false)
-        private set
-
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("imdb", Context.MODE_PRIVATE)
-
-    fun setMobileData(ctx: Context, on: Boolean) {
-        mobileData = on
-        prefs(ctx).edit().putBoolean("mobile", on).apply()
-        if (on) refreshIfDue(ctx)
-    }
 
     private fun dataFile(ctx: Context) = File(ctx.filesDir, "imdb-ratings.tsv.gz")
     private fun mapFile(ctx: Context) = File(ctx.filesDir, "imdb-ratings.json")
@@ -62,7 +52,6 @@ object Imdb {
     fun load(ctx: Context) {
         if (loaded) return
         loaded = true
-        mobileData = prefs(ctx).getBoolean("mobile", false)
         dataFile(ctx).takeIf { it.exists() }?.let { updatedAt = it.lastModified() }
         runCatching {
             val o = JSONObject(mapFile(ctx).readText())
@@ -80,7 +69,8 @@ object Imdb {
             lock.withLock {
                 val f = dataFile(app)
                 val due = now || !f.exists() || System.currentTimeMillis() - f.lastModified() > WEEK
-                if (due && (now || mobileData || unmetered(app))) {
+                // Always on since 0.52; on mobile data only when Settings → "Use mobile data for sync" allows.
+                if (due && (now || Net.allowed(app))) {
                     busy = true
                     runCatching { Http.download(URL, f) }
                         .onSuccess { error = null; updatedAt = f.lastModified() }
@@ -128,12 +118,6 @@ object Imdb {
             }
         }
         return out
-    }
-
-    private fun unmetered(ctx: Context): Boolean {
-        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return false
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
     /** Tests and screenshots. */
