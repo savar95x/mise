@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.60.0] - 2026-12-11
+- New tab bar. Each tab now has its icon beside its label, and the open tab sits in a soft pill with a coral filled
+  icon. The pill slides to the tab you tap and stretches as it goes.
+- Tapping feels immediate: a tick the moment you touch, the tab shrinks a little and springs back, and the icon of
+  the tab you open pops.
+
 ## [0.59.0] - 2026-12-11
 - Log and edit: the film's glow now sits at the top and scrolls away with the page, fading out within a screen, so
   the score and the fields below sit on the plain background. Before, it stayed put behind everything and the cards

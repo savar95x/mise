@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -101,45 +103,84 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 }
 
 /**
- * The tab bar (0.50, 0.51): Rivedi's own, not Material's pill. Three plain labels on the page's ink (paper in light),
- * a thin line above. The open tab's label is full strength, the others half; under the open one a short coral line,
- * as wide as its label, slides to the next tab on a soft spring. Always shown (it never hides on scroll). No ripple:
- * a press dips the label and ticks; each tab still reads as a selectable tab to TalkBack.
+ * The tab bar (0.60): Rivedi's own. Each tab is an icon and its label side by side; the open one sits in a soft
+ * neutral pill, its icon filled and coral, its label full strength (the others at 55%, outlined icons). The pill
+ * slides to the next tab and stretches on the way: the edge in front moves on a stiff spring, the edge behind on a
+ * softer one, so it pulls out and settles. Pressing is felt at once: a tick on touch-down, the pressed tab shrinks to
+ * 0.9 in 80 ms (a faint pill shows under it) and springs back; the icon of the newly opened tab pops. Always shown.
  */
 @Composable
 internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val view = androidx.compose.ui.platform.LocalView.current
     val density = androidx.compose.ui.platform.LocalDensity.current
-    // Where each label sits, measured, so the line matches the label's own width.
+    val dark = scheme.surface.luminance() < 0.5f
+    val pillColor = scheme.onSurface.copy(alpha = if (dark) 0.11f else 0.07f)
+    // Where each tab's content sits in the bar (left, right), measured, so the pill hugs it.
     val spots = remember { androidx.compose.runtime.mutableStateMapOf<Tab, Pair<Float, Float>>() }
+    var barX by remember { mutableStateOf(0f) }
     val at = spots[tab]
-    val lineX = remember { androidx.compose.animation.core.Animatable(0f) }
-    val lineW = remember { androidx.compose.animation.core.Animatable(0f) }
+    val left = remember { androidx.compose.animation.core.Animatable(0f) }
+    val right = remember { androidx.compose.animation.core.Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
     LaunchedEffect(at) {
-        val (x, w) = at ?: return@LaunchedEffect
-        if (!placed) { lineX.snapTo(x); lineW.snapTo(w); placed = true; return@LaunchedEffect }
-        val soft = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.78f, stiffness = 380f)
-        launch { lineX.animateTo(x, soft) }
-        lineW.animateTo(w, soft)
+        val (l, r) = at ?: return@LaunchedEffect
+        if (!placed) { left.snapTo(l); right.snapTo(r); placed = true; return@LaunchedEffect }
+        val lead = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.8f, stiffness = 900f)
+        val trail = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.85f, stiffness = 340f)
+        val goingRight = l > left.value
+        launch { left.animateTo(l, if (goingRight) trail else lead) }
+        right.animateTo(r, if (goingRight) lead else trail)
     }
     Column(Modifier.fillMaxWidth().background(scheme.surface).navigationBarsPadding()) {
-        androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
-        Box(Modifier.fillMaxWidth().height(56.dp)) {
-            Row(Modifier.fillMaxSize().selectableGroup()) {
+        androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.45f))
+        Box(
+            Modifier.fillMaxWidth().height(64.dp)
+                .onGloballyPositioned { barX = it.positionInRoot().x },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (placed) {
+                Box(
+                    Modifier
+                        .offset { androidx.compose.ui.unit.IntOffset(left.value.toInt(), 0) }
+                        .size(with(density) { (right.value - left.value).coerceAtLeast(0f).toDp() }, PillHeight)
+                        .clip(CircleShape)
+                        .background(pillColor),
+                )
+            }
+            Row(Modifier.fillMaxSize().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                 Tab.entries.forEach { t ->
                     val on = t == tab
-                    val fade by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.5f, tween(220), label = "tab")
-                    // No ripple and no boxes (0.52): pressing dips the label a little and it springs back, with a
-                    // light tick.
+                    val fade by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.55f, tween(200), label = "tab")
                     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     val pressed by press.collectIsPressedAsState()
-                    val dip by androidx.compose.animation.core.animateFloatAsState(
-                        if (pressed) 0.94f else 1f,
-                        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f),
-                        label = "dip",
+                    LaunchedEffect(press) {
+                        press.interactions.collect {
+                            if (it is androidx.compose.foundation.interaction.PressInteraction.Press) {
+                                view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                        }
+                    }
+                    // Down fast, back with a little bounce.
+                    val squish by androidx.compose.animation.core.animateFloatAsState(
+                        if (pressed) 0.9f else 1f,
+                        if (pressed) tween(80, easing = FastOutSlowInEasing)
+                        else androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 800f),
+                        label = "squish",
                     )
+                    val hint by androidx.compose.animation.core.animateFloatAsState(
+                        if (pressed && !on) 1f else 0f, tween(if (pressed) 60 else 200), label = "hint",
+                    )
+                    // The icon of the tab just opened pops (not on first show).
+                    val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+                    var seen by remember { mutableStateOf(on) }
+                    LaunchedEffect(on) {
+                        if (on && !seen) {
+                            pop.snapTo(0.78f)
+                            pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 650f))
+                        }
+                        seen = on
+                    }
                     Box(
                         Modifier.weight(1f).fillMaxHeight()
                             .selectable(
@@ -147,38 +188,46 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
                                 interactionSource = press,
                                 indication = null,
                                 role = androidx.compose.ui.semantics.Role.Tab,
-                                onClick = {
-                                    view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                                    onTab(t)
-                                },
+                                onClick = { onTab(t) },
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            t.label,
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                            color = scheme.onSurface.copy(alpha = fade),
-                            modifier = Modifier.graphicsLayer { scaleX = dip; scaleY = dip }.onGloballyPositioned { c ->
-                                val x = c.positionInParent().x + (c.parentLayoutCoordinates?.positionInParent()?.x ?: 0f)
-                                spots[t] = x to c.size.width.toFloat()
-                            },
-                        )
+                        Row(
+                            Modifier
+                                .onGloballyPositioned { c ->
+                                    val x = c.positionInRoot().x - barX
+                                    spots[t] = x to x + c.size.width
+                                }
+                                .graphicsLayer { scaleX = squish; scaleY = squish }
+                                .clip(CircleShape)
+                                .background(pillColor.copy(alpha = pillColor.alpha * 0.6f * hint))
+                                .height(PillHeight)
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                if (on) t.selectedIcon else t.icon,
+                                contentDescription = null,
+                                tint = if (on) Accent.text else scheme.onSurface.copy(alpha = fade),
+                                modifier = Modifier.size(22.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+                            )
+                            Text(
+                                t.label,
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                                color = scheme.onSurface.copy(alpha = fade),
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
                     }
                 }
-            }
-            if (placed) {
-                Box(
-                    Modifier
-                        .offset { androidx.compose.ui.unit.IntOffset(lineX.value.toInt(), 42.dp.roundToPx()) }
-                        .size(with(density) { lineW.value.toDp() }, 2.5.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Brand.Coral),
-                )
             }
         }
     }
 }
+
+private val PillHeight = 40.dp
 
 /** Full-screen pages that open over the tabs. */
 sealed interface Route {

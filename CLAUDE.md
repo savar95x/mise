@@ -71,7 +71,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with deep notches on a warm gradient tile, coral `#FF7A59` → magenta-red `#D6336C` (0.55; the flat deep coral of 0.53 looked muted and too close to Claude's clay), no play, no perforation; see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`PICK` = the chosen gradient; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.59)
+## Screens today (0.60)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -93,7 +93,7 @@ Lists stay neutral. **Blur** only from posters, always pre-blurred and cached (`
 …)` → `Images.blurred`, `Blur.of`), never a live `Modifier.blur`: title header (faded out by a DstIn mask so the glow
 shows through), recording view, the Diary's card slot. **Serif** (`QuoteFont`) for page titles (`Page(serif = true)`:
 Diary, Watchlist, Rewind, Tonight, Lines, year page), the film's name on title pages and in recording, lines,
-transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (0.52's, restored in 0.58: labels, inactive at 50%, a label-wide coral line on a soft spring; no Material pill, no ripple: a press dips the label to 0.94 and springs back with a light tick; tabs cross-fade 180/120 ms; never hides). The owner tried a soft glow (0.54) and a feathered stock ripple (0.56–0.57) and went back to 0.52: don't change the tab bar's feel again without asking.
+transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (0.60: icon + label per tab; the open one in a neutral pill, coral filled icon, that slides and stretches between tabs on two springs; tick + shrink to 0.9 on touch-down with a faint pill, spring back; the opened icon pops; screens cross-fade 180/120 ms; never hides). Plain labels with a coral underline (0.50–0.59), a soft glow (0.54) and a feathered ripple (0.56–0.57) came before; ask before changing its feel.
 **Poster to page** (`Shared.kt`): `SharedTransitionLayout` around the route stack; posters carry a key
 (`Poster(shared = …)`) and open `Route.TitlePage(id, from = key)`, whose header/poster take the same key. Title pages take their look from
 the blurred poster in both modes. **Lists are
