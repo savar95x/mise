@@ -9,7 +9,8 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 1. **Neutral surfaces: ink, cream, greys. Posters bring the colour.** No surface, bar, sheet or container carries a
    hue. Anything that isn't ink, cream, grey or coral is a bug, except posters and colour taken from a poster
    (blurred backdrops, the glow). One look only: no dynamic colour, nothing takes the wallpaper's tones.
-2. **Coral is the one accent, for scores, voice and insights only.** Scores (Diary, title page, poster badges, the
+2. **Coral is the one accent, for scores, voice and insights only.** At most one coral highlight per card (an insight
+   card's hot bar, lead dot, top word or key figure; the rest neutral). Scores (Diary, title page, poster badges, the
    score slider, "Tap to rate"), the mic and recording view, waveforms, Rewind insights, pins, and small highlights
    (a card's "2 years ago", "A line you kept", error text). Never on surfaces, bars or large areas.
 3. **Serif means "you said this" or "this is the film"**, plus the big page titles. The bundled Newsreader
@@ -31,7 +32,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   top into the page, its second colour from the top right. Strength `GLOW_DARK` 0.26 on ink, `GLOW_LIGHT` 0.12 on paper
   (a faint wash). The reference is the Diary card slot's veiled poster. Never a full colour wash; text always sits on
   the page or on a card.
-- Where: the title page (the whole page, faintly), its log and recording view (the same glow), Tonight (the spotlight's
+- Where: the title page (on the header, scrolling with it), its log and recording view (the same glow), Tonight (the spotlight's
   poster, blending into the next one's as you swipe), and a Rewind insight about one film (hot take, grew on you,
   changed your mind; `Insight.film`). Nowhere else.
 - Cost: only gradients, drawn behind (`Modifier.filmGlow`, `drawGlow`); Tonight reads the pager while drawing, so a
@@ -44,7 +45,8 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 
 ## Navigation
 - The tab bar is Rivedi's own (`TabBar` in MainActivity.kt): Diary · Watchlist · Rewind as plain labels on the page's
-  colour, a thin line above, a small coral dot under the open tab. No Material pill.
+  colour, a thin line above; the open label full strength, the others at 50%, and a short coral line (label-wide,
+  2.5 dp, rounded) under the open one that slides on a soft spring. No Material pill.
 - Poster to page: the poster you tap grows into its title page's header and Back shrinks it home (`Shared.kt`), from
   the Diary, Watchlist, Tonight and Rewind.
 

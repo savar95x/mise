@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.51.0] - 2026-12-11
+**Polish: the tab bar, a calmer Rewind, Tonight, the title page, and finding your place again.**
+- **Tab bar:** the open tab's label at full strength, the others at half, and a short coral line as wide as the
+  label that slides to the new tab on a soft spring (it replaces the dot).
+- **Rewind, less coral:** at most one coral highlight per insight card. Headings are muted grey caps; in word lists
+  only the top word is coral; only the number the sentence is about is coral; charts have one coral bar or dot (you,
+  or the highlight), the rest neutral. The This year / All time switch is ink or cream like other choices.
+- **Tonight:** no search bar (searching by name is the Watchlist's job). The backdrop glow now follows the poster in
+  the spotlight and blends as you swipe; it was stuck on one colour.
+- **Title page:**
+  - The glow scrolls with the header instead of sitting behind the page.
+  - A top bar that stays put: back and ⋮ no longer scroll under the clock, the page's colour fills in behind them
+    as you scroll, and the film's name appears there once the big one has gone.
+  - The watch card has a clear order: the score large in coral with "· 3 more" beside it, the date small and muted
+    under it ("Fri 11 Dec 2026"), then Thoughts in the serif at a reading size (five lines, then More).
+  - Memos fold into one row ("7 memos · 7:42") with Play all (one after another); tap it for the list. While one
+    plays, its played part is coral, even folded.
+  - Going in, how you watched, what it asks, why this score and the story line are smaller and muted, under small
+    grey caps, grouped close together. "Rate how it's stayed" is a quiet text action.
+  - More space between groups, less inside them.
+- **Watchlist sort:** tap Recently added again for Oldest added (the arrow shows which way), as with release year.
+  Any new sort, direction or view starts the list at the top, in the Diary too.
+- **Scrollbar:** follows the list smoothly, fades in and out gently, stays where it is when you grab it, and the
+  bubble fades, keeps its width and rides with the thumb. On every list.
+- **Your place:** each tab keeps its scroll position when you switch tabs, and Rewind's insights come back at once
+  so coming back from an insight, Lines or the year page lands where you were.
+- **Back with a search on** (Diary, Watchlist): the keyboard closes first, then Back clears the search and puts the
+  list back where it was before you searched, and only then goes back as usual.
+
 ## [0.50.0] - 2026-12-11
 **A dark cinema, and the films are the light.** Rivedi's identity, written into `DESIGN.md`: the frame stays quiet
 (ink, cream, greys, coral for your voice and scores) and colour comes only from the posters.

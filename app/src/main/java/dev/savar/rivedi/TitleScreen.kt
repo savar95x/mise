@@ -61,6 +61,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -179,13 +181,16 @@ fun TitleScreen(id: String, from: String? = null) {
         }
     }
     val density = LocalDensity.current
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // How far the header has gone: 0 at the top, 1 once the film's name has scrolled under the top bar.
     val gone by remember {
         derivedStateOf {
             val first = list.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf 0f
             if (first.index > 0) return@derivedStateOf 1f
-            val left = first.size + first.offset - with(density) { 150.dp.toPx() }
-            (1f - left / with(density) { 120.dp.toPx() }).coerceIn(0f, 1f)
+            // The big name sits in the header's last ~110 dp; once that has risen under the bar, the bar shows it.
+            val bar = with(density) { (statusTop + TitleBarHeight).toPx() }
+            val nameTop = first.offset + first.size - with(density) { 110.dp.toPx() }
+            ((bar - nameTop) / with(density) { 80.dp.toPx() }).coerceIn(0f, 1f)
         }
     }
     val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }

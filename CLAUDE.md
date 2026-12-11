@@ -71,7 +71,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.50)
+## Screens today (0.51)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -89,7 +89,7 @@ title page (whole page), log, recording, Tonight (follows the pager while drawin
 …)` → `Images.blurred`, `Blur.of`), never a live `Modifier.blur`: title header (faded out by a DstIn mask so the glow
 shows through), recording view, the Diary's card slot. **Serif** (`QuoteFont`) for page titles (`Page(serif = true)`:
 Diary, Watchlist, Rewind, Tonight, Lines, year page), the film's name on title pages and in recording, lines,
-transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (labels, coral dot, no Material pill).
+transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (labels, inactive at 50%, a label-wide coral line that slides on a spring; no Material pill).
 **Poster to page** (`Shared.kt`): `SharedTransitionLayout` around the route stack; posters carry a key
 (`Poster(shared = …)`) and open `Route.TitlePage(id, from = key)`, whose header/poster take the same key. Title pages take their look from
 the blurred poster in both modes. **Lists are
@@ -97,6 +97,10 @@ Material list groups** (as in Android 16's notifications: `Browse.Pill`/`Surface
 corners at a section's ends, small between, `ListGap` = 2 dp), one LazyColumn item per row, never free-floating
 cards. Section headings scroll with the list (sticky headers read as a second bar). `FastScroller` on long lists.
 **No bottom sheets for browsing** (the owner finds them jittery even at 120 Hz): pickers are pages or small menus.
+**List manners (0.51, `ListManners` in Browse.kt)** for the Diary and Watchlist: a new sort/direction/view scrolls to
+the top; starting a search saves the position, clearing it restores it; Back with a search clears it first. Each tab
+has its own saved state (`tabSaved` in MainActivity), Rewind's insights are cached (`InsightsCache`) so the list is
+whole on return. `FastScroller` (0.51): continuous position, gentle fades, grab without a jump, one conflated scroll.
 The **search bar** (`SearchField`): 44 dp pill, "Search N titles", and the sort/view as a labelled capsule at its end
 opening `OptionsPanel` (sort pills + view tiles, applies live, stays open until a tap outside). In the Diary and
 Watchlist it's a **`QuickReturnBar`** overlay: hides on scroll down, returns on scroll up (shares `FabState` with
@@ -126,9 +130,9 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: pin/unpin, remove).
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Posters**
-(`ListView.LARGE`, two across). Sorts: **Recently added** (month headings), **Top rated** (IMDb only; Metascore and
-Tomatoes fill in late and sort badly), **Release year** (decade headings; tapping it again flips newest/oldest via
-`nextListSort`). Removed enum names read as the defaults. A **Tonight** button in the top bar opens Tonight.
+(`ListView.LARGE`, two across). Sorts: **Recently added** (month headings; tapping it again flips to Oldest added, 0.51), **Top rated** (IMDb only;
+Metascore and Tomatoes fill in late and sort badly), **Release year** (decade headings; tapping it again flips
+newest/oldest). Both flips via `nextListSort`, arrows on the pills. Removed enum names read as the defaults. A **Tonight** button in the top bar opens Tonight.
 
 **Tonight** (`ExploreScreen.kt`, `Route.Tonight`, a page since 0.42): a **pool** chip (0.47, `Pool`: Unseen ·
 Seen · Both, `pooled()`, tested) reset to Unseen every time Tonight opens (by the Watchlist's Tonight button; never
@@ -140,7 +144,9 @@ revolver cylinder (neighbours rotated/scaled), the faintest tick per step (`Tick
 per 90 ms; stronger ticks were rejected), fast scrubbing by a sideways slide on the title (one title per 6 dp; no
 visible scrubber: capsule, dots and rolling dots were all rejected), flings up to 12 titles, two titles don't loop.
 **Shuffle** spins it. Choices: a **Time** chip (`TimeFit`: Under 2h, 2–3h, Over 3h; hidden for Shows, shows always
-fit), a **Films & shows** chip, the **Mood** tiles (multi-select, animated), search, Reset. No grid, sorts, filters
+fit), a **Films & shows** chip, the **Mood** tiles (multi-select, animated), Reset. **No search** (removed in 0.51:
+the Watchlist's job). The backdrop glow (`TonightGlow`) reads page and offset apart (`glowSpot`, tested): the looping
+pager sits near Int.MAX_VALUE / 2, where "page + offset" as a Float rounds to 128s. No grid, sorts, filters
 page, seen filter, decades or sliders (all removed in 0.41; the owner rejected sliders as not subtle). **Mood covers
 (0.43, `moods()`, tested):** the purest of your titles for that genre (first-listed genre first, then fewest other
 genres; it must be first-listed or have at most one other genre), never an Animation title for a non-Animation mood
@@ -155,8 +161,9 @@ pure, tested) ranks ~19 insights, each a function returning null below its thres
 `MIN_GROUP` 3 per group, `MIN_DIRECTOR` 2): hot takes, genres by score, grew/faded, scale, love words, vs IMDb,
 directors, talk length vs score, words, runtime sweet spot, context (hidden if < 0.3 apart), rewatch changes, memo
 time, decades, weekdays, months (all time only), streaks, films vs shows, watchlist health (`Watch.listedAt`, stamped
-in `Store.saveWatch` since 0.45). `Span` This year / All time (`InsightPrefs`). Cards (`InsightsUi.kt`): coral topic,
-one sentence in `QuoteFont`, a small chart (`Chart`: Bars, Columns, Versus, Change, Words, TwoWords, Figures); tap →
+in `Store.saveWatch` since 0.45). `Span` This year / All time (`InsightPrefs`). Cards (`InsightsUi.kt`): grey-caps topic,
+one sentence in `QuoteFont`, a small chart with **at most one coral highlight** (0.51: the hot bar, the lead film's
+dot, the top word, the first figure; the rest neutral) (`Chart`: Bars, Columns, Versus, Change, Words, TwoWords, Figures); tap →
 `Route.InsightDetail` (`InsightPage`: sentence, chart, the films behind it with notes). Computed off the main thread
 (`rememberInsights`). One decimal everywhere (`Insights.f1`); no averaged score shown as "your rating". No "not
 enough data" text: hidden instead. Raw counts live on the year page.
@@ -168,8 +175,12 @@ log; also from a title's ⋮ or a film's lines page. Quotes use `QuoteFont` (New
 **Title page** (`TitleScreen.kt`). Unwatched titles: one fixed, unscrollable, **centred** screen (blurred backdrop,
 sharp poster sized to the space, title, critics' scores, actions, "On your watchlist since …"); the owner rejected
 both side-by-side versions, keep it centred. Logged titles: scrolling page opening on `PosterBackdrop` (full-width
-blurred poster fading into the page, title on the fade, left-aligned; tap → `PosterViewer`), then the watches (score
-pill that expands to the other scores, Why this score, Going in, Thoughts with memos, How you watched…), then lines.
+blurred poster fading into the page, title on the fade, left-aligned; tap → `PosterViewer`) with the glow riding on
+the header (`scrollingGlow`), a fixed top bar (back, the name in the serif once scrolled, ⋮) that fills in behind
+(0.51), then the watches, then lines. **Watch card (0.51):** score large in coral + "· n more" expander, date small and
+muted ("Fri 11 Dec 2026"); Thoughts in the serif (18 sp, five lines + More); memos as one `MemoStack` row ("7 memos ·
+7:42", Play all via `Player.playAll`, tap for `MemoPlayers`); details (`Detail`: why, going in, how you watched, what
+it asks, story line) small and muted under grey caps; "Rate how it's stayed" a quiet text action.
 Nothing about the story (see `Extras.kt`). No high-res poster sources with non-commercial terms (iTunes, TMDB).
 
 **Log** (`LogScreen.kt`): see the layers row above. Since 0.49 "Talk about it" comes before the score (talk first,
