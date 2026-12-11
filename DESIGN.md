@@ -41,12 +41,18 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 ## Type
 - Page titles: the big serif (Newsreader), left-aligned, collapsing to a smaller serif (`Page(serif = true)`): Diary,
   Watchlist, Rewind, Tonight, Lines, the year page. Utility pages (Settings, Log, Scores) keep the sans.
-- Body text, labels, buttons: the sans.
+- Body text, labels, buttons: the sans, which the user may switch (System default or a short list of sans fonts in
+  Settings → Font). The serif never changes.
+
+## Settings
+- Same rules as every page: serif title, grouped pills, grey-caps headers, no coral; switches on are cream (dark) or
+  ink (light). Pickers open as pages, never sheets.
 
 ## Navigation
 - The tab bar is Rivedi's own (`TabBar` in MainActivity.kt): Diary · Watchlist · Rewind as plain labels on the page's
   colour, a thin line above; the open label full strength, the others at 50%, and a short coral line (label-wide,
-  2.5 dp, rounded) under the open one that slides on a soft spring. No Material pill.
+  2.5 dp, rounded) under the open one that slides on a soft spring. No Material pill, no ripple: a press dips the
+  label (0.94) and springs back with a light haptic tick. Always shown.
 - Poster to page: the poster you tap grows into its title page's header and Back shrinks it home (`Shared.kt`), from
   the Diary, Watchlist, Tonight and Rewind.
 

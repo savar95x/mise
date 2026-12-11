@@ -228,7 +228,7 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                         "Use mobile data for sync",
                         Net.mobileData,
                         icon = Icons.Rounded.SignalCellularAlt,
-                        summary = if (Net.mobileData) "" else "Waits for Wi-Fi",
+                        summary = if (Net.mobileData) null else "Waits for Wi-Fi",
                     ) { Net.setMobileData(ctx, it) }
                 }
                 item { NavRow(Icons.Rounded.Backup, "Back up everything", "") { exporter.launch(Backup.fileName()) } }

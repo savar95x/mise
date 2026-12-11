@@ -71,7 +71,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.51)
+## Screens today (0.52)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -89,7 +89,7 @@ title page (whole page), log, recording, Tonight (follows the pager while drawin
 …)` → `Images.blurred`, `Blur.of`), never a live `Modifier.blur`: title header (faded out by a DstIn mask so the glow
 shows through), recording view, the Diary's card slot. **Serif** (`QuoteFont`) for page titles (`Page(serif = true)`:
 Diary, Watchlist, Rewind, Tonight, Lines, year page), the film's name on title pages and in recording, lines,
-transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (labels, inactive at 50%, a label-wide coral line that slides on a spring; no Material pill).
+transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (labels, inactive at 50%, a label-wide coral line that slides on a spring; no Material pill, no ripple: a press dips the label to 0.94 and ticks; never hides).
 **Poster to page** (`Shared.kt`): `SharedTransitionLayout` around the route stack; posters carry a key
 (`Poster(shared = …)`) and open `Route.TitlePage(id, from = key)`, whose header/poster take the same key. Title pages take their look from
 the blurred poster in both modes. **Lists are
@@ -100,13 +100,21 @@ cards. Section headings scroll with the list (sticky headers read as a second ba
 **List manners (0.51, `ListManners` in Browse.kt)** for the Diary and Watchlist: a new sort/direction/view scrolls to
 the top; starting a search saves the position, clearing it restores it; Back with a search clears it first. Each tab
 has its own saved state (`tabSaved` in MainActivity), Rewind's insights are cached (`InsightsCache`) so the list is
-whole on return. `FastScroller` (0.51): continuous position, gentle fades, grab without a jump, one conflated scroll.
+whole on return. `FastScroller` (0.51, 0.52): position estimated in pixels from measured row heights (`Extent`; item-count fractions jittered because headings and rows differ), the same estimate for dragging, gentle fades, grab without a jump, one conflated scroll.
 The **search bar** (`SearchField`): 44 dp pill, "Search N titles", and the sort/view as a labelled capsule at its end
 opening `OptionsPanel` (sort pills + view tiles, applies live, stays open until a tap outside). In the Diary and
 Watchlist it's a **`QuickReturnBar`** overlay: hides on scroll down, returns on scroll up (shares `FabState` with
 the folding Log/Add `FoldingFab`), always shown at the top or while searching; lists pad by `QuickBarSpace` (60 dp: the field with
 even 8 dp margins above and below). Keep it plain: a fade under it (0.43) was rejected as over-engineered.
 Settings and "Add past watches" live in the ⋮ (`TabMenu`) on each tab.
+
+**Settings** (`SettingsScreen.kt`, 0.52): serif title, grey-caps `Group` headers (all groups app-wide), no coral. Look
+(Theme, Pure black, Font → `Route.FontPage`) · Journal (Advanced logging, Transcription language →
+`Route.LanguagePage`) · Sync and backup (Drive, **Use mobile data for sync** = `Net.mobileData` in Http.kt, governing
+Drive sync and the IMDb file; Back up, Restore, Export) · About (version/updates, source, the privacy line, data
+credits; TVmaze's CC BY-SA needs the credit and link, keep it). No sheets in Settings. **Font** (`Fonts.kt`): System
+default + `Fonts.picks` (sans only); the full Google Fonts browser was removed in 0.52; the serif is fixed;
+`withFont` also sets the Expressive emphasized styles. No IMDb or TVmaze switches.
 
 **Tabs: Diary · Watchlist · Rewind** (0.40; Lines was the third tab in 0.38–0.39, Explore a tab until 0.38).
 

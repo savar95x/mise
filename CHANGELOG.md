@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.52.0] - 2026-12-11
+**Settings, the tab bar's feel, and a steady scrollbar.**
+- **Settings, refreshed and trimmed:** a big serif title, grouped pills, small grey-caps section headers, no coral
+  (switches are cream on dark, ink on light). Look (Theme, Pure black, Font) · Journal (Advanced logging,
+  Transcription language) · Sync and backup (Google Drive with its status, Use mobile data for sync, Back up, Restore,
+  Export for analysis) · About (version and updates, source code, and "Your reviews stay on your phone and in your own
+  Google Drive", with the data credits the licences ask for underneath).
+- **No sheets in Settings:** the font and the transcription language open as their own pages.
+- **One mobile-data switch:** "Use mobile data for sync" covers Drive sync and the weekly IMDb ratings file. On by
+  default; off, both wait for Wi-Fi (Settings shows "Waiting for Wi-Fi"). The IMDb ratings section and its switches
+  are gone: ratings simply stay on.
+- **Font:** a short list of good sans fonts plus System default, each shown in its own face. The full Google Fonts
+  browser is gone. It changes the body text only; titles, quotes and your thoughts keep Rivedi's serif. The chosen
+  font now also reaches the Expressive styles some components use, which kept the system font before.
+- **Tab bar:** no ripple and no boxes. Pressing a tab dips its label a little and springs back, with a light haptic
+  tick, as the coral line slides over. It stays put; it never hides on scroll.
+- **Scrollbar:** no more jitter. It now places the thumb from the measured height of the rows (headings and rows
+  differ a lot) instead of from item counts, and dragging uses the same measure, so nothing jumps when you let go.
+
 ## [0.51.0] - 2026-12-11
 **Polish: the tab bar, a calmer Rewind, Tonight, the title page, and finding your place again.**
 - **Tab bar:** the open tab's label at full strength, the others at half, and a short coral line as wide as the
