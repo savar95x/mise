@@ -140,15 +140,15 @@ def final_sheet(bg, inner, s, out):
     print("wrote", out, im.size)
 
 
-def compare_v2(current, variants, out):
+def compare_v2(current, variants, out, title="Rivedi icon v2: pick a gradient",
+               subtitle="Saturated warm gradient tile, deeper notches, same cream ticket. Leftmost is what ships today. View at 100%."):
     """current: (label, flat colour, placed svg, scale); variants: [(label, (c1, c2), placed svg, scale)]."""
     tiles = [current] + variants
     COL, M = 300, 40
     W = M * 2 + COL * len(tiles)
     im = Image.new("RGBA", (W, 1840), SHEET_BG); d = ImageDraw.Draw(im)
-    d.text((M, 30), "Rivedi icon v2: pick a gradient", font=font(40), fill="#FFFFFF")
-    d.text((M, 86), "Saturated warm gradient tile, deeper notches, same cream ticket. Leftmost is what ships today. "
-           "View at 100%.", font=font(20, False), fill="#A8A8A8")
+    d.text((M, 30), title, font=font(40), fill="#FFFFFF")
+    d.text((M, 86), subtitle, font=font(20, False), fill="#A8A8A8")
     def colx(i): return M + i * COL
     y = 140
     for i, (lab, bg, inner, s) in enumerate(tiles):

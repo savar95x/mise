@@ -31,8 +31,52 @@ def solid_ticket(x0=24, y0=34, w=60, h=40, r=6.5, nx=64, nr=8.2, col=C):
          f"L{x0 + r},{y1} A{r},{r} 0 0 1 {x0},{y1 - r} L{x0},{y0 + r} A{r},{r} 0 0 1 {x0 + r},{y0} Z")
     return f'<path d="{d}" fill="{col}"/>'
 
+# ---- v3 shape preview (Dec 2026): the notches mid-way along the long edges plus the tilt read as a camera body
+# with a viewfinder bump. Three ticket shapes, each at the current tilt and a gentler one. SHAPE_PICK names the one
+# that ships; while it's None, make.py renders the comparison sheet (shapes.png) and --write refuses.
+
+def ticket_ends(x0=24, y0=34, w=60, h=40, r=5.5, nr=7.5, col=C, holes=""):
+    """a: a semicircle notch in the middle of each short end, like the admit-one ticket emoji and Material's
+    confirmation_number symbol. [holes]: extra subpaths cut out of the cream (even-odd), for the perforation."""
+    x1, y1, cy = x0 + w, y0 + h, y0 + h / 2
+    d = (f"M{x0 + r},{y0} L{x1 - r},{y0} A{r},{r} 0 0 1 {x1},{y0 + r} L{x1},{cy - nr} A{nr},{nr} 0 0 0 {x1},{cy + nr} "
+         f"L{x1},{y1 - r} A{r},{r} 0 0 1 {x1 - r},{y1} L{x0 + r},{y1} A{r},{r} 0 0 1 {x0},{y1 - r} "
+         f"L{x0},{cy + nr} A{nr},{nr} 0 0 0 {x0},{cy - nr} L{x0},{y0 + r} A{r},{r} 0 0 1 {x0 + r},{y0} Z")
+    rule = ' fill-rule="evenodd"' if holes else ""
+    return f'<path d="{d}{holes}" fill="{col}"{rule}/>'
+
+def ticket_scalloped(x0=24, y0=34, w=60, h=40, rc=9.5, col=C):
+    """b: concave quarter-circle corners on all four corners, no notches."""
+    x1, y1 = x0 + w, y0 + h
+    d = (f"M{x0 + rc},{y0} L{x1 - rc},{y0} A{rc},{rc} 0 0 0 {x1},{y0 + rc} L{x1},{y1 - rc} A{rc},{rc} 0 0 0 {x1 - rc},{y1} "
+         f"L{x0 + rc},{y1} A{rc},{rc} 0 0 0 {x0},{y1 - rc} L{x0},{y0 + rc} A{rc},{rc} 0 0 0 {x0 + rc},{y0} Z")
+    return f'<path d="{d}" fill="{col}"/>'
+
+def perforation(x, y0=34, h=40, n=3, dw=4.8, dh=7.4):
+    """One bold perforation line across the ticket at [x]: [n] short rounded dashes, cut out (even-odd subpaths),
+    thick enough to survive at 48 px."""
+    gap = (h - 2 * 6.5 - n * dh) / (n - 1)
+    out = ""
+    for k in range(n):
+        top = y0 + 6.5 + k * (dh + gap)
+        rr = dw / 2
+        out += (f" M{x - rr},{top + rr} A{rr},{rr} 0 0 1 {x + rr},{top + rr} L{x + rr},{top + dh - rr} "
+                f"A{rr},{rr} 0 0 1 {x - rr},{top + dh - rr} Z")
+    return out
+
+SHAPES = {
+    "a12": ("a · ends, −12°", rot(ticket_ends(), -12)),
+    "a8": ("a · ends, −8°", rot(ticket_ends(), -8)),
+    "b12": ("b · scallops, −12°", rot(ticket_scalloped(), -12)),
+    "b8": ("b · scallops, −8°", rot(ticket_scalloped(), -8)),
+    "c12": ("c · ends + perforation, −12°", rot(ticket_ends(holes=perforation(24 + 60 - 16)), -12)),
+    "c8": ("c · ends + perforation, −8°", rot(ticket_ends(holes=perforation(24 + 60 - 16)), -8)),
+}
+SHAPE_PICK = None
+
 # key -> (label, svg). One icon; the key names the resources (ic_launcher_ticket, ic_fg_ticket, ic_mono_ticket).
-ICONS = {"ticket": ("Ticket", rot(solid_ticket(), -12))}
+# Until a shape is picked, the 0.55 mark (long-edge notches, -12) stays.
+ICONS = {"ticket": ("Ticket", SHAPES[SHAPE_PICK][1] if SHAPE_PICK else rot(solid_ticket(), -12))}
 
 # ---- v2 preview (Dec 2026): a saturated warm gradient tile instead of flat CoralDeep, deeper notches. ----
 # Top-left -> bottom-right across the 72-unit visible area. PICK is the one that ships (b since 0.55); set it to
@@ -74,11 +118,12 @@ def bg_vector(c1, c2):
 </vector>
 '''
 
-def placed(key):
-    inner = ICONS[key][1]
+def place(inner):
     s = fit(inner, FIT) * GROW
-    g = optical(inner, s)
-    return s, g
+    return s, optical(inner, s)
+
+def placed(key):
+    return place(ICONS[key][1])
 
 def safe_radius(inner, s):
     """Farthest cream pixel from the canvas centre, in canvas units (must stay under SAFE_R)."""
@@ -172,10 +217,23 @@ if __name__ == "__main__":
         lab, tile, inner, sc, (dx, dy) = CURRENT
         current = (lab, tile, f'<g transform="translate({dx} {dy})">{inner}</g>', sc)
         compare_v2(current, [(lab, (c1, c2), g0, s0) for lab, c1, c2 in GRADIENTS.values()], "icons.png")
+    if SHAPE_PICK is None:  # choosing a shape: the six candidates next to what ships, on the 0.55 gradient
+        grad = GRADIENTS[PICK][1:]
+        cands = []
+        for key, (lab, inner) in SHAPES.items():
+            s, g = place(inner)
+            far = safe_radius(g, s)
+            print(f"{key}: scale {s:.4f}, farthest {far:.1f} of {SAFE_R}")
+            assert far < SAFE_R, f"{key} leaves the safe zone"
+            cands.append((lab, grad, g, s))
+        compare_v2(("Current (0.55), −12°", grad, g0, s0), cands, "shapes.png",
+                   title="Rivedi icon v3: pick a ticket shape",
+                   subtitle="Same gradient and cream. a: notches in the short ends. b: scalloped corners. c: a + a perforation. Leftmost ships today. View at 100%.")
     for f in os.listdir("."):  # the measuring helpers leave scratch files here
         if f.startswith("tmp_") and f.endswith((".png", ".svg")): os.remove(f)
     if "--write" in sys.argv:
         assert PICK, "set PICK to the chosen gradient first"
+        assert SHAPE_PICK, "set SHAPE_PICK to the chosen shape first"
         res = os.path.join("..", "..", "app", "src", "main", "res")
         _l, c1, c2 = GRADIENTS[PICK]
         open(os.path.join(res, "drawable", "ic_bg_ticket.xml"), "w").write(bg_vector(c1, c2))
