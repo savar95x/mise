@@ -198,9 +198,9 @@ object Insights {
 
     private fun pairs(i: InputView) = i.rated.mapNotNull { r -> i.imdbOf(r.first)?.let { Triple(named(r.first, r.second), r.third, it) } }
 
-    /** Shows are named by season where an insight names a title (0.76): "Arcane · Season 2". Same id, so links hold. */
+    /** A show is named by the part an entry covers, if only part (0.80): "Arcane · S2"; the whole show is just "Arcane". */
     internal fun named(t: Title, w: Watch): Title =
-        if (t.kind == Kind.TV) Fmt.scope(w, withEpisodes = false).takeIf { it.isNotBlank() }?.let { t.copy(name = "${t.name} · $it") } ?: t else t
+        if (t.kind == Kind.TV) Shows.part(w, t).takeIf { it.isNotBlank() }?.let { t.copy(name = "${t.name} · $it") } ?: t else t
 
     fun crowd(src: InsightInput): Insight? {
         val i = view(src)

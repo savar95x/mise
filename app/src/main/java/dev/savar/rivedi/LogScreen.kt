@@ -140,8 +140,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val existing = remember { watchId?.let { Store.watch(it) } }
     var draft by remember {
         mutableStateOf(
-            existing?.let { if (finish) it.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY) else it }
-                ?: Watch(titleId = titleId),
+            // Finishing a show logs the whole show (0.80, "the show, not seasons"); one season stays a tap away below.
+            existing?.let { if (finish) it.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY, whole = t.kind == Kind.TV || it.whole, seasons = if (t.kind == Kind.TV) emptyList() else it.seasons) else it }
+                ?: Watch(titleId = titleId, whole = t.kind == Kind.TV),
         )
     }
     // Lines you kept with this watch (0.40: a field of the log, not a tab). Saved onto the title, tied to this watch.

@@ -158,15 +158,14 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val (diary, shown) = rememberDiarySearch()
     val searching = DiaryPrefs.query.isNotBlank()
     val headline = Store.settings.headline
-    // The Diary is what you finished (0.76): shows in progress are on the Watching shelf, not in the timeline.
-    val shelf = Store.shelf()
+    // The Diary is what you finished (0.76): shows in progress live in Watchlist → Shows (0.80).
     val done = shown.filter { !it.watching }
     val groups = remember(done, sort, headline) {
         if (sort == DiarySort.DATE) groupDiary(done) else groupByRating(done, headline?.id)
     }
     // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73).
     val fab = rememberQuickBarState()
-    DiaryBody(onLog, onPast, diary, done, searching, sort, view, shelf, groups, fab)
+    DiaryBody(onLog, onPast, diary, done, searching, sort, view, groups, fab)
 }
 
 /** What the Diary shows: the whole diary, and what passes the search. */
@@ -217,7 +216,6 @@ private fun DiaryBody(
     searching: Boolean,
     sort: DiarySort,
     view: DiaryView,
-    shelf: List<Watch>,
     groups: List<Pair<String, List<Watch>>>,
     fab: QuickBarState,
 ) {
@@ -282,34 +280,7 @@ private fun DiaryBody(
                     fun group(label: String, mark: String, ws: List<Watch>, byDate: Boolean = true) {
                         if (diaryGroup(ix, label, mark, ws, view, byDate, first)) first = false
                     }
-                    // The shows you're in the middle of (0.76), after the card slot, before the months (0.78), in the
-                    // Diary's view: Compact rows with "S2 · E5" on the right, or poster tiles. Only when there are some.
-                    if (!searching && shelf.isNotEmpty()) {
-                        if (view == DiaryView.COMPACT) {
-                            ix.header("h:watching", "Watching") { GroupHeading("Watching", top = if (first) 12.dp else 20.dp, start = CONTENT_INSET) }
-                            // When you last moved each one on, instead of a date (0.79).
-                            val today = LocalDate.now()
-                            val sinceLabels = shelf.associate { w ->
-                                w.id to Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), today)
-                            }
-                            shelf.forEachIndexed { i, w ->
-                                val t = Store.title(w.titleId) ?: return@forEachIndexed
-                                ix.item("watching:" + w.id) {
-                                    val nav = LocalNav.current
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceContainer,
-                                        shape = groupShape(i, shelf.size),
-                                        modifier = Modifier.fillMaxWidth().padding(bottom = if (i == shelf.lastIndex) 0.dp else 2.dp),
-                                    ) { CompactRow(t, w, byDate = true, progress = Shows.progress(w).label, since = sinceLabels.getValue(w.id), sinceAll = sinceLabels.values) { nav.open(Route.Progress(w.id)) } }
-                                }
-                            }
-                        } else {
-                            // The posters' titles end in a little leading of their own, so the month after it takes the
-                            // first heading's 12 dp top, plus 4 here: the same visible gap as everywhere else (0.79).
-                            ix.item("shelf") { WatchingShelf(shelf, Modifier.padding(top = if (first) 12.dp else 20.dp, bottom = 4.dp)) }
-                        }
-                        first = view == DiaryView.POSTERS
-                    }
+                    // In-progress shows live in Watchlist → Shows (0.80): the Diary is only what you finished.
                     if (sort == DiarySort.DATE) {
                         groups.forEach { (label, ws) -> group(label, shortMark(label, ws), ws) }
                     } else {
@@ -448,15 +419,7 @@ private const val TNUM = "tnum"
  * tabular figures. A row is 64 dp at the default font size.
  */
 @Composable
-private fun CompactRow(
-    t: Title,
-    w: Watch,
-    byDate: Boolean,
-    progress: String? = null,
-    since: String? = null,
-    sinceAll: Collection<String> = emptyList(),
-    onClick: () -> Unit,
-) {
+private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit) {
     // Sorted by rating, the score leads (0.34: the owner found a full date in the block messy there): the score in
     // the block on the left, where the day is when sorted by date, and the month it was watched, quiet, on the right.
     val byRating = !byDate
@@ -466,16 +429,7 @@ private fun CompactRow(
     val dayStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM, lineHeight = 22.sp)
     val weekdayStyle = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp)
     val scoreStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM, fontWeight = FontWeight.SemiBold)
-    val sinceStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TNUM)
-    val column = dateColumn(byRating, dayStyle, weekdayStyle, scoreStyle).let { base ->
-        // The Watching rows' column is as wide as their widest "Yesterday", never narrower than the dates' (0.79).
-        if (since == null) base else {
-            val m = androidx.compose.ui.text.rememberTextMeasurer()
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            val px = remember(sinceAll.toList(), sinceStyle, density) { sinceAll.maxOfOrNull { m.measure(it, sinceStyle, maxLines = 1, softWrap = false).size.width } ?: 0 }
-            maxOf(base, with(density) { px.toDp() })
-        }
-    }
+    val column = dateColumn(byRating, dayStyle, weekdayStyle, scoreStyle)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = ROW_INSET, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -486,7 +440,6 @@ private fun CompactRow(
         // it so their decimal points line up (a 10.0 reaches one digit further left).
         Box(Modifier.width(column), contentAlignment = if (byRating && v.isNotBlank()) Alignment.CenterEnd else Alignment.Center) {
             when {
-                since != null -> Text(since, style = sinceStyle, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                 byRating && v.isNotBlank() -> Text(
                     v,
                     style = scoreStyle,
@@ -510,9 +463,8 @@ private fun CompactRow(
             }
         }
         Spacer(Modifier.width(16.dp))
-        // A show reads "Arcane · Season 2" with the TV mark (0.76): the season is the entry, like a film.
-        // A show in progress (the Watching group, 0.78) shows where you are on the right instead.
-        val season = if (t.kind == Kind.TV && progress == null) Fmt.scope(w, withEpisodes = false) else ""
+        // A show is the show (0.80): its title and the TV mark, plus "· S3" only when the entry covers part of it.
+        val season = if (t.kind == Kind.TV) Shows.part(w, t) else ""
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 t.name + if ((w.id in Store.rewatchIds())) " ↺" else "",
@@ -521,8 +473,7 @@ private fun CompactRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            // Every row in Watching is a show, so no TV mark there (0.79); the month groups keep it.
-            if (t.kind == Kind.TV && progress == null) {
+            if (t.kind == Kind.TV) {
                 if (season.isNotBlank()) {
                     Text(" · $season", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                 }
@@ -531,9 +482,7 @@ private fun CompactRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        if (progress != null) {
-            Text(progress, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TNUM), color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-        } else if (byRating) {
+        if (byRating) {
             // The month it was watched, quiet, right-aligned to the inset.
             monthOf(w)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
         } else {
@@ -575,7 +524,7 @@ private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, 
             if (v.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { Badge(v, accent = true) }
         }
         Text(
-            t.name + (if (t.kind == Kind.TV) Fmt.scope(w, withEpisodes = false).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty() else "") +
+            t.name + (if (t.kind == Kind.TV) Shows.part(w, t).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty() else "") +
                 if (w.id in Store.rewatchIds()) " ↺" else "",
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
@@ -622,7 +571,7 @@ fun DiaryRow(t: Title, w: Watch, byDate: Boolean = true, shape: androidx.compose
                     // In "Earlier" and "Sometime in 2019" the group already says when.
                     (if (w.watching) "Since " + Fmt.day(w.date) else Fmt.day(w.date)).takeIf { w.dated }
                         ?: w.date.year.toString().takeIf { w.precision == Precision.YEAR && !byDate },
-                    Fmt.scope(w).takeIf { t.kind == Kind.TV && it.isNotBlank() },
+                    Shows.partWithEpisodes(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() },
                     "Rewatch".takeIf { rewatch },
                 ).joinToString(" · ").ifBlank { t.year?.toString() ?: t.kind.label },
                 style = MaterialTheme.typography.bodyMedium,

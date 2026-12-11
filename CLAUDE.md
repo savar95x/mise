@@ -75,7 +75,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.79)
+## Screens today (0.80)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -139,19 +139,25 @@ default + `Fonts.picks` (sans only); the full Google Fonts browser was removed i
 
 **Tabs: Diary · Watchlist · Rewind** (0.40; Lines was the third tab in 0.38–0.39, Explore a tab until 0.38).
 
-**Films first, series with their own rhythm (0.76, after friends found films and shows mixed everywhere).** A show is
-logged a season at a time (or "whole show"): one score, memos, thoughts, lines and story card per season, like a film;
-episodes are progress only, never reviewed. While in progress it sits on the Diary's **Watching shelf**
-(0.78: after the card slot, before the months, following the Diary's view: Compact = a "Watching" group of
-`CompactRow(progress = "S2 · E5", since = …)`: the left column says when you last moved it on (`Spotlight.since`
-on `updatedAt`: "Today", "Yesterday", "3d", "2w", "3mo"), no TV mark; Posters = `WatchingShelf`, a row of posters with the progress as a `Badge` inside
-each; only when something's in progress, no empty state, hidden while searching) → **`ProgressPage`** (a page, not a sheet: big "+1 episode" that becomes "Finished season N" at a
-known last episode, Season/Episode steppers, Finished season → `Route.Log(finish = true)` prefilled, Stop watching
-with Undo). "Start watching" / "Watching · S2 · E5" on a show's title page (`Shows.start`: resumes a stopped watch,
+**Films first, series with their own rhythm (0.76, after friends found films and shows mixed everywhere; take 2 in
+0.80).** **The show, not seasons (0.80):** a show's Diary entry is the whole show by default (a new TV log starts
+`whole = true`; Finished on the progress page opens the log with `whole = true`, seasons cleared); one season (or
+several) can still be picked in the log's Seasons chips. `Shows.part(w, t)` is the only way an entry's coverage is
+shown: nothing for `whole` or when `seasons` covers every season of `Title.seasons`, else "S3" / "S3–4" / "S1, S3"
+(Diary rows "The Office · S3" + TV mark, title page, insights' `named`, story card). Stored data is never rewritten.
+Episodes are progress only, never reviewed. **Watching lives in Watchlist → Shows (0.80; it was the Diary's shelf in
+0.76–0.79):** a "Watching" section first (`Store.shelf()`, most recently moved on first, through the same search),
+then the watchlist's groups. List = `WatchingRow` (poster, title, "S2 · E3", muted `Spotlight.since` on `updatedAt`
+on the right: "Today", "Yesterday", "3d", "2w", "3mo"); Posters = `WatchingTile` ("S2 · E3" `Badge` inside the poster,
+"Today" under the title). Starting a show takes it off the watchlist (`Store.saveWatch`), so the Shows count in the
+pill = unstarted watchlist shows + shows in progress. Tap → **`ProgressPage`** (a page, not a sheet: big
+"+1 episode", which rolls into the next season past a known last episode (`Shows.bump`), becomes "Finished" at the
+show's last known episode (`Shows.done`); Season/Episode steppers; a tonal Finished → `Route.Log(finish = true)`;
+Stop watching with Undo). "Start watching" / "Watching · S2 · E5" on a show's title page (`Shows.start`: resumes a stopped watch,
 else the season after the last finished, E1). `Spot.StillWatching` is gone from the card slot: the shelf replaces it.
 
-**Diary** (`DiaryScreen.kt`) = the watches you finished (in-progress shows are on the shelf, not in the timeline;
-the old "Watching" group is gone). Show rows read "Arcane · Season 2" with the TV mark. Top of the list, in order: the
+**Diary** (`DiaryScreen.kt`) = the watches you finished, and nothing else (0.80: no Watching group; its headings are
+only dates or rating bands). Show rows read "Arcane" + TV mark, or "Arcane · S2" for part of a show. Top of the list, in order: the
 update card, the year line (`yearLine`: "12 films · 2 seasons in 2026 ›" → `Route.YearPage`; shows count by season
 since 0.76; it replaced the "2026 so far" card in 0.41
 and left the title bar in 0.42 so it scrolls away), then **one card slot** (`SpotlightCard`, hidden while
@@ -179,11 +185,14 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: pin/unpin, remove).
 **Films | Shows** (0.76): a compact `SlidePill` (0.78, Components.kt: as wide as its labels, at `CONTENT_INSET`,
-sliding thumb on the spatial spring with its `SlidePillState` hoisted above both lists (0.79: inside the list it was a
-new pill on every switch and jumped), label colours crossing with the thumb, a segment tick; the lists crossfade
-150 ms; muted counts) at the top of the list, Films each launch; each segment has its own
+sliding thumb on the spatial spring, `SlidePillState` hoisted, label colours crossing with the thumb, a segment tick,
+muted counts). **0.80, no flicker:** the lists crossfade 150 ms (`WatchlistList` per segment), but the pill and the
+search bar are drawn once, over them: each list keeps an empty `"segments"` item (`PILL_HEIGHT` + `PILL_PAD`) and the
+pill follows that item's offset in the list on screen (`lists` map; the outgoing list while the new one lays out).
+The segment is remembered (`WatchlistPrefs.choose`, pref `segment`) across tabs and launches; each segment has its own
 sort and view (prefs `sort`/`layout` for films, `sort_tv`/`layout_tv` for shows) and keeps its scroll position
-(`rememberSaveableStateHolder`); the search searches the segment. Not a third view or a sort.
+(`rememberSaveableStateHolder`, inside the tab's saved state); the placeholder ("Search 9 shows") and the search
+follow the selected segment. Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Posters**
 (`ListView.LARGE`, two across). Sorts: **Recently added** (month headings; tapping it again flips to Oldest added, 0.51), **Top rated** (IMDb only;
 Metascore and Tomatoes fill in late and sort badly), **Release year** (decade headings; tapping it again flips

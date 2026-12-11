@@ -74,12 +74,41 @@ object Shows {
     /** At the season's last episode (only known when TVmaze counted it). */
     fun atEnd(t: Title, p: Progress): Boolean = episodesIn(t, p.season)?.let { (p.episode ?: 0) >= it } == true
 
-    /** One more episode watched. Without a known count it just counts up; at a known last episode it stays there. */
+    /**
+     * One more episode watched. Without a known count it just counts up; past a season's known last episode it rolls
+     * into the next season (0.80), and at the show's last episode it stays there.
+     */
     fun bump(t: Title, p: Progress): Progress {
         val n = episodesIn(t, p.season)
         val next = (p.episode ?: 0) + 1
-        return p.copy(episode = if (n != null) next.coerceAtMost(n) else next)
+        if (n == null || next <= n) return p.copy(episode = next)
+        return if (moreAfter(t, p.season)) Progress(p.season + 1, 1) else p.copy(episode = n)
     }
+
+    /** Is there a season after [season]? Known from the show's count, or from TVmaze listing its episodes. */
+    private fun moreAfter(t: Title, season: Int): Boolean = t.seasons?.let { season < it } ?: false || episodesIn(t, season + 1) != null
+
+    /** At the last episode there is (0.80): the progress page's big button becomes Finished. */
+    fun done(t: Title, p: Progress): Boolean = atEnd(t, p) && !moreAfter(t, p.season)
+
+    /**
+     * What part of a show an entry covers (0.80, "the show, not seasons"): nothing for the whole show, or for every
+     * season it has; otherwise "S3", "S3–4", "S1, S3". Stored data is never rewritten, only shown this way.
+     */
+    fun part(w: Watch, t: Title?): String {
+        val s = w.seasons
+        if (w.whole || s.isEmpty()) return ""
+        val total = t?.seasons
+        if (total != null && total > 0 && (1..total).all { it in s }) return ""
+        return when {
+            s.size == 1 -> "S${s[0]}"
+            s.zipWithNext().all { (a, b) -> b == a + 1 } -> "S${s.first()}–${s.last()}"
+            else -> s.joinToString(", ") { "S$it" }
+        }
+    }
+
+    /** [part] with the episodes note, for the title page's watch line. */
+    fun partWithEpisodes(w: Watch, t: Title?): String = listOf(part(w, t), w.episodes.trim()).filter { it.isNotBlank() }.joinToString(" · ")
 
     /** The next episode to watch, for Tonight: the one after where you are, rolling into the next season; just the season when the episode isn't known. */
     fun next(t: Title, p: Progress): Progress {
@@ -134,43 +163,9 @@ object Shows {
 }
 
 /**
- * The Watching shelf (0.76) in the Diary's Posters view (0.78: Compact shows it as rows): the shows you're in the
- * middle of, as a row of posters, each wearing where you are ("S2 · E5") as a badge inside the poster. Tap one for its
- * progress page. Shown only while something's in progress. Its heading is flush with the posters, like every grid's.
- */
-@Composable
-fun WatchingShelf(shelf: List<Watch>, modifier: Modifier = Modifier) {
-    val nav = LocalNav.current
-    Column(modifier.fillMaxWidth()) {
-        Text("Watching", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = GRID_INSET, bottom = 10.dp))
-        LazyRow(
-            Modifier.bleed(16.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(shelf, key = { it.id }) { w ->
-                val t = Store.title(w.titleId) ?: return@items
-                Column(
-                    Modifier.width(SHELF_POSTER).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.Progress(w.id)) },
-                ) {
-                    // The progress sits on the poster, padded clear of its rounded corner (0.78: it was clipped by it).
-                    androidx.compose.foundation.layout.Box {
-                        Poster(t, SHELF_POSTER, corner = 12.dp, showName = false)
-                        androidx.compose.foundation.layout.Box(Modifier.align(Alignment.BottomStart).padding(6.dp)) { Badge(Shows.progress(w).label) }
-                    }
-                    Text(t.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
-        }
-    }
-}
-
-private val SHELF_POSTER = 84.dp
-
-/**
- * A show in progress (0.76): where you are, a big "+1 episode", season and episode to set by hand, Finished season
- * (opens the log for that season, prefilled, no longer watching) and Stop watching (off the shelf; nothing is lost).
- * A page, not a sheet.
+ * A show in progress (0.76): where you are, a big "+1 episode" (rolling into the next season, 0.80), season and
+ * episode to set by hand, Finished (0.80: opens the log for the whole show, prefilled, no longer watching; one season
+ * can still be picked there) and Stop watching (off the shelf; nothing is lost). A page, not a sheet.
  */
 @Composable
 fun ProgressPage(watchId: String) {
@@ -209,11 +204,11 @@ fun ProgressPage(watchId: String) {
                 }
             }
             val finish = { set(p); nav.replace(Route.Log(t.id, w.id, finish = true)) }
-            if (Shows.atEnd(t, p)) {
+            if (Shows.done(t, p)) {
                 Button(onClick = finish, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
                     Icon(Icons.Rounded.Check, null)
                     Spacer(Modifier.width(10.dp))
-                    Text("Finished season ${p.season}", style = MaterialTheme.typography.titleMedium)
+                    Text("Finished", style = MaterialTheme.typography.titleMedium)
                 }
             } else {
                 Button(onClick = { set(Shows.bump(t, p)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
@@ -226,8 +221,8 @@ fun ProgressPage(watchId: String) {
                 item { Stepper("Season", p.season, min = 1, max = lastSeason(t)) { set(Shows.Progress(it, 1)) } }
                 item { Stepper("Episode", p.episode ?: 0, min = 1, max = count) { set(p.copy(episode = it)) } }
             }
-            if (!Shows.atEnd(t, p)) {
-                FilledTonalButton(onClick = finish, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Finished season ${p.season}") }
+            if (!Shows.done(t, p)) {
+                FilledTonalButton(onClick = finish, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Finished") }
             }
             TextButton(
                 onClick = {

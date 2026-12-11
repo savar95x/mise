@@ -206,7 +206,7 @@ fun TitleScreen(id: String, from: String? = null) {
             val first = watches.firstOrNull { it.watching }?.id ?: watches.first().id
             val groups: List<Pair<String?, List<Watch>>> = if (t.kind == Kind.TV) {
                 (watches.filter { it.watching } + watches.filter { !it.watching })
-                    .groupBy { Fmt.scope(it, withEpisodes = false).ifBlank { "Other" } }.toList()
+                    .groupBy { Shows.part(it, t).ifBlank { "Whole show" } }.toList()
             } else {
                 listOf(null to watches)
             }
@@ -736,7 +736,7 @@ fun WatchCard(
                         else -> Fmt.watched(w, long = false)
                     }
                     Text(
-                        listOfNotNull(date, Fmt.scope(w).takeIf { t.kind == Kind.TV && it.isNotBlank() }, "Rewatch".takeIf { Store.isRewatch(w) }).joinToString(" · "),
+                        listOfNotNull(date, Shows.partWithEpisodes(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() }, "Rewatch".takeIf { Store.isRewatch(w) }).joinToString(" · "),
                         style = if (head == null) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
                         color = if (head == null) scheme.onSurface else scheme.onSurfaceVariant,
                     )

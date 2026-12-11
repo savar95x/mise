@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.80.0] - 2026-12-12
+**Shows, take 2.**
+- Watching moved to Watchlist → Shows: what you're in the middle of sits at the top, newest first, with where you
+  are ("S2 · E3") and when you last watched ("Today", "3d"). Tap one for its progress page. The Diary is only what
+  you finished.
+- A show's entry is the show: Finished logs the whole show, and the Diary says just "The Office" with the TV mark.
+  "· S3" appears only when an entry covers part of a show. You can still log a single season in the log.
+- +1 episode carries on into the next season instead of stopping at the end of one.
+- The Films | Shows pill no longer flickers when you switch, and it remembers your choice, with its own scroll
+  position and sort, when you come back from another tab or reopen the app.
+
 ## [0.79.0] - 2026-12-12
 - Watchlist: the Films | Shows pill now slides when you switch, the labels change colour as it passes, the list
   fades across to the other one, and there's a light tick.

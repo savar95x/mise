@@ -72,20 +72,21 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   never moves a heading sideways.
 
 ## Shows (0.76)
-- **Watching (0.78):** in the Diary after the card slot and before the months, only while a show is in progress (no
-  empty state). It follows the Diary's view. Compact: a "Watching" group of Compact rows (same geometry, no poster),
-  "S2 · E5" muted on the right where the score goes ("S7" with no episode), and in the date column when you last
-  moved it on, muted ("Today", "Yesterday", "3d", "2w", "3mo"; the column widens to the group's widest label, never
-  narrower than the dates'); no TV mark (every row is a show); tap → the progress page. Posters: a "Watching" heading flush with
-  the posters, then a row of posters (84 dp wide, 12 dp corners, 12 dp apart) bleeding to the screen edges, "S2 · E5"
-  as a neutral `Badge` inside the poster's bottom-left, 6 dp clear of the corner, the title under it (labelLarge).
-  Neutral: no coral, no glow.
+- **Watching (0.80):** in Watchlist → Shows, a "Watching" section above the watchlist's groups, only while a show is
+  in progress (no empty state); the Diary has none. It follows the view. List: the watchlist's row (52 dp poster,
+  title in titleMedium), "S2 · E3" under the title (bodyMedium, muted, tabular), and when you last moved it on,
+  muted, right-aligned at 20 dp ("Today", "Yesterday", "3d", "2w", "3mo"). Posters: the watchlist's tile with
+  "S2 · E3" as a neutral `Badge` inside the poster's top-right corner, 6 dp clear, where pins sit; "Today" under the
+  title. Neutral: no coral, no glow.
+- **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
+  only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
 - **Films | Shows pill (0.78):** not a full-width segmented row. A pill as wide as its two labels, 32 dp tall (a
   small chip), at `CONTENT_INSET` under the search bar: quiet track (`surfaceContainerHighest`), the selected label
   on a thumb in the selected colour (cream with ink text on dark, ink with paper text on light) that slides and
   resizes on the spatial spring (0.79); each label's colour follows how much of it the thumb covers, so they cross as
   it moves; the other label muted; each count after its label at 60 % (`SlidePill`); a segment tick on change; the
-  list below crossfades (150 ms) to the other segment. No swiping between segments.
+  list below crossfades (150 ms) to the other segment while the pill and the search bar stay solid (0.80: drawn once,
+  over both lists). No swiping between segments.
 - **Card slot text (0.79):** the title alone on line 1 (two lines before an ellipsis), then when and what on line 2:
   "2 days ago · Still with you?", "Yesterday · No score yet". The meaning is never what gets cut off.
 - **Progress page:** a page with the small serif bar; the poster and "Season 2" in the serif, a big filled

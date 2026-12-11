@@ -243,6 +243,9 @@ internal fun <T> Segmented(
  * Where a [SlidePill]'s thumb is, kept above whatever list holds the pill (0.79): the Watchlist keeps one list per
  * segment, so a pill inside a list is a new pill after every switch and its thumb would jump, not slide.
  */
+/** The pill's height: a small chip. */
+internal val PILL_HEIGHT = 32.dp
+
 @androidx.compose.runtime.Stable
 internal class SlidePillState {
     val x = androidx.compose.animation.core.Animatable(0f)
@@ -289,7 +292,7 @@ internal fun <T> SlidePill(
     }
     val muted = scheme.onSurfaceVariant
     val on = Accent.onSelected
-    Box(modifier.height(32.dp).clip(CircleShape).background(scheme.surfaceContainerHighest).padding(2.dp)) {
+    Box(modifier.height(PILL_HEIGHT).clip(CircleShape).background(scheme.surfaceContainerHighest).padding(2.dp)) {
         if (measured && state.w.value > 0f) {
             Box(
                 Modifier.fillMaxHeight().width(with(density) { state.w.value.toDp() })

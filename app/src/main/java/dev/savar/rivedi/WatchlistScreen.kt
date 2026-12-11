@@ -59,6 +59,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -115,8 +119,9 @@ enum class ListView(val label: String, val columns: Int, val icon: ImageVector) 
 }
 
 /**
- * The watchlist's search and filters (kept while the app is open), and per segment (0.76: Films | Shows) its sort and
- * view (kept across launches). The segment opens on Films each launch; the films' prefs keep their old keys.
+ * The watchlist's search and filters (kept while the app is open), the segment (0.76: Films | Shows; remembered since
+ * 0.80, across tabs and launches) and per segment its sort and view (kept across launches). The films' prefs keep
+ * their old keys.
  */
 object WatchlistPrefs {
     var query by mutableStateOf("")
@@ -140,6 +145,13 @@ object WatchlistPrefs {
         sorts = Kind.entries.associateWith { k -> ListSort.entries.firstOrNull { it.name == p.getString("sort" + suffix(k), null) } ?: ListSort.ADDED_NEW }
         // A row with a poster by default: on a watchlist you need it to remember what a film is. "layout" since 0.23.
         views = Kind.entries.associateWith { k -> ListView.entries.firstOrNull { it.name == p.getString("layout" + suffix(k), null) } ?: ListView.LIST }
+        segment = Kind.entries.firstOrNull { it.name == p.getString("segment", null) } ?: Kind.MOVIE
+    }
+
+    /** Switches Films | Shows and remembers it (0.80: it read as reset to Films whenever the app was rebuilt). */
+    fun choose(ctx: Context, k: Kind) {
+        segment = k
+        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("segment", k.name).apply()
     }
 
     /** Sets the current segment's sort and view. */
@@ -228,11 +240,24 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     remember { WatchlistPrefs.load(ctx) }
     val query = WatchlistPrefs.query
     val segment = WatchlistPrefs.segment
-    val any = Store.watchlist().isNotEmpty()
+    val shelf = Store.shelf()
+    val watchlist = Store.watchlist()
+    // Shows you're watching live here, in Shows (0.80), so the tab is useful even with an empty watchlist.
+    val any = watchlist.isNotEmpty() || shelf.isNotEmpty()
+    // Each list's count for the pill: shows count what you're watching too.
+    val counts = remember(watchlist, shelf) {
+        val watchingIds = shelf.map { it.titleId }.toSet()
+        mapOf(
+            Kind.MOVIE to watchlist.count { it.kind == Kind.MOVIE },
+            Kind.TV to watchlist.count { it.kind == Kind.TV && it.id !in watchingIds } + watchingIds.size,
+        )
+    }
     // The pill's thumb lives out here, above both segments' lists, so it slides across instead of jumping (0.79).
     val pill = rememberSlidePillState()
-    // Each segment keeps its own scroll position (and its list manners) while you flip between them.
+    // Each segment keeps its own scroll position (and its list manners) while you flip between them, and across tabs.
     val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    // The segments' lists while they're on screen (two during the crossfade), for the one pill and the one search bar.
+    val lists = remember { androidx.compose.runtime.mutableStateMapOf<Kind, androidx.compose.foundation.lazy.LazyListState>() }
     val searching = query.isNotBlank()
     // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73).
     val fab = rememberQuickBarState()
@@ -249,93 +274,43 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
             }
             TabMenu(onPast)
         }) { pad ->
-            // Switching Films | Shows crossfades the lists (0.79, 150 ms); each keeps its own scroll position.
-            Box(Modifier.fillMaxSize().padding(pad)) { androidx.compose.animation.Crossfade(segment, animationSpec = androidx.compose.animation.core.tween(150), label = "segment") { seg -> holder.SaveableStateProvider(seg.name) {
-                val view = WatchlistPrefs.viewOf(seg)
-                val sort = WatchlistPrefs.sortOf(seg)
-                val (all, shown) = rememberWatchlistSearch(seg)
-                val groups = remember(shown, sort) { sections(shown, sort) }
-                val list = rememberLazyListState()
-                val marks = remember { MarksRef() }
-                ListManners(list, "${sort.name}/${view.name}", query) { WatchlistPrefs.query = "" }
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    state = list,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp, top = if (!any) 0.dp else QuickBarSpace),
-                ) {
-                    val ix = Indexer(this)
-                    marks.marks = ix.marks
-                    if (!any) {
-                        ix.item("empty") {
-                            Empty(
-                                Icons.Rounded.BookmarkAdd,
-                                "Nothing to watch yet",
-                                "Keep the films and shows you mean to get to. Logging one takes it off the list.",
-                                "Add a title",
-                                onAdd,
-                            )
-                        }
-                        return@LazyColumn
-                    }
-                    // Films | Shows (0.76): which list you're looking at, not a view or a sort.
-                    // A compact pill (0.78: the full-width segmented row was too bold), with each list's count.
-                    ix.item("segments") {
-                        val whole = Store.watchlist()
-                        val counts = remember(whole) { whole.groupingBy { it.kind }.eachCount() }
-                        SlidePill(
-                            pill, listOf(Kind.MOVIE, Kind.TV), segment,
-                            { (if (it == Kind.TV) "Shows" else "Films") to (counts[it] ?: 0).toString() },
-                            Modifier.padding(start = CONTENT_INSET, top = 4.dp, bottom = 4.dp),
-                        ) { WatchlistPrefs.segment = it }
-                    }
-                    if (all.isEmpty()) {
-                        ix.item("none") {
-                            Text(
-                                if (seg == Kind.TV) "No shows on your watchlist" else "No films on your watchlist",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = CONTENT_INSET, top = 24.dp),
-                            )
-                        }
-                        return@LazyColumn
-                    }
-                    if (searching) ix.item("result") { ResultLine(shown.size, all.size, "titles") }
-                    groups.forEach { (heading, titles) ->
-                        if (heading != null) {
-                            ix.header("h:$heading", heading) {
-                                // List headings at CONTENT_INSET (over the row posters); Posters headings flush with the grid (0.78).
-                                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = if (view == ListView.LARGE) GRID_INSET else CONTENT_INSET, top = 12.dp, bottom = 10.dp)) {
-                                    Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                        } else {
-                            ix.item("pad:$heading") { Spacer(Modifier.height(8.dp)) }
-                        }
-                        // Rows sit in one Material list group (big corners at its ends, small between, 2 dp apart).
-                        if (view == ListView.LIST) {
-                            titles.forEachIndexed { i, t ->
-                                ix.item(t.id) {
-                                    WatchlistItem(t, view, Modifier.padding(bottom = if (i == titles.lastIndex) 0.dp else ListGap), groupShape(i, titles.size))
-                                }
-                            }
-                        } else {
-                            ix.grid(titles, view.columns, { it.id }, gap = 16.dp, hgap = 12.dp) { t, m -> WatchlistItem(t, view, m) }
-                        }
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            Box(Modifier.fillMaxSize().padding(pad).clipToBounds()) {
+                // Switching Films | Shows crossfades the lists (0.79, 150 ms). The pill and the search bar aren't part
+                // of either list (0.80): two half-faded copies of them read as a flicker.
+                androidx.compose.animation.Crossfade(segment, animationSpec = androidx.compose.animation.core.tween(150), label = "segment") { seg ->
+                    holder.SaveableStateProvider(seg.name) {
+                        WatchlistList(seg, any, shelf, onAdd, lists)
                     }
                 }
-                FastScroller(list, { marks.marks.at(it) })
-                // The search bar rides over the list, moving with it 1:1 (0.73; 0.42 slid it in and out on a trigger).
                 if (any) {
-                    val atTop by remember { derivedStateOf { !list.canScrollBackward } }
+                    // The pill rides where the list keeps room for it (the "segments" item), in the list on screen;
+                    // while the lists crossfade it stays put on the outgoing one until the new one has laid out.
+                    val pillTop = remember {
+                        derivedStateOf {
+                            fun top(k: Kind) = lists[k]?.layoutInfo?.let { info -> info.visibleItemsInfo.firstOrNull { it.key == "segments" }?.let { it.offset + info.beforeContentPadding } }
+                            top(WatchlistPrefs.segment) ?: Kind.entries.firstNotNullOfOrNull { k -> if (k != WatchlistPrefs.segment) top(k) else null }
+                        }
+                    }
+                    SlidePill(
+                        pill, listOf(Kind.MOVIE, Kind.TV), segment,
+                        { (if (it == Kind.TV) "Shows" else "Films") to (counts[it] ?: 0).toString() },
+                        Modifier
+                            .offset { IntOffset(0, pillTop.value?.let { it + with(density) { PILL_PAD.roundToPx() } } ?: -100_000) }
+                            .padding(start = 16.dp + CONTENT_INSET),
+                    ) { WatchlistPrefs.choose(ctx, it) }
+                    // The search bar rides over the list, moving with it 1:1 (0.73; 0.42 slid it in and out on a trigger).
+                    val atTop by remember { derivedStateOf { lists[WatchlistPrefs.segment]?.canScrollBackward != true } }
+                    val n = counts[segment] ?: 0
                     QuickReturnBar(fab, pinned = atTop || searching) {
                         SearchField(
-                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} " + if (seg == Kind.TV) (if (all.size == 1) "show" else "shows") else (if (all.size == 1) "film" else "films"),
+                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search $n " + if (segment == Kind.TV) (if (n == 1) "show" else "shows") else (if (n == 1) "film" else "films"),
                             options = { close -> WatchlistOptions(close) },
-                            optionsLabel = sort.short,
+                            optionsLabel = WatchlistPrefs.sort.short,
                         )
                     }
                 }
-            } } }
+            }
         }
         if (any) {
             FoldingFab(
@@ -346,6 +321,143 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
+    }
+}
+
+/** Space above and below the pill in its list item. */
+private val PILL_PAD = 4.dp
+
+/** One segment's list: the pill's place, Watching (shows), then the watchlist's groups. */
+@Composable
+private fun BoxScope.WatchlistList(
+    seg: Kind,
+    any: Boolean,
+    shelf: List<Watch>,
+    onAdd: () -> Unit,
+    lists: MutableMap<Kind, androidx.compose.foundation.lazy.LazyListState>,
+) {
+    val query = WatchlistPrefs.query
+    val searching = query.isNotBlank()
+    val view = WatchlistPrefs.viewOf(seg)
+    val sort = WatchlistPrefs.sortOf(seg)
+    val (all, shown) = rememberWatchlistSearch(seg)
+    // Shows in progress (0.80), most recently moved on first, through the same search.
+    val watchingAll = remember(shelf, seg) { if (seg != Kind.TV) emptyList() else shelf.mapNotNull { w -> Store.title(w.titleId)?.let { w to it } } }
+    val watching = remember(watchingAll, query) {
+        val q = Query(query)
+        if (q.blank) watchingAll else watchingAll.filter { (_, t) -> q.hits(haystack(titleText(t))) }
+    }
+    val groups = remember(shown, sort) { sections(shown, sort) }
+    val list = rememberLazyListState()
+    androidx.compose.runtime.DisposableEffect(list) {
+        lists[seg] = list
+        onDispose { if (lists[seg] === list) lists.remove(seg) }
+    }
+    val marks = remember { MarksRef() }
+    ListManners(list, "${sort.name}/${view.name}", query) { WatchlistPrefs.query = "" }
+    val heading = @Composable { label: String ->
+        // List headings at CONTENT_INSET (over the row posters); Posters headings flush with the grid (0.78).
+        Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = if (view == ListView.LARGE) GRID_INSET else CONTENT_INSET, top = 12.dp, bottom = 10.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = list,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp, top = if (!any) 0.dp else QuickBarSpace),
+    ) {
+        val ix = Indexer(this)
+        marks.marks = ix.marks
+        if (!any) {
+            ix.item("empty") {
+                Empty(
+                    Icons.Rounded.BookmarkAdd,
+                    "Nothing to watch yet",
+                    "Keep the films and shows you mean to get to. Logging one takes it off the list.",
+                    "Add a title",
+                    onAdd,
+                )
+            }
+            return@LazyColumn
+        }
+        // Films | Shows (0.76): room for the pill, which is drawn over the lists (0.80, see WatchlistScreen).
+        ix.item("segments") { Spacer(Modifier.padding(vertical = PILL_PAD).height(PILL_HEIGHT).fillMaxWidth()) }
+        if (all.isEmpty() && watchingAll.isEmpty()) {
+            ix.item("none") {
+                Text(
+                    if (seg == Kind.TV) "No shows on your watchlist" else "No films on your watchlist",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = CONTENT_INSET, top = 24.dp),
+                )
+            }
+            return@LazyColumn
+        }
+        if (searching) ix.item("result") { ResultLine(shown.size + watching.size, all.size + watchingAll.size, "titles") }
+        if (watching.isNotEmpty()) {
+            ix.header("h:watching", "Watching") { heading("Watching") }
+            val today = LocalDate.now()
+            fun since(w: Watch) = Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), today)
+            if (view == ListView.LIST) {
+                watching.forEachIndexed { i, (w, t) ->
+                    ix.item("watching:" + w.id) {
+                        WatchingRow(t, w, since(w), groupShape(i, watching.size), Modifier.padding(bottom = if (i == watching.lastIndex) 0.dp else ListGap))
+                    }
+                }
+            } else {
+                ix.grid(watching, view.columns, { "watching:" + it.first.id }, gap = 16.dp, hgap = 12.dp) { (w, t), m -> WatchingTile(t, w, since(w), m) }
+            }
+        }
+        groups.forEach { (label, titles) ->
+            if (label != null) {
+                ix.header("h:$label", label) { heading(label) }
+            } else {
+                ix.item("pad:$label") { Spacer(Modifier.height(8.dp)) }
+            }
+            // Rows sit in one Material list group (big corners at its ends, small between, 2 dp apart).
+            if (view == ListView.LIST) {
+                titles.forEachIndexed { i, t ->
+                    ix.item(t.id) {
+                        WatchlistItem(t, view, Modifier.padding(bottom = if (i == titles.lastIndex) 0.dp else ListGap), groupShape(i, titles.size))
+                    }
+                }
+            } else {
+                ix.grid(titles, view.columns, { it.id }, gap = 16.dp, hgap = 12.dp) { t, m -> WatchlistItem(t, view, m) }
+            }
+        }
+    }
+    FastScroller(list, { marks.marks.at(it) })
+}
+
+/**
+ * A show you're watching, as a row (0.80): poster, title, where you are ("S2 · E3"), and when you last moved it on,
+ * quiet on the right ("Today", "3d"). Tap for the progress page.
+ */
+@Composable
+private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier) {
+    val nav = LocalNav.current
+    Pill(onClick = { nav.open(Route.Progress(w.id)) }, modifier = modifier, shape = shape, padding = PaddingValues(start = CONTENT_INSET, end = 20.dp, top = 12.dp, bottom = 12.dp)) {
+        Poster(t, 52.dp, corner = 12.dp, showName = false)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(Shows.progress(w).label, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(since, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+    }
+}
+
+/** A show you're watching, as a poster tile (0.80): "S2 · E3" as a small badge inside the poster, when under the title. */
+@Composable
+private fun WatchingTile(t: Title, w: Watch, since: String, modifier: Modifier) {
+    val nav = LocalNav.current
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.Progress(w.id)) }) {
+        CellPoster(t, corner = 12.dp, badge = { Badge(Shows.progress(w).label) })
+        Spacer(Modifier.height(6.dp))
+        Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(since, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
     }
 }
 

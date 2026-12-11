@@ -106,7 +106,7 @@ object Story {
                 Store.isRewatch(watch) -> "REWATCHED"
                 else -> "WATCHED"
             },
-            scope = if (title.kind == Kind.TV) Fmt.scope(watch, withEpisodes = false) else "",
+            scope = if (title.kind == Kind.TV) Shows.part(watch, title) else "", // "S2"; nothing for the whole show (0.80)
             number = if (watch.precision == Precision.UNKNOWN) 0 else n,
             kind = title.kind.label,
             date = when (watch.precision) {

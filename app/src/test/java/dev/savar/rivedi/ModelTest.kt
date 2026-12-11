@@ -1148,8 +1148,17 @@ class ModelTest {
         assertEquals(Shows.Progress(1, null), Shows.progress(Watch(titleId = "t", watching = true)))
         assertEquals("S1", Shows.Progress(1, null).label)
         val t = Title(id = "t", kind = Kind.TV, name = "T", seasons = 2, seasonEpisodes = listOf(8, 10), runtime = 50)
-        // +1 stops at a known last episode; unknown counts just count up.
-        assertEquals(Shows.Progress(1, 8), Shows.bump(t, Shows.Progress(1, 8)))
+        // +1 rolls into the next season past a known last episode (0.80), stops at the show's last; unknown counts count up.
+        assertEquals(Shows.Progress(2, 1), Shows.bump(t, Shows.Progress(1, 8)))
+        assertEquals(Shows.Progress(2, 10), Shows.bump(t, Shows.Progress(2, 10)))
+        assertFalse(Shows.done(t, Shows.Progress(1, 8))); assertTrue(Shows.done(t, Shows.Progress(2, 10)))
+        // An entry is the show unless it covers only part of it (0.80).
+        assertEquals("", Shows.part(Watch(titleId = "t", whole = true), t))
+        assertEquals("", Shows.part(Watch(titleId = "t", seasons = listOf(1, 2)), t))
+        assertEquals("S2", Shows.part(Watch(titleId = "t", seasons = listOf(2)), t))
+        assertEquals("S3–4", Shows.part(Watch(titleId = "t", seasons = listOf(3, 4)), t.copy(seasons = 6)))
+        assertEquals("S1, S3", Shows.part(Watch(titleId = "t", seasons = listOf(1, 3)), t.copy(seasons = 6)))
+        assertEquals("S1", Shows.part(Watch(titleId = "t", seasons = listOf(1)), null))
         assertTrue(Shows.atEnd(t, Shows.Progress(1, 8))); assertFalse(Shows.atEnd(t, Shows.Progress(1, 7)))
         assertEquals(Shows.Progress(3, 41), Shows.bump(t, Shows.Progress(3, 40)))
         // Next episode rolls into the next season.
