@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.65.0] - 2026-12-11
+- Tab bar: the open tab's label is bold, and the dot is now a short, thin coral line sitting low near the bar's bottom
+  edge (like the mark under open apps in the macOS Dock). It still slides when you switch.
+
 ## [0.64.0] - 2026-12-11
 - Log and edit: no more tint behind the page. The background is plain, like the Diary, and the film's colour now
   glows only inside the film card at the top, the same way as the Diary's card (poster, title, year, director,

@@ -103,9 +103,9 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 }
 
 /**
- * The tab bar (0.50, restored in 0.63): Rivedi's own, not Material's pill. Three plain labels on the page's ink
- * (paper in light), a thin line above, and a small coral dot under the open tab that slides between them. Taps still ripple; each tab reads
- * as a selectable tab to TalkBack.
+ * The tab bar (0.50, restored in 0.63; 0.65): Rivedi's own. Three plain labels on the page's ink (paper in light), a
+ * thin line above. The open label is bold; under it, low by the bar's bottom edge like the macOS Dock's open-app mark,
+ * a short thin coral pill slides between tabs. Taps still ripple; each tab reads as a selectable tab to TalkBack.
  */
 @Composable
 internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
@@ -115,7 +115,7 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
         androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp)) {
             val cell = maxWidth / Tab.entries.size
-            val dotX by androidx.compose.animation.core.animateDpAsState(cell * tab.ordinal + cell / 2 - 2.5.dp, motion.defaultSpatialSpec(), label = "dot")
+            val dotX by androidx.compose.animation.core.animateDpAsState(cell * tab.ordinal + (cell - MarkWidth) / 2, motion.defaultSpatialSpec(), label = "dot")
             Row(Modifier.fillMaxSize().selectableGroup()) {
                 Tab.entries.forEach { t ->
                     val on = t == tab
@@ -128,17 +128,20 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
                         Text(
                             t.label,
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                             color = color,
-                            modifier = Modifier.padding(bottom = 6.dp),
                         )
                     }
                 }
             }
-            Box(Modifier.offset(x = dotX, y = 40.dp).size(5.dp).clip(CircleShape).background(Brand.Coral))
+            Box(Modifier.offset(x = dotX, y = 56.dp - MarkHeight - 5.dp).size(MarkWidth, MarkHeight).clip(CircleShape).background(Brand.Coral))
         }
     }
 }
+
+/** The open tab's mark: a short, thin pill near the bar's bottom edge. */
+private val MarkWidth = 18.dp
+private val MarkHeight = 3.dp
 
 /** Full-screen pages that open over the tabs. */
 sealed interface Route {
