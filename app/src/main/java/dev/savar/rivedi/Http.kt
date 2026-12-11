@@ -77,17 +77,17 @@ object Http {
  * another unmetered network. Replaces 0.x's separate IMDb switch.
  */
 object Net {
-    var mobileData by androidx.compose.runtime.mutableStateOf(true)
-        private set
+    private val mobile = androidx.compose.runtime.mutableStateOf(true)
+    val mobileData: Boolean get() = mobile.value
 
     private fun prefs(ctx: android.content.Context) = ctx.getSharedPreferences("net", android.content.Context.MODE_PRIVATE)
 
     fun load(ctx: android.content.Context) {
-        mobileData = prefs(ctx).getBoolean("mobile", true)
+        mobile.value = prefs(ctx).getBoolean("mobile", true)
     }
 
     fun setMobileData(ctx: android.content.Context, on: Boolean) {
-        mobileData = on
+        mobile.value = on
         prefs(ctx).edit().putBoolean("mobile", on).apply()
         if (on) {
             Drive.syncSoon(ctx)

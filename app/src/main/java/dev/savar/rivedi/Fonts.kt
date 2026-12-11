@@ -62,7 +62,7 @@ object Fonts {
             if (looksLikeFont(f)) continue
             val ok = download(name, w, f)
             if (!ok && w == 400) {
-                return@withContext Result.failure(Exception(if (cachedFamilies(ctx).isEmpty()) "No connection" else "Couldn't download $name"))
+                return@withContext Result.failure(Exception("Couldn't download $name. Check your connection."))
             }
         }
         val built = build(ctx, name) ?: return@withContext Result.failure(Exception("Couldn't load $name"))
