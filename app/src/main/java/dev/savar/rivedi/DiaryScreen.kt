@@ -257,18 +257,18 @@ private fun DiaryBody(
                                     "$line  ›",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }
+                                    modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }
                                         .padding(horizontal = 8.dp, vertical = 8.dp),
                                 )
                             }
                         }
                         // One card slot: something pending, else a memory, else nothing (0.41).
-                        ix.item("spotlight") { SpotlightCard(Modifier.padding(vertical = 8.dp)) }
+                        ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 12.dp, bottom = 8.dp)) }
                     }
                     if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
                     if (shown.isEmpty()) return@LazyColumn
-                    // Even spacing at the top (0.67): search bar → year line → card → first heading are all 16 dp apart
-                    // (8 under the field + the year line's 8; 8 around the card; the first heading's top is 8, not 20).
+                    // Even spacing at the top (0.67, 20 dp since 0.68): search bar → year line → card → first heading are all 20 dp
+                    // apart (8 under the field + 4 + the year line's 8; 12 above the card, 8 below; first heading's top 12).
                     var first = !searching
                     fun group(label: String, mark: String, ws: List<Watch>, byDate: Boolean = true) {
                         if (diaryGroup(ix, label, mark, ws, view, byDate, first)) first = false
@@ -324,7 +324,7 @@ private fun diaryGroup(
 ): Boolean {
     val rows = list.mapNotNull { w -> Store.title(w.titleId)?.let { it to w } }
     if (rows.isEmpty()) return false
-    ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 8.dp else 20.dp) }
+    ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp) }
     when (view) {
         DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 12.dp) { (t, w), m ->
             val nav = LocalNav.current

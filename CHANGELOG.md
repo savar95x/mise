@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.68.0] - 2026-12-11
+- Diary: a little more room at the top. The search bar, the year line, the card and the first month heading are now
+  20 dp apart instead of 16, still evenly spaced.
+
 ## [0.67.0] - 2026-12-11
 - Diary: even spacing at the top. The search bar, the year line, the card and the first month heading now sit the same
   distance apart (16 dp), with nothing else changed.
