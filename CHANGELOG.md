@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.61.0] - 2026-12-11
+**Nothing gets lost by accident, and fewer things to tap.**
+- Deleting a memo can be undone. Memos you just recorded stay safe until you save, so "Discard" really does bring
+  everything back.
+- Transcribing a memo again no longer repeats your thoughts: it only refreshes that memo's own transcript.
+- Each memo has one ⋯ button with Transcribe and Delete, so Delete is never right next to Transcribe.
+- Scores are tidy rows: the name, and your score on the right. Tap one to adjust it; only one is open at a time.
+  Clear sits on the left, away from +, and can be undone.
+- Going in, How you watched and What it asks of you fold into one-line summaries that open as their own page.
+- Empty optional fields are small "+" chips (State of mind, A line, Why this score, Story line). Tap one to write.
+  Deleting a line you liked can be undone.
+
 ## [0.60.0] - 2026-12-11
 - New tab bar. Each tab now has its icon beside its label, and the open tab sits in a soft pill with a coral filled
   icon. The pill slides to the tab you tap and stretches as it goes.

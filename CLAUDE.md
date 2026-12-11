@@ -71,7 +71,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with deep notches on a warm gradient tile, coral `#FF7A59` → magenta-red `#D6336C` (0.55; the flat deep coral of 0.53 looked muted and too close to Claude's clay), no play, no perforation; see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`PICK` = the chosen gradient; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.60)
+## Screens today (0.61)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -203,7 +203,15 @@ rate after), and the "If you like" fields are `SoftField`s (filled, borderless),
 haptics (`buzz`). Back stops and keeps. Each `Memo` keeps `wave` (from `Recorder.wave()`) and `transcript`
 (`noteSegment`, also when re-transcribed); old memos get a wave from the audio (`Waves.of`, cached). Memos show as
 `MemoChip`s in the log and `MemoPlayers` on the title page (scrub on the waveform; transcript shows while playing).
-Unrated sliders are a "Tap to rate" capsule (tap position → score). `Brand` (Waves.kt) is the story cards' palette
+Unrated sliders are a "Tap to rate" capsule (tap position → score).
+**Calmer log (0.61):** deleting a memo only takes it out of the draft (Undo via `nav.undo`, the snackbar helper in
+`Nav`); files are deleted only on Save (gone from the draft) or Discard (`recordedHere`). Re-transcribing a memo that
+already has a transcript replaces only that transcript, never Thoughts. `MemoChip` puts Transcribe/Delete behind one
+⋯. Scores are `ScoreRow`s (name left, coral value right; one open at a time, the headline open on a new log, none on
+Edit; Clear under the slider, with Undo). Going in / How you watched / What it asks of you are three summary rows
+(`AdvancedSection`) opening a page *inside* LogScreen (an `AnimatedContent` overlay with its own `BackHandler`, not a
+`Route`, so the draft stays). Only Thoughts is always a field; State of mind, lines, Why and Story line are "+" chips
+(`OptField`) until they hold text, and fold back when left empty (a deleted line gets Undo). `Brand` (Waves.kt) is the story cards' palette
 (coral, cream, ink) for these moments.
 
 ## Google Drive setup (owner's Google Cloud project, one time)

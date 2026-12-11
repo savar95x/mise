@@ -106,6 +106,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.using
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -143,9 +147,16 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     }
     // Lines you kept with this watch (0.40: a field of the log, not a tab). Saved onto the title, tied to this watch.
     val linesBefore = remember { t.lines.filter { it.watchId.isNotBlank() && it.watchId == draft.id } }
-    val lines = remember { mutableStateListOf<Line>().apply { addAll(linesBefore); if (isEmpty()) add(Line(text = "", watchId = draft.id)) } }
+    // Only lines with text show as fields (0.61); "+ A line" adds an empty one.
+    val lines = remember { mutableStateListOf<Line>().apply { addAll(linesBefore) } }
+    // Memos recorded on this screen. Deleting one only takes it out of the draft (0.61): its file stays until Save
+    // (deleted then) or Discard (all of these deleted), so Undo and "Discard changes" can always bring it back.
     val recordedHere = remember { mutableStateListOf<Memo>() }
-    val removed = remember { mutableStateListOf<Memo>() }
+    // Advanced sections open as a page inside this screen (0.61), so the draft stays right here.
+    var section by remember { mutableStateOf<AdvancedSection?>(null) }
+    // Optional fields shown though still empty (tapped open from their chip), and the one to focus next.
+    var revealed by remember { mutableStateOf(emptySet<OptField>()) }
+    var focusNext by remember { mutableStateOf<String?>(null) }
     var datePicker by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     val settings = Store.settings
@@ -154,7 +165,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     // "From memory" follows the date (a year, or more than two weeks ago) until you flip it yourself.
     var backfillSet by remember { mutableStateOf(existing != null) }
     val dirty = draft != (existing ?: Watch(id = draft.id, titleId = titleId, day = draft.day, createdAt = draft.createdAt, updatedAt = draft.updatedAt)) ||
-        recordedHere.isNotEmpty() || removed.isNotEmpty() ||
+        recordedHere.isNotEmpty() ||
         lines.filter { it.text.isNotBlank() } != linesBefore
 
     // ---------- voice ----------
@@ -173,6 +184,13 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         if (tx.isEmpty()) return
         val i = lines.indexOfFirst { it.text.isBlank() }
         if (i >= 0) lines[i] = lines[i].copy(text = tx) else lines += Line(text = tx, watchId = draft.id)
+    }
+
+    /** A new, empty line field, focused. */
+    fun addLine() {
+        val l = Line(text = "", watchId = draft.id)
+        lines += l
+        focusNext = "line:${l.id}"
     }
 
     fun appendThought(seg: String) {
@@ -206,10 +224,11 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         if (draft.memos.any { it.file == target }) draft = draft.copy(memos = draft.memos.map { if (it.file == target) it.copy(transcript = joined) else it })
     }
 
-    fun newTranscriber(target: String?, onDone: () -> Unit = {}): Transcriber = Transcriber(
+    /** [intoThoughts]: false when re-transcribing a memo that already had a transcript, so Thoughts don't repeat. */
+    fun newTranscriber(target: String?, intoThoughts: Boolean = true, onDone: () -> Unit = {}): Transcriber = Transcriber(
         ctx, Store.settings.speechLang,
         onPartial = { partial = it },
-        onSegment = { appendThought(it); noteSegment(target, it) },
+        onSegment = { if (intoThoughts) appendThought(it); noteSegment(target, it) },
         onDone = { err ->
             if (err != null) voiceNote = err
             transcriber = null
@@ -258,8 +277,11 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     fun transcribe(m: Memo) {
         if (transcribing != null || recording) return
+        // A memo that already has a transcript (live, or an earlier run) only gets its own transcript replaced; its
+        // words are in Thoughts already (0.61: they used to be added a second time). One without lands in Thoughts.
+        val had = (draft.memos.firstOrNull { it.file == m.file } ?: m).transcript.isNotBlank()
         memoText[m.file] = "" // transcribing again replaces the memo's own transcript
-        val tr = newTranscriber(m.file) { transcribing = null }
+        val tr = newTranscriber(m.file, intoThoughts = !had) { transcribing = null }
         if (!tr.start()) { voiceNote = "Transcription isn't available on this phone"; return }
         transcriber = tr
         transcribing = m.file
@@ -286,9 +308,14 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     fun close(save: Boolean) {
         if (recorder.recording) stopRecording()
+        nav.dropUndo()
         if (save) {
-            removed.forEach { Store.memoFile(ctx, it).delete() }
-            Drive.forget(removed.map { it.file })
+            // Files go only now: every memo recorded here or saved before that's no longer in the draft.
+            val keep = draft.memos.map { it.file }.toSet()
+            val saved = existing?.memos.orEmpty()
+            val gone = (recordedHere + saved).filter { it.file !in keep }.distinctBy { it.file }
+            gone.forEach { Store.memoFile(ctx, it).delete() }
+            Drive.forget(saved.filter { it.file !in keep }.map { it.file })
             Store.saveWatch(draft)
             val kept = lines.filter { it.text.isNotBlank() }.map { it.copy(text = it.text.trim(), who = it.who.trim(), watchId = draft.id) }
             linesBefore.filter { b -> kept.none { it.id == b.id } }.forEach { Store.deleteLine(titleId, it.id) }
@@ -418,61 +445,25 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         Spacer(Modifier.height(16.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             draft.memos.forEach { m ->
-                                MemoChip(
-                                    m,
-                                    onDelete = if (recording) null else ({
-                                        Player.stop()
-                                        draft = draft.copy(memos = draft.memos - m)
-                                        if (recordedHere.remove(m)) Store.memoFile(ctx, m).delete() else removed += m
-                                    }),
-                                    trailing = {
-                                        if (Transcriber.supported(ctx) && !recording) {
-                                            if (transcribing == m.file) {
-                                                LoadingIndicator(Modifier.size(40.dp))
-                                            } else {
-                                                IconButton(onClick = { transcribe(m) }, enabled = transcribing == null) {
-                                                    Icon(Icons.Rounded.Subtitles, "Transcribe into Thoughts")
+                                key(m.file) {
+                                    MemoChip(
+                                        m,
+                                        onDelete = if (recording) null else ({
+                                            Player.stop()
+                                            val at = draft.memos.indexOfFirst { it.file == m.file }
+                                            draft = draft.copy(memos = draft.memos.filter { it.file != m.file })
+                                            nav.undo("Memo deleted") {
+                                                if (draft.memos.none { it.file == m.file }) {
+                                                    val ms = draft.memos.toMutableList()
+                                                    ms.add(at.coerceIn(0, ms.size), m)
+                                                    draft = draft.copy(memos = ms)
                                                 }
                                             }
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-
-            // The score: the headline alone, unless Advanced is on (then the others, as chips you tap to rate).
-            // Scores already given stay out whatever the setting, so nothing saved goes missing while editing.
-            val axes = (settings.logAxes + settings.axes.filter { it.id in draft.scores }).distinctBy { it.id }
-            if (axes.isNotEmpty()) {
-                // Open from the start: whatever you've rated, the headline, and Engagement (asked while it's fresh).
-                // Memorable waits for a few days later; coming back then (the card's link), it's open too.
-                val later = existing != null && draft.dated && java.time.temporal.ChronoUnit.DAYS.between(draft.date, LocalDate.now()) >= 2
-                var opened by remember {
-                    mutableStateOf(
-                        draft.scores.keys + axes.first().id + listOfNotNull(
-                            axes.firstOrNull { it.id == "engagement" }?.id,
-                            axes.firstOrNull { it.id == "memorable" && later }?.id,
-                        ),
-                    )
-                }
-                Section(if (axes.size == 1) "Score" else "Scores") {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        axes.filter { it.id in opened }.forEach { a ->
-                            // Your other films on this same score, built once per score while the screen is open.
-                            val ladder = remember(a.id) { Ladder.of(a.id, Store.watches, Store.titles, except = draft.id) }
-                            SlideRating(a.label, draft.scores[a.id], ladder = ladder) { v ->
-                                draft = draft.copy(scores = if (v == null) draft.scores - a.id else draft.scores + (a.id to v))
-                            }
-                        }
-                        val more = axes.filter { it.id !in opened }
-                        if (more.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                more.forEach { a ->
-                                    AssistChip(onClick = { opened = opened + a.id }, label = { Text(a.label) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                                        }),
+                                        onTranscribe = if (Transcriber.supported(ctx) && !recording) ({ transcribe(m) }) else null,
+                                        transcribeEnabled = transcribing == null,
+                                        busy = transcribing == m.file,
+                                    )
                                 }
                             }
                         }
@@ -480,7 +471,62 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
 
-            // Optional: all of it can wait, or never come.
+
+            // The score: the headline alone, unless Advanced is on (then the others, as chips you tap to add).
+            // Scores already given stay out whatever the setting, so nothing saved goes missing while editing.
+            val axes = (settings.logAxes + settings.axes.filter { it.id in draft.scores }).distinctBy { it.id }
+            if (axes.isNotEmpty()) {
+                // Listed from the start: whatever you've rated, the headline, and Engagement (asked while it's fresh).
+                // Memorable waits for a few days later; coming back then (the card's link), it's listed too.
+                val later = existing != null && draft.dated && java.time.temporal.ChronoUnit.DAYS.between(draft.date, LocalDate.now()) >= 2
+                var listed by remember {
+                    mutableStateOf(
+                        draft.scores.keys + axes.first().id + listOfNotNull(
+                            axes.firstOrNull { it.id == "engagement" }?.id,
+                            axes.firstOrNull { it.id == "memorable" && later }?.id,
+                        ),
+                    )
+                }
+                // One row open at a time (0.61): a new log opens on the headline, Edit opens on none.
+                var open by remember { mutableStateOf(if (existing == null) axes.first().id else null) }
+                Section(if (axes.size == 1) "Score" else "Scores") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Group {
+                            axes.filter { it.id in listed }.forEach { a ->
+                                item {
+                                    // Your other films on this same score, built once per score while the screen is open.
+                                    val ladder = remember(a.id) { Ladder.of(a.id, Store.watches, Store.titles, except = draft.id) }
+                                    ScoreRow(
+                                        a.label,
+                                        draft.scores[a.id],
+                                        open = open == a.id,
+                                        ladder = ladder,
+                                        onToggle = { open = if (open == a.id) null else a.id },
+                                        onClear = {
+                                            val was = draft.scores[a.id] ?: return@ScoreRow
+                                            draft = draft.copy(scores = draft.scores - a.id)
+                                            nav.undo("${a.label} cleared") {
+                                                if (a.id !in draft.scores) draft = draft.copy(scores = draft.scores + (a.id to was))
+                                            }
+                                        },
+                                    ) { v -> draft = draft.copy(scores = draft.scores + (a.id to v)) }
+                                }
+                            }
+                        }
+                        val more = axes.filter { it.id !in listed }
+                        if (more.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                more.forEach { a ->
+                                    AssistChip(onClick = { listed = listed + a.id; open = a.id }, label = { Text(a.label) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Optional: all of it can wait, or never come. Thoughts is always a field; the rest are small "+" chips
+            // until they hold something (0.61), and an emptied one folds back into its chip when you leave it.
             Section("If you like") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SoftField(
@@ -491,108 +537,121 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    SoftField(
-                        draft.mood, { draft = draft.copy(mood = it) },
-                        label = { Text("State of mind") },
-                        placeholder = { Text("Wiped out after a long week, wanted something huge") },
-                        minLines = 2,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (draft.mood.isNotBlank() || OptField.MOOD in revealed) {
+                        SoftField(
+                            draft.mood, { draft = draft.copy(mood = it) },
+                            label = { Text("State of mind") },
+                            placeholder = { Text("Wiped out after a long week, wanted something huge") },
+                            minLines = 2,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                            modifier = Modifier.fillMaxWidth().optional(OptField.MOOD.name, focusNext, { focusNext = null }, { draft.mood.isBlank() }) { revealed = revealed - OptField.MOOD },
+                        )
+                    }
                     // Lines you liked. Saying "quote" while you record fills one in too.
-                    lines.forEachIndexed { i, l ->
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SoftField(
-                                l.text, { lines[i] = l.copy(text = it) },
-                                label = { Text("A line you liked") },
-                                placeholder = { Text("Type it, or say \"quote\" and the line") },
-                                leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) },
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont),
-                                minLines = 1,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            if (l.text.isNotBlank() || l.who.isNotBlank()) {
+                    lines.forEach { l ->
+                        key(l.id) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // Emptying a line and leaving it deletes it, with Undo.
+                                var kept by remember { mutableStateOf<Line?>(null) }
+                                var had by remember { mutableStateOf(false) }
+                                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                                LaunchedEffect(focusNext) { if (focusNext == "line:${l.id}") { runCatching { focus.requestFocus() }; focusNext = null } }
                                 SoftField(
-                                    l.who, { lines[i] = l.copy(who = it) },
-                                    label = { Text("Who said it · optional") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                                    modifier = Modifier.fillMaxWidth(),
+                                    l.text, { tx -> lines.indexOfFirst { it.id == l.id }.takeIf { it >= 0 }?.let { lines[it] = lines[it].copy(text = tx) } },
+                                    label = { Text("A line you liked") },
+                                    placeholder = { Text("Type it, or say \"quote\" and the line") },
+                                    leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) },
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont),
+                                    minLines = 1,
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                    modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { f ->
+                                        val i = lines.indexOfFirst { it.id == l.id }
+                                        if (i < 0) return@onFocusChanged
+                                        val now = lines[i]
+                                        if (f.isFocused) { had = true; kept = now }
+                                        else if (had && now.text.isBlank()) {
+                                            had = false
+                                            lines.removeAt(i)
+                                            val before = kept
+                                            if (before != null && before.text.isNotBlank()) {
+                                                nav.undo("Line deleted") {
+                                                    if (lines.none { it.id == before.id }) lines.add(i.coerceIn(0, lines.size), before)
+                                                }
+                                            }
+                                        }
+                                    },
                                 )
+                                if (l.text.isNotBlank() || l.who.isNotBlank()) {
+                                    SoftField(
+                                        l.who, { w -> lines.indexOfFirst { it.id == l.id }.takeIf { it >= 0 }?.let { lines[it] = lines[it].copy(who = w) } },
+                                        label = { Text("Who said it · optional") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
                         }
                     }
-                    if (lines.none { it.text.isBlank() }) {
+                    if (lines.isNotEmpty() && lines.none { it.text.isBlank() }) {
                         AssistChip(
-                            onClick = { lines += Line(text = "", watchId = draft.id) },
+                            onClick = { addLine() },
                             label = { Text("Another line") },
                             leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) },
                         )
                     }
                     // The reasoning behind the number (0.37, the owner's ask): what earned it, what held it back.
-                    SoftField(
-                        draft.why, { draft = draft.copy(why = it) },
-                        label = { Text("Why this score") },
-                        placeholder = { Text("What earned it, what held it back") },
-                        minLines = 2,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    SoftField(
-                        draft.line, { draft = draft.copy(line = it.take(120)) },
-                        label = { Text("A line for your story") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (draft.why.isNotBlank() || OptField.WHY in revealed) {
+                        SoftField(
+                            draft.why, { draft = draft.copy(why = it) },
+                            label = { Text("Why this score") },
+                            placeholder = { Text("What earned it, what held it back") },
+                            minLines = 2,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                            modifier = Modifier.fillMaxWidth().optional(OptField.WHY.name, focusNext, { focusNext = null }, { draft.why.isBlank() }) { revealed = revealed - OptField.WHY },
+                        )
+                    }
+                    if (draft.line.isNotBlank() || OptField.STORY in revealed) {
+                        SoftField(
+                            draft.line, { draft = draft.copy(line = it.take(120)) },
+                            label = { Text("A line for your story") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                            modifier = Modifier.fillMaxWidth().optional(OptField.STORY.name, focusNext, { focusNext = null }, { draft.line.isBlank() }) { revealed = revealed - OptField.STORY },
+                        )
+                    }
+                    // What isn't there yet, as small chips in one row.
+                    val chips = buildList {
+                        if (draft.mood.isBlank() && OptField.MOOD !in revealed) add(OptField.MOOD)
+                        if (lines.isEmpty()) add(OptField.LINE)
+                        if (draft.why.isBlank() && OptField.WHY !in revealed) add(OptField.WHY)
+                        if (draft.line.isBlank() && OptField.STORY !in revealed) add(OptField.STORY)
+                    }
+                    if (chips.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            chips.forEach { o ->
+                                AssistChip(
+                                    onClick = {
+                                        if (o == OptField.LINE) addLine() else { revealed = revealed + o; focusNext = o.name }
+                                    },
+                                    label = { Text(o.chip) },
+                                    leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            // Advanced (off by default): going in, how you watched, what it asks of you. A watch that already has
-            // any of these shows them anyway, so editing never hides what you saved.
+            // Advanced (off by default): going in, how you watched, what it asks of you, as three summary rows that
+            // open their page (0.61: their ~40 chips used to sit on this screen). A watch that already has any of
+            // these shows them anyway, so editing never hides what you saved.
             val hasAdvanced = draft.wanted.isNotBlank() || draft.energy.isNotBlank() || draft.context.isNotEmpty() ||
                 draft.effort.isNotBlank() || draft.bestWith.isNotBlank()
             if (settings.advanced || hasAdvanced) {
-                Section("Going in") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Pick("Wanted", Watching.WANTED, draft.wanted) { draft = draft.copy(wanted = it) }
-                        Pick("Energy", Watching.ENERGY, draft.energy) { draft = draft.copy(energy = it) }
-                    }
-                }
-
-                // How you watched: a saved setup in one tap, or each part on its own. Your own options via "+".
-                Section("How you watched") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (settings.presets.isNotEmpty() || draft.context.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                settings.presets.forEach { p ->
-                                    Chip(draft.context == p.values, { draft = draft.copy(context = p.values) }) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Rounded.Bookmark, null, Modifier.size(16.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(p.name)
-                                        }
-                                    }
-                                }
-                                if (draft.context.isNotEmpty() && settings.presets.none { it.values == draft.context }) {
-                                    AssistChip(onClick = { savePreset = true }, label = { Text("Save as setup") }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
-                                }
-                            }
-                        }
-                        settings.dimensions.forEach { d ->
-                            Pick(d.label, d.options, draft.context[d.id].orEmpty(), onAdd = { addOption = d }) { v ->
-                                draft = draft.copy(context = if (v.isBlank()) draft.context - d.id else draft.context + (d.id to v))
-                            }
-                        }
-                    }
-                }
-
-                // What the film asks of you: notes to your future self.
-                Section("What it asks of you") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Pick("Effort", Watching.EFFORT, draft.effort) { draft = draft.copy(effort = it) }
-                        Pick("Best with", Watching.BEST_WITH, draft.bestWith) { draft = draft.copy(bestWith = it) }
+                Group {
+                    AdvancedSection.entries.forEach { sec ->
+                        item { SummaryRow(sec.title, sec.summary(draft, settings.dimensions)) { section = sec } }
                     }
                 }
             }
@@ -602,6 +661,72 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             }
         }
     }
+
+    // Going in / How you watched / What it asks of you, each as a page over the log (0.61). Not a route: the draft
+    // lives in this screen. Back and Done both keep what you picked.
+    androidx.compose.animation.AnimatedContent(
+        section,
+        transitionSpec = {
+            val inn = targetState != null
+            (if (inn) {
+                (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 6 } +
+                    fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60)))
+                    .togetherWith(fadeOut(androidx.compose.animation.core.tween(120)))
+            } else {
+                fadeIn(androidx.compose.animation.core.tween(1)).togetherWith(
+                    androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 6 } +
+                        fadeOut(androidx.compose.animation.core.tween(200)),
+                )
+            }) using null
+        },
+        label = "advanced",
+    ) { sec ->
+        if (sec != null) {
+            Page(sec.title, onBack = { section = null }, actions = { TextButton(onClick = { section = null }) { Text("Done") } }) { pad ->
+                Column(
+                    Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    when (sec) {
+                        AdvancedSection.GOING_IN -> {
+                            Pick("Wanted", Watching.WANTED, draft.wanted) { draft = draft.copy(wanted = it) }
+                            Pick("Energy", Watching.ENERGY, draft.energy) { draft = draft.copy(energy = it) }
+                        }
+                        // How you watched: a saved setup in one tap, or each part on its own. Your own options via "+".
+                        AdvancedSection.HOW -> {
+                            if (settings.presets.isNotEmpty() || draft.context.isNotEmpty()) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    settings.presets.forEach { p ->
+                                        Chip(draft.context == p.values, { draft = draft.copy(context = p.values) }) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Rounded.Bookmark, null, Modifier.size(16.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(p.name)
+                                            }
+                                        }
+                                    }
+                                    if (draft.context.isNotEmpty() && settings.presets.none { it.values == draft.context }) {
+                                        AssistChip(onClick = { savePreset = true }, label = { Text("Save as setup") }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                                    }
+                                }
+                            }
+                            settings.dimensions.forEach { d ->
+                                Pick(d.label, d.options, draft.context[d.id].orEmpty(), onAdd = { addOption = d }) { v ->
+                                    draft = draft.copy(context = if (v.isBlank()) draft.context - d.id else draft.context + (d.id to v))
+                                }
+                            }
+                        }
+                        // What the film asks of you: notes to your future self.
+                        AdvancedSection.ASKS -> {
+                            Pick("Effort", Watching.EFFORT, draft.effort) { draft = draft.copy(effort = it) }
+                            Pick("Best with", Watching.BEST_WITH, draft.bestWith) { draft = draft.copy(bestWith = it) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    BackHandler(enabled = section != null) { section = null }
 
     // The recording view, over everything while the mic is open (0.44).
     androidx.compose.animation.AnimatedVisibility(
@@ -661,6 +786,51 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     }
 }
 
+/** The three Advanced parts of a log, each a summary row that opens its own page (0.61). */
+internal enum class AdvancedSection(val title: String) {
+    GOING_IN("Going in"), HOW("How you watched"), ASKS("What it asks of you");
+
+    /** What's chosen, joined with " · " ("4K OLED TV · Headphones · Dark · Alone"), or "Add". */
+    fun summary(w: Watch, dims: List<Dimension>): String = when (this) {
+        GOING_IN -> listOf(w.wanted, w.energy)
+        HOW -> dims.map { w.context[it.id].orEmpty() }
+        ASKS -> listOf(w.effort, w.bestWith)
+    }.filter { it.isNotBlank() }.joinToString(" · ") { Opts.label(it) }.ifEmpty { "Add" }
+}
+
+/** The log's optional fields that wait as "+" chips until they hold something (0.61). */
+internal enum class OptField(val chip: String) { MOOD("State of mind"), LINE("A line"), WHY("Why this score"), STORY("Story line") }
+
+/**
+ * An optional field: focused when [focusNext] names it (just tapped open from its chip); left empty, it calls
+ * [onLeftEmpty] so it folds back into its chip.
+ */
+@Composable
+private fun Modifier.optional(key: String, focusNext: String?, onFocusDone: () -> Unit, isEmpty: () -> Boolean, onLeftEmpty: () -> Unit): Modifier {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var had by remember { mutableStateOf(false) }
+    LaunchedEffect(focusNext) { if (focusNext == key) { runCatching { focus.requestFocus() }; onFocusDone() } }
+    return focusRequester(focus).onFocusChanged { f ->
+        if (f.isFocused) had = true
+        else if (had && isEmpty()) { had = false; onLeftEmpty() }
+    }
+}
+
+/** A row with a name, a muted one-line summary, and a chevron. */
+@Composable
+private fun SummaryRow(title: String, summary: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column {
@@ -669,17 +839,28 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/**
- * 1.0 to 10.0, kept in tenths. The slider snaps to halves for the rough place; − and + move a tenth. Haptics: a
- * light tick per tenth, firmer at each half, firmest at each whole number. Blank until you touch it (the track stays
- * faint and the value reads "–"); × clears it. Under it, the films you rated nearest on this same score, so a 7.8
- * means the same thing next month as it does today.
- */
 /** Scores start at 1.0 (10 tenths) when you rate; older data may hold lower ones and still reads fine. */
 private const val MIN = 10
 
+/**
+ * One score as one row (0.61): its name, and the value in coral on the right ("9.4"), or a muted "Tap to rate".
+ * Tapping the row opens it, and only one is open at a time: then the rating control shows under it.
+ *
+ * The control: 1.0 to 10.0, kept in tenths. The slider snaps to halves for the rough place; − and + move a tenth.
+ * Haptics: a light tick per tenth, firmer at each half, firmest at each whole number. Unrated, it's a "Tap to rate"
+ * bar (tap position → score). Under it, the films you rated nearest on this same score, so a 7.8 means the same thing
+ * next month as it does today. Clear is a quiet text button on the left, away from +.
+ */
 @Composable
-private fun SlideRating(label: String, value: Int?, ladder: Ladder? = null, onChange: (Int?) -> Unit) {
+private fun ScoreRow(
+    label: String,
+    value: Int?,
+    open: Boolean,
+    ladder: Ladder?,
+    onToggle: () -> Unit,
+    onClear: () -> Unit,
+    onChange: (Int) -> Unit,
+) {
     val haptics = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
     fun set(t: Int) {
@@ -695,74 +876,67 @@ private fun SlideRating(label: String, value: Int?, ladder: Ladder? = null, onCh
         }
         onChange(v)
     }
-    Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp).heightIn(min = 40.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.bodyLarge)
-            }
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onToggle).heightIn(min = 56.dp).padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             if (value != null) {
-                IconButton(onClick = { set(value - 1) }, enabled = value > MIN, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Remove, "Less", Modifier.size(18.dp)) }
-            }
-            Text(
-                value?.let(Scores::text).orEmpty(),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (value == null) scheme.onSurfaceVariant else Accent.text,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier.width(44.dp),
-            )
-            if (value != null) {
-                IconButton(onClick = { set(value + 1) }, enabled = value < 100, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Add, "More", Modifier.size(18.dp)) }
-                IconButton(onClick = { onChange(null) }, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.Close, "Clear", Modifier.size(18.dp)) }
+                Text(Scores.text(value), style = MaterialTheme.typography.titleMedium, color = Accent.text)
             } else {
-                Spacer(Modifier.width(40.dp))
+                Text("Tap to rate", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
         }
-        if (value == null) {
-            // Unrated (0.44): not a dash on a grey bar but an invitation. Tap anywhere along it to rate there (left is
-            // 1, right is 10, snapped to halves); the slider takes over from that point.
-            Surface(
-                shape = CircleShape,
-                color = scheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp).height(44.dp)
-                    .pointerInput(Unit) { detectTapGestures { o -> set(MIN + Math.round(o.x / size.width * (100 - MIN) / 5f) * 5) } },
-            ) {
-                Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("1", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-                    Spacer(Modifier.weight(1f))
-                    Text("Tap to rate", style = MaterialTheme.typography.labelLarge, color = Accent.text)
-                    Spacer(Modifier.weight(1f))
-                    Text("10", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+        if (open) Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+            if (value == null) {
+                // Unrated (0.44): an invitation. Tap anywhere along it to rate there (left is 1, right is 10, snapped
+                // to halves); the slider takes over from that point.
+                Surface(
+                    shape = CircleShape,
+                    color = scheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp).height(44.dp)
+                        .pointerInput(Unit) { detectTapGestures { o -> set(MIN + Math.round(o.x / size.width * (100 - MIN) / 5f) * 5) } },
+                ) {
+                    Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("1", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                        Spacer(Modifier.weight(1f))
+                        Text("Tap to rate", style = MaterialTheme.typography.labelLarge, color = Accent.text)
+                        Spacer(Modifier.weight(1f))
+                        Text("10", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { set(value - 1) }, enabled = value > MIN, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.Remove, "Less", Modifier.size(18.dp)) }
+                    Slider(
+                        // Halves: 1, 1.5 … 10. A value nudged to a tenth sits between two of them until dragged.
+                        value = value.toFloat(),
+                        onValueChange = { v -> set(Math.round(v / 5f) * 5) },
+                        valueRange = MIN.toFloat()..100f,
+                        steps = 17, // 1, 1.5 … 10
+                        colors = SliderDefaults.colors(thumbColor = Accent.fill, activeTrackColor = Accent.fill, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                    )
+                    IconButton(onClick = { set(value + 1) }, enabled = value < 100, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.Add, "More", Modifier.size(18.dp)) }
                 }
             }
-        } else Slider(
-            // Halves: 0, 0.5 … 10 is 21 stops. A value nudged to a tenth sits between two of them until dragged.
-            value = (value ?: MIN).toFloat(),
-            onValueChange = { v -> set(Math.round(v / 5f) * 5) },
-            valueRange = MIN.toFloat()..100f,
-            steps = 17, // 1, 1.5 … 10
-            colors = if (value == null) {
-                SliderDefaults.colors(
-                    thumbColor = scheme.outline,
-                    activeTrackColor = scheme.surfaceContainerHighest,
-                    inactiveTrackColor = scheme.surfaceContainerHighest,
-                    activeTickColor = Color.Transparent,
-                    inactiveTickColor = Color.Transparent,
+            val near = if (value != null && ladder != null) ladder.near(value) else emptyList()
+            if (near.isNotEmpty()) {
+                Text(
+                    near.joinToString("  ·  ") { "${it.name} ${Scores.text(it.score)}" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp),
                 )
-            } else {
-                SliderDefaults.colors(thumbColor = Accent.fill, activeTrackColor = Accent.fill, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
-            },
-        )
-        val near = if (value != null && ladder != null) ladder.near(value) else emptyList()
-        if (near.isNotEmpty()) {
-            Text(
-                near.joinToString("  ·  ") { "${it.name} ${Scores.text(it.score)}" },
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
+            }
+            if (value != null) {
+                TextButton(onClick = onClear, modifier = Modifier.padding(top = 2.dp)) {
+                    Text("Clear", color = scheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }

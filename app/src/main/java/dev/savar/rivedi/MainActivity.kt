@@ -103,7 +103,7 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 }
 
 /**
- * The tab bar (0.60): Rivedi's own. Each tab is an icon and its label side by side; the open one sits in a soft
+ * The tab bar (0.61): Rivedi's own. Each tab is an icon and its label side by side; the open one sits in a soft
  * neutral pill, its icon filled and coral, its label full strength (the others at 55%, outlined icons). The pill
  * slides to the next tab and stretches on the way: the edge in front moves on a stiff spring, the edge behind on a
  * softer one, so it pulls out and settles. Pressing is felt at once: a tick on touch-down, the pressed tab shrinks to
@@ -281,6 +281,21 @@ class Nav(
     var storyFor by mutableStateOf<String?>(null)
 
     fun toast(msg: String) { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
+
+    private var undoJob: kotlinx.coroutines.Job? = null
+
+    /** A message with an "Undo" action (0.61): [onUndo] runs only if it's tapped. */
+    fun undo(msg: String, onUndo: () -> Unit) {
+        undoJob?.cancel()
+        undoJob = scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val r = snackbar.showSnackbar(msg, actionLabel = "Undo", duration = androidx.compose.material3.SnackbarDuration.Short)
+            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) onUndo()
+        }
+    }
+
+    /** Takes back a pending Undo when the screen it belongs to closes, so it can't act on a page that's gone. */
+    fun dropUndo() { undoJob?.cancel(); undoJob = null }
 }
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("no Nav") }

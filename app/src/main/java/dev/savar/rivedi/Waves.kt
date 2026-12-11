@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -349,10 +350,20 @@ fun MemoStack(memos: List<Memo>) {
 
 /**
  * The log's memo chips (0.44): a little stack, in order, each with a play button, its waveform, its length and date.
- * [trailing] holds the transcribe button; [onDelete] the ×.
+ * Since 0.61 the actions sit behind one ⋯ (Transcribe or Transcribe again, and Delete), so Delete is never a tap
+ * away from Transcribe. Without [onDelete] and [onTranscribe] there's no ⋯ at all. [busy] shows the transcribing
+ * spinner in its place. [trailing] is anything else to put at the end.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MemoChip(m: Memo, onDelete: (() -> Unit)?, trailing: @Composable () -> Unit = {}) {
+fun MemoChip(
+    m: Memo,
+    onDelete: (() -> Unit)? = null,
+    onTranscribe: (() -> Unit)? = null,
+    transcribeEnabled: Boolean = true,
+    busy: Boolean = false,
+    trailing: @Composable () -> Unit = {},
+) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
@@ -361,6 +372,7 @@ fun MemoChip(m: Memo, onDelete: (() -> Unit)?, trailing: @Composable () -> Unit 
     val loaded = Player.playing == m.file
     val playing = loaded && !Player.paused
     val wave = rememberWave(m)
+    var menu by remember { mutableStateOf(false) }
     Surface(shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 6.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { play(ctx, nav, scope, m, here) { here = true } }, enabled = here || Drive.on) {
@@ -373,7 +385,25 @@ fun MemoChip(m: Memo, onDelete: (() -> Unit)?, trailing: @Composable () -> Unit 
                 Waves.day(m).takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant) }
             }
             trailing()
-            if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Rounded.Close, "Delete memo", Modifier.size(20.dp)) }
+            if (busy) {
+                androidx.compose.material3.LoadingIndicator(Modifier.size(40.dp))
+            } else if (onDelete != null || onTranscribe != null) {
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "Memo options") }
+                    androidx.compose.material3.DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        if (onTranscribe != null) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (m.transcript.isNotBlank()) "Transcribe again" else "Transcribe") },
+                                enabled = transcribeEnabled,
+                                onClick = { menu = false; onTranscribe() },
+                            )
+                        }
+                        if (onDelete != null) {
+                            androidx.compose.material3.DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
+                        }
+                    }
+                }
+            }
         }
     }
 }
