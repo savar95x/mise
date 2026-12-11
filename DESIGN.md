@@ -54,6 +54,9 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   Scores) keep the sans.
 - Body text, labels, buttons: the sans, which the user may switch (System default or a short list of sans fonts in
   Settings → Font). The serif never changes.
+- **Italic serif only for short things (0.74):** lines you kept, quotes, the story line, one-line pulls. Long reading
+  text (Thoughts, Why this score, memo transcripts) is upright serif at a comfortable size: on the watch card, Why at
+  20/28 sp, Thoughts and transcripts at 17/26 sp.
 
 ## Settings
 - Same rules as every page: serif title, grouped pills, grey-caps headers, no coral; switches on are cream (dark) or

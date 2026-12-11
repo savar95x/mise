@@ -659,11 +659,12 @@ private fun RowScope.Action(icon: androidx.compose.ui.graphics.vector.ImageVecto
 }
 
 /**
- * One watch (0.51): a clear hierarchy. Up top the score, large in coral, with "· 3 more" as a quiet expander, and the
- * date under it as a small muted label. Then Thoughts, the main content, in the serif at a reading size; the memos as
- * one row ("7 memos · 6:23", Play all, tap for the list); and the smaller details (why this score, going in, how you
- * watched, what it asks, the story line) grouped tightly under small grey caps. More air between groups, less inside
- * them. Older watches start folded to their top line; tap it to open.
+ * One watch (0.51, reordered in 0.74): up top the score, large in coral, with "· 3 more" as a quiet expander, and the
+ * date under it as a small muted label. Right under it, why this score: the verdict, in the upright serif a step
+ * larger than the reading text, no label. Then Thoughts in the upright serif, four lines and More, opening in place at
+ * full width; the memos (one row, "7 memos · 6:23", Play all, tap for the list), their transcripts folded and never
+ * offered when they're already in Thoughts; and last the small details (going in, how you watched, what it asks, the
+ * story line) under grey caps. Older watches start folded to their top line; tap it to open.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -769,6 +770,25 @@ fun WatchCard(
                 TextButton(onClick = onEdit, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) { Text("Add your thoughts") }
             } else if (shown) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                    // What you said: why this score (the verdict, a step larger), Thoughts (the main reading), the memos.
+                    // Long reading text is upright serif; italic is only for short quotes (0.74).
+                    if (w.why.isNotBlank() || w.thoughts.isNotBlank() || w.memos.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            if (w.why.isNotBlank()) {
+                                ExpandableText(
+                                    w.why, lines = 3,
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontSize = 20.sp, lineHeight = 28.sp),
+                                )
+                            }
+                            if (w.thoughts.isNotBlank()) {
+                                ExpandableText(
+                                    w.thoughts, lines = 4,
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontSize = 17.sp, lineHeight = 26.sp),
+                                )
+                            }
+                            if (w.memos.isNotEmpty()) MemoStack(w.memos, w.thoughts)
+                        }
+                    }
                     // Memorable is asked a few days after: a quiet text action, not a row (0.51).
                     val days = if (w.dated) java.time.temporal.ChronoUnit.DAYS.between(w.date, java.time.LocalDate.now()) else -1
                     val nudge = st.advanced && !w.watching && "memorable" !in w.scores && st.activeAxes.any { it.id == "memorable" } && days in 2..60
@@ -791,18 +811,6 @@ fun WatchCard(
                             }
                         }
                     }
-                    // Thoughts: the main content, in the serif at a reading size.
-                    if (w.thoughts.isNotBlank() || w.memos.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (w.thoughts.isNotBlank()) {
-                                ExpandableText(
-                                    w.thoughts, lines = 5,
-                                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontSize = 18.sp, lineHeight = 27.sp),
-                                )
-                            }
-                            if (w.memos.isNotEmpty()) MemoStack(w.memos)
-                        }
-                    }
                     // The rest, smaller and muted, close together.
                     val goingIn = listOfNotNull(
                         w.mood.takeIf { it.isNotBlank() },
@@ -820,9 +828,8 @@ fun WatchCard(
                             }
                         },
                     )
-                    if (w.why.isNotBlank() || goingIn.isNotEmpty() || how.isNotEmpty() || asks.isNotEmpty() || w.line.isNotBlank()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (w.why.isNotBlank()) Detail("Why this score") { ExpandableText(w.why, lines = 3, style = detailStyle()) }
+                    if (goingIn.isNotEmpty() || how.isNotEmpty() || asks.isNotEmpty() || w.line.isNotBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (goingIn.isNotEmpty()) Detail("Going in") { ExpandableText(goingIn.joinToString(" · "), lines = 2, style = detailStyle()) }
                             if (how.isNotEmpty()) Detail("How you watched") { Text(how.joinToString(" · "), style = detailStyle()) }
                             if (asks.isNotEmpty()) Detail("What it asks") { Text(asks.joinToString(" · "), style = detailStyle()) }

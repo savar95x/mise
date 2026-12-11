@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.74.0] - 2026-12-12
+**A calmer watch card.**
+- Why this score sits right under the score, as the verdict, a little larger than the rest.
+- Thoughts read in an upright serif, four lines and More, opening in place.
+- A memo's transcript is folded behind "Transcript", and isn't offered at all when its words are already in your
+  thoughts, so nothing shows twice. Opened, it reads at the card's full width, with Hide.
+- Transcripts are tidied for reading on your phone: fillers like "uh", "um" and a filler "you know" go, stutters
+  like "the the" collapse, and sentences get their capitals. "Original" shows the raw words; what's stored and
+  exported stays exactly as recorded.
+- Going in, how you watched and what it asks sit last, small and quiet.
+
 ## [0.73.0] - 2026-12-11
 - Diary and Watchlist: the search bar now moves with your finger, like Gmail's. Scroll down and it slides away at
   the same pace as the list; scroll up and it comes back the same way. No fade. Let go halfway and it settles fully

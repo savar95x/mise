@@ -62,6 +62,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
 | `Glow.kt`, `Shared.kt` | The poster glow (0.50) and the poster-to-page transition (0.50); see **Shared look**. |
+| `Tidy.kt` | Transcripts tidied for reading (0.74): `Tidy.tidy` (display only, rules, on the phone) and `Tidy.covered` (is a memo's transcript already in Thoughts). Pure, tested. |
 | `Waves.kt` | `Brand` palette, `Waves` (bars, wave from audio, cached), `LiveWave`, `WaveBars`, `MemoPlayer(s)`, `MemoChip` (0.44). |
 | `Insights.kt`, `InsightsUi.kt` | Rewind's insights (0.45): pure engine with thresholds, cards and charts, `InsightPage`. |
 | `Spotlight.kt` | The Diary's card slot (`Spotlight.pick`, pure and tested; `SpotlightCard`; `SpotPrefs`) and `YearPage`. See **Screens today**. |
@@ -71,7 +72,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.73)
+## Screens today (0.74)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -201,10 +202,15 @@ sharp poster sized to the space, title, critics' scores, actions, "On your watch
 both side-by-side versions, keep it centred. Logged titles: scrolling page opening on `PosterBackdrop` (full-width
 blurred poster fading into the page, title on the fade, left-aligned; tap → `PosterViewer`) with the glow riding on
 the header (`scrollingGlow`), a fixed top bar (back, the name in the serif once scrolled, ⋮) that fills in behind
-(0.51), then the watches, then lines. **Watch card (0.51):** score large in coral + "· n more" expander, date small and
-muted ("Fri 11 Dec 2026"); Thoughts in the serif (18 sp, five lines + More); memos as one `MemoStack` row ("7 memos ·
-7:42", Play all via `Player.playAll`, tap for `MemoPlayers`); details (`Detail`: why, going in, how you watched, what
-it asks, story line) small and muted under grey caps; "Rate how it's stayed" a quiet text action.
+(0.51), then the watches, then lines. **Watch card (0.51, reordered 0.74):** score large in coral + "· n more"
+expander, date small and muted ("Fri 11 Dec 2026"); then **Why this score** right under it (upright serif 20/28 sp, no
+label); Thoughts (upright serif 17/26 sp, four lines + More, opening in place); memos as one `MemoStack` row ("7 memos
+· 7:42", Play all via `Player.playAll`, tap for `MemoPlayers`) whose transcripts are **folded** behind "Transcript"
+and **never offered when already in Thoughts** (`Tidy.covered`: ≥ 85 % of the transcript's words there); opened, a
+transcript reads at full card width, upright serif, **tidied** (`Tidy.tidy`, rule-based on the phone: fillers, filler
+"you know", stutters, spacing, capitals; tested) with Hide and an Original toggle (the stored transcript and Export
+are untouched); "Finished it" / "Rate how it's stayed" after that; details last (`Detail`: going in, how you watched,
+what it asks, story line) small and muted under grey caps. The transcript no longer opens by itself while playing.
 Nothing about the story (see `Extras.kt`). No high-res poster sources with non-commercial terms (iTunes, TMDB).
 
 **Log** (`LogScreen.kt`): see the layers row above. Since 0.49 "Talk about it" comes before the score (talk first,

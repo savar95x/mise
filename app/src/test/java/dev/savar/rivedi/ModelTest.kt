@@ -1091,5 +1091,29 @@ class ModelTest {
         assertEquals((big - 1) to 0.75f, glowSpot(big, -0.25f))
         assertEquals(3 to 0f, glowSpot(3, 0f))
     }
+
+    @Test fun tidiesTranscripts() {
+        assertEquals("So the movie was really good", Tidy.tidy("um so the the movie was uh really good you know"))
+        assertEquals("I think the ending was perfect. And I loved it", Tidy.tidy("I I think, you know, the ending was, um, perfect. and i loved it"))
+        assertEquals("The score was 8.5 and the twist landed.", Tidy.tidy("uh, the score was 8.5 and hmm the the twist landed."))
+        assertEquals("So yeah, it worked, really", Tidy.tidy("so yeah,, it worked ,really"))
+        assertEquals("The umbrella scene. The error was mine", Tidy.tidy("The umbrella scene. Erm the error was mine"))
+        assertEquals("I'm not sure I'd watch it again", Tidy.tidy("I'm not sure i'd watch it again"))
+    }
+
+    @Test fun keepsRealYouKnow() {
+        assertEquals("Do you know what I mean? You know what I mean", Tidy.tidy("do you know what i mean? you know what I mean"))
+        assertEquals("I knew you know him", Tidy.tidy("I knew you know him"))
+        assertEquals("It was fine", Tidy.tidy("you know, it was fine"))
+    }
+
+    @Test fun transcriptInThoughts() {
+        val thoughts = "Third time and the docking scene still wrecks me. The organ does half the work."
+        assertTrue(Tidy.covered("third time and the docking scene still wrecks me", thoughts))
+        // Lightly edited since: still the same words.
+        assertTrue(Tidy.covered("third time and the docking scene still wrecks me the organ does half of the work", thoughts))
+        assertFalse(Tidy.covered("the tesseract is the one part I'd cut and the ending drags", thoughts))
+        assertTrue(Tidy.covered("", thoughts))
+    }
 }
 

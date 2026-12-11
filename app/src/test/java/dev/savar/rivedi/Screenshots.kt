@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -78,9 +80,42 @@ class Screenshots {
                     "love speech ruins it are watching for the plot, not the film. What stays is Cooper watching the messages, " +
                     "twenty-three years in a minute, and how little the film explains it. The tesseract is the one part I'd cut. " +
                     "Still the best thing to see on the biggest screen you can find.",
+                why = "The best film about time I know, and the tesseract still costs it half a point.",
                 memos = (1..7).map { Memo("long$it.m4a", 38_000L + it * 7_000, 1_765_300_000_000 + it * 3_600_000L, wave = demoWave(it)) },
             ),
         )
+    }
+
+    /** One memo whose transcript isn't in Thoughts (0.74): offered folded; opened, tidied at full width. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun titleTranscript() {
+        Fixtures.seed()
+        val w = Store.watch("w1")!!
+        Store.saveWatch(
+            w.copy(
+                thoughts = "Short and sure: the docking scene is the film.",
+                why = "Docking scene alone earns it.",
+                memos = listOf(
+                    Memo(
+                        "t1.m4a", 52_000L, 1_765_300_000_000, wave = demoWave(1),
+                        transcript = "um so the the thing about the organ is uh it does half the work you know and i i didn't notice the first time",
+                    ),
+                ),
+            ),
+        )
+        ThemePrefs.force(ThemeMode.DARK, false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Transcript", useUnmergedTree = true)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(out, "title_transcript_dark.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test

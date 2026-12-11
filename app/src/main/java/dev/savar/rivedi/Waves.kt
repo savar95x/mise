@@ -56,6 +56,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -209,10 +211,12 @@ fun LiveWave(level: () -> Float, paused: Boolean, modifier: Modifier = Modifier,
 
 /**
  * A memo you can play and scrub on its own waveform (0.44, title page): tap a bar to jump there, drag along it to
- * scrub. While it plays, its transcript opens underneath in the serif.
+ * scrub. Its transcript (0.74) stays folded behind a quiet "Transcript" until asked for, and isn't offered at all when
+ * its words are already in [thoughts] (`Tidy.covered`): the same text never shows twice. Opened, it reads at the
+ * card's full width in the upright serif, tidied (`Tidy.tidy`), with Hide and an Original toggle for the raw words.
  */
 @Composable
-fun MemoPlayer(m: Memo, label: String?, modifier: Modifier = Modifier) {
+fun MemoPlayer(m: Memo, label: String?, modifier: Modifier = Modifier, thoughts: String = "") {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
@@ -270,23 +274,53 @@ fun MemoPlayer(m: Memo, label: String?, modifier: Modifier = Modifier) {
         if (!enabled) {
             Text("On another phone", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 52.dp, top = 2.dp))
         }
-        AnimatedVisibility(loaded && m.transcript.isNotBlank(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Text(
-                m.transcript,
-                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
-                color = scheme.onSurface,
-                modifier = Modifier.padding(start = 52.dp, top = 8.dp, end = 8.dp),
-            )
+        val offer = remember(m.transcript, thoughts) { m.transcript.isNotBlank() && !Tidy.covered(m.transcript, thoughts) }
+        if (offer) {
+            var open by remember(m.file) { mutableStateOf(false) }
+            var raw by remember(m.file) { mutableStateOf(false) }
+            val tidied = remember(m.transcript) { Tidy.tidy(m.transcript) }
+            if (!open) {
+                Text(
+                    "Transcript",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 44.dp, top = 2.dp).clip(RoundedCornerShape(8.dp))
+                        .clickable { open = true }.padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+            }
+            AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    Text(
+                        if (raw) m.transcript else tidied,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontSize = 17.sp, lineHeight = 26.sp),
+                        color = scheme.onSurface,
+                    )
+                    Row(Modifier.padding(top = 4.dp)) {
+                        TranscriptAction("Hide") { open = false; raw = false }
+                        if (tidied != m.transcript) TranscriptAction(if (raw) "Tidied" else "Original") { raw = !raw }
+                    }
+                }
+            }
         }
     }
 }
 
+@Composable
+private fun TranscriptAction(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(end = 16.dp, top = 6.dp, bottom = 6.dp),
+    )
+}
+
 /** Every memo of a watch, one player each, in order, with when it was recorded. */
 @Composable
-fun MemoPlayers(memos: List<Memo>) {
+fun MemoPlayers(memos: List<Memo>, thoughts: String = "") {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         memos.forEachIndexed { i, m ->
-            MemoPlayer(m, listOfNotNull("${i + 1}".takeIf { memos.size > 1 }, Waves.day(m).ifBlank { null }).joinToString(" · ").ifBlank { null })
+            MemoPlayer(m, listOfNotNull("${i + 1}".takeIf { memos.size > 1 }, Waves.day(m).ifBlank { null }).joinToString(" · ").ifBlank { null }, thoughts = thoughts)
         }
     }
 }
@@ -297,8 +331,8 @@ fun MemoPlayers(memos: List<Memo>) {
  * in coral, so the folded row still shows where you are. A single memo is just its player.
  */
 @Composable
-fun MemoStack(memos: List<Memo>) {
-    if (memos.size == 1) { MemoPlayer(memos[0], Waves.day(memos[0]).ifBlank { null }); return }
+fun MemoStack(memos: List<Memo>, thoughts: String = "") {
+    if (memos.size == 1) { MemoPlayer(memos[0], Waves.day(memos[0]).ifBlank { null }, thoughts = thoughts); return }
     val ctx = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     var open by remember(memos.map { it.file }) { mutableStateOf(false) }
@@ -344,7 +378,7 @@ fun MemoStack(memos: List<Memo>) {
                 }
             }
         }
-        if (open) MemoPlayers(memos)
+        if (open) MemoPlayers(memos, thoughts)
     }
 }
 
