@@ -72,7 +72,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.74)
+## Screens today (0.75)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -112,8 +112,11 @@ The **search bar** (`SearchField`): 44 dp pill, "Search N titles", and the sort/
 opening `OptionsPanel` (sort pills + view tiles, applies live, stays open until a tap outside). In the Diary and
 Watchlist it's a **`QuickReturnBar`** overlay driven by `QuickBarState` (0.73, Gmail-like, the owner's ask): it
 follows what the list actually scrolled 1:1 (`onPostScroll` consumed, so the large title collapsing doesn't move it),
-no fade, and settles to the nearer end on release (`onPostFling`, spring MediumLow); the Log/Add `FoldingFab` folds
-once the bar has left by 8 dp and opens only when the bar is fully back (`fabExpanded`); pinned fully shown at the top
+no fade, and settles to the nearer end on release (`onPostFling`, spring MediumLow); the Log/Add `FoldingFab` goes by
+**speed, not distance** (0.75, how the owner found Gmail's Compose behaves): it folds after 8 dp of scrolling down
+and opens only when a scroll up is faster than `QUICK_OPEN_SPEED` (1000 dp/s, smoothed over a few frames, or a fling
+released faster), however far; a slow scroll up brings the bar back but leaves the button folded (0.73–0.74 opened
+it when the bar was fully back); pinned fully shown at the top
 or while searching (0.42–0.72 slid it in/out with a fade on a 24 dp trigger, together with the button; `FabState`
 still drives Lines' button); lists pad by `QuickBarSpace` (60 dp: the field with
 even 8 dp margins above and below). Keep it plain: a fade under it (0.43) was rejected as over-engineered.

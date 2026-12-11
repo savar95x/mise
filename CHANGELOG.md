@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.75.0] - 2026-12-12
+- Diary and Watchlist: the Log and Add buttons open by speed, like Gmail's Compose. A quick swipe or fling up opens
+  them; a slow scroll up brings the search bar back but leaves the button small. Scrolling down still folds it, and
+  at the top of the list it's always open. The search bar moves exactly as before.
+
 ## [0.74.0] - 2026-12-12
 **A calmer watch card.**
 - Why this score sits right under the score, as the verdict, a little larger than the rest.

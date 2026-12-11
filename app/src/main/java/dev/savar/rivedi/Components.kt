@@ -519,12 +519,15 @@ internal val QuickBarSpace = 60.dp
 /**
  * The search bar over a list and the Log / Add button, moving the way Gmail's do (0.73, the owner's ask): the bar
  * follows the list pixel for pixel (scroll 20 dp, it moves 20 dp; no fade), and when you let go halfway it settles
- * to fully shown or fully hidden, whichever is nearer. The button folds to its icon as soon as the bar starts to
- * leave, and opens again only once the bar is fully back. Put [connection] on a container around the list: it only
- * watches what the list actually scrolled (so the large title collapsing doesn't move it), never consumes.
+ * to fully shown or fully hidden, whichever is nearer. The button goes by speed, not distance (0.75, as the owner
+ * found Gmail's Compose does): it folds once you've scrolled down a few dp, and opens again only when you scroll up
+ * faster than [openSpeed] px/s (a fling or a quick swipe), however far; a slow scroll up brings the bar back but
+ * leaves the button folded. At the top of the list it's always open. Put [connection] on a container around the
+ * list: it only watches what the list actually scrolled (so the large title collapsing doesn't move it), never
+ * consumes.
  */
 @Stable
-internal class QuickBarState(private val foldPx: Float) {
+internal class QuickBarState(private val foldPx: Float, private val openSpeed: Float) {
     /** 0 = fully shown, −[height] = fully hidden. */
     var offset by mutableFloatStateOf(0f)
         private set
@@ -537,7 +540,27 @@ internal class QuickBarState(private val foldPx: Float) {
 
     fun moveTo(v: Float) {
         offset = v.coerceIn(-height, 0f)
-        if (offset >= 0f) open = true else if (offset < -foldPx) open = false
+    }
+
+    // Scroll speed upward (px/s, smoothed over the last few frames) and downward travel since the last upward move.
+    private var speed = 0f
+    private var down = 0f
+    private var last = 0L
+
+    private fun track(dy: Float) {
+        val now = System.nanoTime()
+        val dt = (now - last) / 1e9f
+        last = now
+        if (dy > 0f) {
+            down = 0f
+            val inst = if (dt in 0.001f..0.1f) dy / dt else 0f
+            speed = if (speed > 0f && dt < 0.1f) speed * 0.5f + inst * 0.5f else inst
+            if (speed >= openSpeed) open = true
+        } else if (dy < 0f) {
+            speed = 0f
+            down -= dy
+            if (down > foldPx) open = false
+        }
     }
 
     suspend fun settle(target: Float) {
@@ -551,8 +574,15 @@ internal class QuickBarState(private val foldPx: Float) {
             available: androidx.compose.ui.geometry.Offset,
             source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
         ): androidx.compose.ui.geometry.Offset {
+            if (consumed.y != 0f) track(consumed.y)
             if (!pinned && consumed.y != 0f) moveTo(offset + consumed.y)
             return androidx.compose.ui.geometry.Offset.Zero
+        }
+
+        override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            // A fling up opens the button straight away, at its release speed.
+            if (available.y >= openSpeed) open = true
+            return androidx.compose.ui.unit.Velocity.Zero
         }
 
         override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
@@ -565,10 +595,14 @@ internal class QuickBarState(private val foldPx: Float) {
 
 @Composable
 internal fun rememberQuickBarState(): QuickBarState {
-    // The button folds once the bar has left by a few dp, so a tiny jitter doesn't flicker it.
-    val px = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
-    return remember { QuickBarState(px) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // The button folds after 8 dp of scrolling down (a jitter doesn't flicker it) and opens when scrolling up faster
+    // than QUICK_OPEN_SPEED; Gmail publishes no numbers, so these are tuned by feel.
+    return remember(density) { with(density) { QuickBarState(8.dp.toPx(), QUICK_OPEN_SPEED.dp.toPx()) } }
 }
+
+/** How fast (dp per second) a scroll up has to be to open the Log / Add button again (0.75). */
+internal const val QUICK_OPEN_SPEED = 1000
 
 /**
  * A bar (the search field) over the top of a list, following [state] (see [QuickBarState]): it moves 1:1 with the
