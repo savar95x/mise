@@ -77,8 +77,10 @@ private fun sentenceStyle() = MaterialTheme.typography.titleLarge.copy(fontFamil
 /** One insight: its topic in coral capitals, one plain sentence in the serif, a small chart. Tap for the films. */
 @Composable
 fun InsightCard(insight: Insight, onOpen: () -> Unit) {
+    // An insight about one film glows in that film's colour (0.50); one about many films stays neutral.
+    val glow = rememberGlow(insight.film?.let { Store.title(it) })
     Surface(onClick = onOpen, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)) {
+        Column(Modifier.filmGlow(glow, reach = 0.9f, floor = 0.2f).padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)) {
             Topic(insight.topic)
             Spacer(Modifier.height(8.dp))
             Text(insight.sentence, style = sentenceStyle())
@@ -92,7 +94,8 @@ fun InsightCard(insight: Insight, onOpen: () -> Unit) {
 private fun Topic(text: String) = Text(
     text.uppercase(),
     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = TextUnit(1.8f, TextUnitType.Sp)),
-    color = Brand.Coral,
+    // Small coral text: the deeper coral on light (DESIGN.md).
+    color = Accent.text,
 )
 
 @Composable

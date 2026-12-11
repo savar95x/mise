@@ -222,7 +222,7 @@ private fun DiaryBody(
     val films = Store.countThisYear(Kind.MOVIE, year)
     val shows = Store.countThisYear(Kind.TV, year)
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
-        Page("Diary", actions = { TabMenu(onPast) }) { pad ->
+        Page("Diary", serif = true, actions = { TabMenu(onPast) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberLazyListState()
                 val marks = remember { MarksRef() }
@@ -318,7 +318,7 @@ private fun diaryGroup(ix: Indexer, label: String, mark: String, list: List<Watc
     when (view) {
         DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 12.dp) { (t, w), m ->
             val nav = LocalNav.current
-            PosterCell(t, w, byDate, m) { nav.open(Route.TitlePage(t.id)) }
+            PosterCell(t, w, byDate, m) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
         }
         DiaryView.COMPACT -> rows.forEachIndexed { i, (t, w) ->
             ix.item("$label:" + w.id) {
@@ -415,7 +415,7 @@ private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, 
     // Rounded like the poster on top, barely at the foot, with room under the last line so nothing is clipped.
     Column(modifier.clip(RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)).clickable(onClick = onClick).padding(bottom = 6.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            Poster(t, maxWidth, corner = 14.dp, showName = true)
+            Poster(t, maxWidth, corner = 14.dp, showName = true, shared = "d:" + w.id)
             if (v.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { Badge(v, accent = true) }
         }
         Text(
@@ -455,7 +455,8 @@ internal fun groupByRating(list: List<Watch>, headline: String?): List<Pair<Stri
 fun DiaryRow(t: Title, w: Watch, byDate: Boolean = true, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp), onClick: () -> Unit) {
     val rewatch = (w.id in Store.rewatchIds())
     Pill(onClick = onClick, shape = shape) {
-        Poster(t, 52.dp, corner = 12.dp, showName = false)
+        // Opened with `Route.TitlePage(t.id, from = "r:" + w.id)`, the poster grows into the page (0.50).
+        Poster(t, 52.dp, corner = 12.dp, showName = false, shared = "r:" + w.id)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

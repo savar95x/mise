@@ -220,6 +220,10 @@ data class Title(
     val lines: List<Line> = emptyList(), // lines you kept from it (0.38), oldest first
     val detailsAt: Long = 0, // when details were last fetched; 0 = before 0.4.2, refresh once
     val detailsV: Int = 0, // which Wiki.DETAILS_V fetched them; older ones refresh once
+    // The poster's colours (0.50, `Glow.of`): up to two ARGB ints, and the poster URL they came from (a new poster
+    // means new colours). Worked out on each phone; setting them never bumps updatedAt, so they don't re-upload.
+    val glow: List<Int> = emptyList(),
+    val glowOf: String = "",
     val updatedAt: Long = System.currentTimeMillis(),
     val deleted: Boolean = false,
 ) {
@@ -234,6 +238,7 @@ data class Title(
         .put("trailer", trailer).put("imdb", imdb).put("released", released).put("detailsAt", detailsAt).put("detailsV", detailsV)
         .put("countries", JSONArray(countries)).put("languages", JSONArray(languages)).put("people", JSONArray(people))
         .put("lines", JSONArray(lines.map { it.toJson() }))
+        .apply { if (glow.isNotEmpty()) put("glow", JSONArray(glow)).put("glowOf", glowOf) }
         .put("v", FORMAT).put("updatedAt", updatedAt).put("deleted", deleted)
 
     companion object {
@@ -265,6 +270,8 @@ data class Title(
             lines = o.optJSONArray("lines").mapObjects { Line.fromJson(it) }.filter { it.text.isNotBlank() },
             detailsAt = o.optLong("detailsAt"),
             detailsV = o.optInt("detailsV"),
+            glow = o.optJSONArray("glow")?.let { a -> (0 until a.length()).map { a.getLong(it).toInt() } } ?: emptyList(),
+            glowOf = o.optString("glowOf"),
             updatedAt = o.optLong("updatedAt"),
             deleted = o.optBoolean("deleted"),
         )

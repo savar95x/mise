@@ -272,7 +272,7 @@ fun YearPage(start: Int) {
             .sortedWith(compareByDescending<Watch> { it.scores[head] }.thenByDescending { it.day }).take(5)
     }
     val great = remember(ofYear, head) { ofYear.count { !it.watching && Band.of(head?.let { h -> it.scores[h] }) == Band.TOP } }
-    Page(year.toString(), onBack = { nav.back() }, actions = {
+    Page(year.toString(), onBack = { nav.back() }, serif = true, actions = {
         // The year as a story card (0.46).
         if (ofYear.any { !it.watching }) {
             FilledTonalButton(onClick = { nav.open(Route.YearCard(year)) }, contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.height(36.dp)) {
@@ -333,7 +333,7 @@ fun YearPage(start: Int) {
                     val t = Store.title(w.titleId) ?: return@forEachIndexed
                     item(key = "b:" + w.id) {
                         Box(Modifier.padding(bottom = if (i == best.lastIndex) 0.dp else ListGap)) {
-                            DiaryRow(t, w, shape = groupShape(i, best.size)) { nav.open(Route.TitlePage(t.id)) }
+                            DiaryRow(t, w, shape = groupShape(i, best.size)) { nav.open(Route.TitlePage(t.id, from = "r:" + w.id)) }
                         }
                     }
                 }

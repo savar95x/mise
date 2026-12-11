@@ -305,10 +305,13 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     BackHandler { if (dirty) discard = true else close(false) }
 
+    val glow = rememberGlow(t)
     Box(Modifier.fillMaxSize()) {
     Page(
         if (existing == null) "Log" else "Edit",
         onBack = { if (dirty) discard = true else close(false) },
+        // The same glow as the film's page (0.50).
+        backdrop = { Box(Modifier.fillMaxSize().filmGlow(glow, reach = 0.55f, floor = 0.3f)) },
         actions = { TextButton(onClick = { close(true) }, enabled = !recording) { Text("Save") } },
     ) { pad ->
         Column(
@@ -1067,6 +1070,8 @@ private fun RecordingView(
                 ),
             ),
         )
+        // The film's glow, as on its page (0.50). Always the dark glow: this view is ink in both themes.
+        Box(Modifier.fillMaxSize().filmGlow(rememberGlow(t, forceDark = true), reach = 0.6f, floor = 0.25f, forceDark = true))
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp).padding(top = 28.dp, bottom = 24.dp),
         ) {

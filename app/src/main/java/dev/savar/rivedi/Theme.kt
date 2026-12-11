@@ -3,7 +3,6 @@
 package dev.savar.rivedi
 
 import android.content.Context
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -11,8 +10,6 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -37,9 +34,6 @@ object ThemePrefs {
         private set
     var mode by mutableStateOf(ThemeMode.SYSTEM)
         private set
-    /** Use the wallpaper's colours (dynamic colour, Android 12+) for the frame instead of Rivedi's own (0.47; off). */
-    var wallpaper by mutableStateOf(false)
-        private set
     private var loaded = false
 
     private fun p(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
@@ -49,12 +43,6 @@ object ThemePrefs {
         loaded = true
         pureBlack = p(ctx).getBoolean("pure_black", false)
         mode = ThemeMode.entries.firstOrNull { it.name == p(ctx).getString("theme", null) } ?: ThemeMode.SYSTEM
-        wallpaper = p(ctx).getBoolean("wallpaper", false)
-    }
-
-    fun setWallpaper(ctx: Context, on: Boolean) {
-        wallpaper = on
-        p(ctx).edit().putBoolean("wallpaper", on).apply()
     }
 
     fun setPureBlack(ctx: Context, on: Boolean) {
@@ -68,16 +56,13 @@ object ThemePrefs {
     }
 
     /** Screenshots only. */
-    fun force(mode: ThemeMode, pureBlack: Boolean, wallpaper: Boolean = false) {
+    fun force(mode: ThemeMode, pureBlack: Boolean) {
         loaded = true
         this.mode = mode
         this.pureBlack = pureBlack
-        this.wallpaper = wallpaper
     }
 }
 
-/** Dynamic colour exists from Android 12. */
-fun supportsWallpaperColours(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /*
  * Rivedi's own schemes (0.48), hand-picked, not seeded: the story cards' paper, ink and a touch of coral. Surfaces
@@ -174,9 +159,8 @@ internal val RivediDark: ColorScheme = darkColorScheme(
 /**
  * The accent and the selected look, beside the scheme. With Rivedi's colours: coral for scores, pins and small
  * highlights (`Brand.Coral` for fills, icons and large text; `Brand.CoralDeep` for small text on light, for
- * contrast), and ink (cream on dark) for whatever is selected. With the wallpaper's colours only the frame changes:
- * the selected look and main action become Material's own, the accent stays coral (0.49). The signature moments
- * (mic, recording, waveforms, insights, story cards) use `Brand` directly and stay coral either way.
+ * contrast), and ink (cream on dark) for whatever is selected and for the main action. The signature moments (mic,
+ * recording, waveforms, insights, story cards) use `Brand` directly. One look only since 0.50 (no dynamic colour).
  */
 @androidx.compose.runtime.Immutable
 class Accents(
@@ -199,7 +183,7 @@ object Accent {
     /** Selected chips, segments and tabs. */
     val selected: Color @Composable get() = LocalAccents.current.selected
     val onSelected: Color @Composable get() = LocalAccents.current.onSelected
-    /** The main action (Log, Add): ink with Rivedi's colours, Material's primary container with the wallpaper's. */
+    /** The main action (Log, Add): ink on light, cream on dark. */
     val action: Color @Composable get() = LocalAccents.current.action
     val onAction: Color @Composable get() = LocalAccents.current.onAction
 }
@@ -222,7 +206,7 @@ internal fun segmentColors() = androidx.compose.material3.SegmentedButtonDefault
 
 /**
  * AMOLED variant of a dark scheme (same recipe as Aria, Minutia and Hiatus): page #000, raised containers pulled
- * most of the way to black (with the wallpaper's colours, keeping a hint of its hue).
+ * most of the way to black.
  */
 internal fun ColorScheme.pureBlack(): ColorScheme = copy(
     background = Color.Black,
@@ -261,29 +245,15 @@ fun RivediTheme(content: @Composable () -> Unit) {
     ThemePrefs.load(ctx)
     Fonts.load(ctx)
     val dark = isAppDark()
-    // Rivedi's own neutral scheme by default, on every Android version (0.48). The wallpaper's colours only when asked,
-    // and only for the frame: the signature moments use `Brand` directly, so they stay coral either way.
-    val wallpaper = ThemePrefs.wallpaper && supportsWallpaperColours()
-    val base = when {
-        wallpaper -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> RivediDark
-        else -> RivediLight
-    }
+    // One look only (0.50): Rivedi's own scheme on every phone. Dynamic colour was removed; nothing takes the
+    // wallpaper's tones.
+    val base = if (dark) RivediDark else RivediLight
     val scheme = if (dark && ThemePrefs.pureBlack) base.pureBlack() else base
-    val accents = if (wallpaper) {
-        // The wallpaper changes the frame only (0.49): scores, pins and "Tap to rate" stay coral.
-        Accents(
-            Brand.Coral, Brand.Ink, if (dark) Brand.Coral else Brand.CoralDeep,
-            scheme.secondaryContainer, scheme.onSecondaryContainer,
-            scheme.primaryContainer, scheme.onPrimaryContainer,
-        )
-    } else {
-        Accents(
-            Brand.Coral, Brand.Ink, if (dark) Brand.Coral else Brand.CoralDeep,
-            scheme.primary, scheme.onPrimary,
-            scheme.primary, scheme.onPrimary,
-        )
-    }
+    val accents = Accents(
+        Brand.Coral, Brand.Ink, if (dark) Brand.Coral else Brand.CoralDeep,
+        scheme.primary, scheme.onPrimary,
+        scheme.primary, scheme.onPrimary,
+    )
     val font = Fonts.fontFamily
     val typography = remember(font) { font?.let { Typography().withFont(it) } ?: Typography() }
     val activity = ctx as? android.app.Activity

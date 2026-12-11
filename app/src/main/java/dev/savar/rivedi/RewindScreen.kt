@@ -109,7 +109,7 @@ fun RewindScreen(onPast: () -> Unit) {
     val deck = remember(lines, LinesPrefs.seed) { deal(lines, LinesPrefs.seed) }
     val insights = rememberInsights(InsightPrefs.span)
 
-    Page("Rewind", actions = { TabMenu(onPast) }) { pad ->
+    Page("Rewind", serif = true, actions = { TabMenu(onPast) }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
             state = rememberLazyListState(),
@@ -133,7 +133,7 @@ fun RewindScreen(onPast: () -> Unit) {
                     val t = Store.titles[w.titleId] ?: return@forEachIndexed
                     item(key = "otd:" + w.id) {
                         Column(Modifier.padding(bottom = if (i == day.watches.lastIndex) 0.dp else ListGap)) {
-                            DiaryRow(t, w, shape = groupShape(i, day.watches.size)) { nav.open(Route.TitlePage(t.id)) }
+                            DiaryRow(t, w, shape = groupShape(i, day.watches.size)) { nav.open(Route.TitlePage(t.id, from = "r:" + w.id)) }
                         }
                     }
                 }

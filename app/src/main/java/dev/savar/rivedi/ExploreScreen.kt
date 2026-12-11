@@ -99,6 +99,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -316,7 +317,8 @@ fun ExploreScreen() {
     val shown = remember(narrowed, p.query) { if (p.query.isBlank()) narrowed else explore(narrowed, emptySet(), query = p.query) }
 
     // A page of its own since 0.42, opened from the Watchlist's Tonight button (a mode of the tab in 0.38–0.41).
-    Page("Tonight", onBack = { nav.back() }) { pad ->
+    var stagePager by remember { mutableStateOf<androidx.compose.foundation.pager.PagerState?>(null) }
+    Page("Tonight", onBack = { nav.back() }, serif = true, backdrop = { TonightGlow(stagePager, shown) }) { pad ->
         val list = rememberLazyListState()
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
@@ -338,7 +340,7 @@ fun ExploreScreen() {
                 SearchField(p.query, { p.query = it }, "Search ${narrowed.size} " + if (narrowed.size == 1) "title" else "titles", Modifier.padding(top = 4.dp, bottom = 8.dp))
             }
             item("chips") { Choices() }
-            item("stage") { Stage(shown) }
+            item("stage") { Stage(shown) { stagePager = it } }
             if (moodList.isNotEmpty()) {
                 item("moods-head") {
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 8.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -424,9 +426,10 @@ private fun MenuChip(label: String, selected: Boolean, options: List<Pair<String
  * one to bring it round; Shuffle spins the cylinder and lands somewhere.
  */
 @Composable
-private fun Stage(shown: List<Found>) {
+private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.pager.PagerState?) -> Unit) {
     val nav = LocalNav.current
     if (shown.isEmpty()) {
+        LaunchedEffect(Unit) { onPager(null) }
         Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
             Text("Nothing fits", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -479,26 +482,11 @@ private fun Stage(shown: List<Found>) {
                 while (acc >= step) { acc -= step; go(-1) }
             }
         }
-        // The backdrop (0.49): the settled title's poster, pre-blurred and cached, behind the stage. It changes only
-        // once the cylinder stops, so spinning and scrubbing draw nothing new behind the posters.
-        var backdrop by remember { mutableStateOf(shown[pager.settledPage % n].title) }
-        LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { backdrop = shown[it % n].title } }
-        val surface = MaterialTheme.colorScheme.surface
+        // The glow behind the page follows this cylinder (0.50): hand it up.
+        LaunchedEffect(pager) { onPager(pager) }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             BoxWithConstraints(Modifier.bleed(16.dp)) {
                 val w = minOf(maxWidth * 0.52f, 240.dp)
-                androidx.compose.animation.Crossfade(backdrop, Modifier.matchParentSize(), animationSpec = tween(450), label = "backdrop") { b ->
-                    Box(Modifier.fillMaxSize()) {
-                        if (b.poster.isNotBlank()) PosterBackdrop(b, Modifier.fillMaxSize(), blur = 40.dp, placeholder = false)
-                        Box(
-                            Modifier.fillMaxSize().background(
-                                Brush.verticalGradient(
-                                    0f to surface, 0.2f to surface.copy(alpha = 0.55f), 0.8f to surface.copy(alpha = 0.55f), 1f to surface,
-                                ),
-                            ),
-                        )
-                    }
-                }
                 HorizontalPager(
                     state = pager,
                     pageSize = PageSize.Fixed(w),
@@ -526,9 +514,9 @@ private fun Stage(shown: List<Found>) {
                         },
                     ) {
                         Poster(
-                            f.title, w, corner = 20.dp,
+                            f.title, w, corner = 20.dp, shared = "t:$page",
                             modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable {
-                                if (page == pager.currentPage) nav.open(Route.TitlePage(f.title.id)) else scope.launch { pager.animateScrollToPage(page) }
+                                if (page == pager.currentPage) nav.open(Route.TitlePage(f.title.id, from = "t:$page")) else scope.launch { pager.animateScrollToPage(page) }
                             },
                         )
                         // Seen titles wear your score, in coral (0.47).
@@ -602,6 +590,28 @@ private fun Stage(shown: List<Found>) {
             }
         }
     }
+}
+
+/**
+ * Tonight's backdrop (0.50): the glow of the poster in the spotlight, blending into the next one's as you swipe.
+ * Read from the pager while drawing, so a swipe only redraws two gradients a frame and recomposes nothing.
+ */
+@Composable
+private fun TonightGlow(pager: androidx.compose.foundation.pager.PagerState?, shown: List<Found>) {
+    val dark = isAppDark()
+    val glows = remember(shown, dark) { shown.map { f -> Glow.now(f.title).map { Glow.tone(it, dark) } } }
+    val alpha = if (dark) 0.34f else 0.16f
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            val p = pager ?: return@drawBehind
+            if (glows.isEmpty()) return@drawBehind
+            val n = glows.size
+            val pos = p.currentPage + p.currentPageOffsetFraction
+            val i = kotlin.math.floor(pos).toInt()
+            val (main, second) = mixGlow(glows[Math.floorMod(i, n)], glows[Math.floorMod(i + 1, n)], pos - i)
+            drawGlow(main, second, alpha, reach = 0.65f)
+        },
+    )
 }
 
 /** A genre tile: its count, backed by one of its posters. */

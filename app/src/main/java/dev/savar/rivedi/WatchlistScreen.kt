@@ -222,7 +222,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         val nav = LocalNav.current
         // Tonight opens as its own page (0.42: the List | Tonight switch is gone); back returns here.
-        Page("Watchlist", actions = {
+        Page("Watchlist", serif = true, actions = {
             if (all.isNotEmpty()) {
                 FilledTonalButton(onClick = { ExplorePrefs.pool = Pool.UNSEEN; nav.open(Route.Tonight) }, contentPadding = PaddingValues(start = 12.dp, end = 16.dp), modifier = Modifier.height(36.dp)) {
                     Icon(Icons.Rounded.Theaters, null, Modifier.size(18.dp))
@@ -338,7 +338,7 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
     val nav = LocalNav.current
     var menu by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
-    val onClick = { nav.open(Route.TitlePage(t.id)) }
+    val onClick = { nav.open(Route.TitlePage(t.id, from = "w:" + t.id)) }
     val onLong = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true }
     Box(modifier) {
         when (view) {
@@ -365,7 +365,7 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
 @Composable
 private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        CellPoster(t, corner = 12.dp, badge = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true) }) else null)
+        CellPoster(t, corner = 12.dp, shared = "w:" + t.id, badge = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true) }) else null)
         Spacer(Modifier.height(6.dp))
         Text(
             t.name,
@@ -384,7 +384,7 @@ private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClic
 @Composable
 private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, onLongClick: () -> Unit) {
     Pill(onClick = onClick, shape = shape, onLongClick = onLongClick) {
-        Poster(t, 52.dp, corner = 12.dp, showName = false)
+        Poster(t, 52.dp, corner = 12.dp, showName = false, shared = "w:" + t.id)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

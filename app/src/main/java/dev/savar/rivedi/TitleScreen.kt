@@ -122,6 +122,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -133,7 +134,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun TitleScreen(id: String) {
+fun TitleScreen(id: String, from: String? = null) {
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val t = Store.title(id)
@@ -177,9 +178,10 @@ fun TitleScreen(id: String) {
         }
     }
     if (watches.isEmpty()) {
-        Unwatched(t, onDelete = { deleteTitle = true }, onLink = { link = true })
-    } else LazyColumn(Modifier.fillMaxSize(), state = list, userScrollEnabled = scrollable) {
-        item { Hero(t, onDelete = { deleteTitle = true }, onLink = { link = true }) }
+        Unwatched(t, from, onDelete = { deleteTitle = true }, onLink = { link = true })
+    // The film's glow behind the whole page, faintly all the way down (0.50); the list scrolls over it.
+    } else LazyColumn(Modifier.fillMaxSize().filmGlow(rememberGlow(t), reach = 0.55f, floor = 0.3f), state = list, userScrollEnabled = scrollable) {
+        item { Hero(t, from, onDelete = { deleteTitle = true }, onLink = { link = true }) }
 
         // Log (and Story, once you've watched it) as one pair; the quieter extras as three round buttons below.
         item { TitleActions(t, watches) { story = it } }
@@ -422,7 +424,7 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
  * scores and the buttons, so it's as big as the screen allows. Tap it for the full poster.
  */
 @Composable
-private fun Unwatched(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
+private fun Unwatched(t: Title, from: String?, onDelete: () -> Unit, onLink: () -> Unit) {
     var viewer by remember { mutableStateOf(false) }
     if (viewer) PosterViewer(t) { viewer = false }
     val surface = MaterialTheme.colorScheme.surface
@@ -440,13 +442,15 @@ private fun Unwatched(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
                 ),
             )
         }
+        // The film's glow over the veil, so the lower half is lit faintly too (0.50).
+        Box(Modifier.fillMaxSize().filmGlow(rememberGlow(t), reach = 0.6f, floor = 0.35f))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             TitleBar(t, onDelete, onLink)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                 val w = minOf(maxWidth, maxHeight / 1.5f)
                 if (w >= 48.dp) {
                     Poster(
-                        t, w, corner = 16.dp,
+                        t, w, corner = 16.dp, shared = from,
                         modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "View poster") { viewer = true },
                     )
                 }
@@ -493,7 +497,7 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
  * plot, no premise, no tagline. Without a poster (added by hand), just the bar and the title.
  */
 @Composable
-private fun Hero(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
+private fun Hero(t: Title, from: String?, onDelete: () -> Unit, onLink: () -> Unit) {
     val nav = LocalNav.current
     val ctx = LocalContext.current
     var viewer by remember { mutableStateOf(false) }
@@ -530,17 +534,30 @@ private fun Hero(t: Title, onDelete: () -> Unit, onLink: () -> Unit) {
                 // Most of a 2:3 poster: tall enough to fill the screen's top, cropped from the bottom.
                 // Softly blurred (0.26): Wikipedia's posters are small, and stretched this wide they looked low-res.
                 // Tap the header for the poster itself, sharp, at a size it can hold.
-                Box(Modifier.fillMaxWidth().height(maxWidth * 1.3f).clickable(onClickLabel = "View poster") { viewer = true }) {
-                    PosterBackdrop(t, Modifier.matchParentSize(), blur = 10.dp)
-                    // A touch of shade under the status bar and the buttons; the bottom melts into the page.
+                // The poster you tapped grows into this header (0.50, Shared.kt).
+                Box(Modifier.posterShared(from).fillMaxWidth().height(maxWidth * 1.3f).clickable(onClickLabel = "View poster") { viewer = true }) {
+                    // The poster melts into the page by fading out (0.50), not by painting the page's colour over it,
+                    // so the film's glow behind the page shows through without a seam.
+                    PosterBackdrop(
+                        t,
+                        Modifier.matchParentSize()
+                            .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    Brush.verticalGradient(0.42f to Color.Black, 0.78f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                                )
+                            },
+                        blur = 10.dp,
+                        placeholder = false,
+                    )
+                    // A touch of shade under the status bar and the buttons.
                     Box(
                         Modifier.matchParentSize().background(
                             Brush.verticalGradient(
                                 0f to surface.copy(alpha = 0.45f),
                                 0.16f to surface.copy(alpha = 0f),
-                                0.5f to surface.copy(alpha = 0f),
-                                0.82f to surface.copy(alpha = 0.85f),
-                                1f to surface,
                             ),
                         ),
                     )

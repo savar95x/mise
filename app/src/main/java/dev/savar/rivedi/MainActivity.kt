@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 
 package dev.savar.rivedi
 
@@ -25,6 +25,21 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.outlined.History
@@ -38,9 +53,6 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarHost
@@ -82,9 +94,48 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
     REWIND("Rewind", Icons.Outlined.History, Icons.Rounded.History),
 }
 
+/**
+ * The tab bar (0.50): Rivedi's own, not Material's pill. Three plain labels on the page's ink (paper in light), a thin
+ * line above, and a small coral dot under the open tab that slides between them. Taps still ripple; each tab reads
+ * as a selectable tab to TalkBack.
+ */
+@Composable
+internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    Column(Modifier.fillMaxWidth().background(scheme.surface).navigationBarsPadding()) {
+        androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp)) {
+            val cell = maxWidth / Tab.entries.size
+            val dotX by androidx.compose.animation.core.animateDpAsState(cell * tab.ordinal + cell / 2 - 2.5.dp, motion.defaultSpatialSpec(), label = "dot")
+            Row(Modifier.fillMaxSize().selectableGroup()) {
+                Tab.entries.forEach { t ->
+                    val on = t == tab
+                    val color by androidx.compose.animation.animateColorAsState(if (on) scheme.onSurface else scheme.onSurfaceVariant, label = "tab")
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .selectable(selected = on, onClick = { onTab(t) }, role = androidx.compose.ui.semantics.Role.Tab),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            t.label,
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = color,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                }
+            }
+            Box(Modifier.offset(x = dotX, y = 40.dp).size(5.dp).clip(CircleShape).background(Brand.Coral))
+        }
+    }
+}
+
 /** Full-screen pages that open over the tabs. */
 sealed interface Route {
-    data class TitlePage(val id: String) : Route
+    /** [from]: the key of the poster it was opened from, for the poster-to-page transition (Shared.kt). */
+    data class TitlePage(val id: String, val from: String? = null) : Route
     /** [finish]: a show marked "still watching" is being finished, so it opens with today's date and watching off. */
     data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
     data object ScoresPage : Route
@@ -178,6 +229,8 @@ fun RivediRoot(
         Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             Wiki.refreshStaleShows(Store.titles.values.toList()) { t -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { Store.putTitle(t) } }
         }
+        // Every poster's colours, worked out once and kept, so a film's page opens already lit (0.50).
+        Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) { Glow.sweep(ctx) }
     }
 
     BackHandler(enabled = stack.isEmpty() && tab != Tab.DIARY) { tab = Tab.DIARY }
@@ -195,16 +248,25 @@ fun RivediRoot(
             val live = stack.map { it.toString() }.toSet()
             (kept - live).forEach { saved.removeState(it); kept.remove(it) }
         }
+        // Poster-to-page (0.50, Shared.kt): the stack sits in a SharedTransitionLayout, each page gets its scope.
+        androidx.compose.animation.SharedTransitionLayout { CompositionLocalProvider(LocalShared provides this) {
         AnimatedContent(
             top,
             transitionSpec = {
-                val dir = if (nav.forward) 1 else -1
-                (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> dir * w / 6 } + fadeIn(tween(220, delayMillis = 60)))
-                    .togetherWith(slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> -dir * w / 6 } + fadeOut(tween(120)))
+                // Opening a title from its poster (or going back to it): the pages cross-fade in place while the
+                // poster grows or shrinks between them; sliding them as well would pull the poster sideways.
+                val hero = (targetState as? Route.TitlePage)?.from != null || (initialState as? Route.TitlePage)?.from != null
+                if (hero) {
+                    fadeIn(tween(300, delayMillis = 40)).togetherWith(fadeOut(tween(200)))
+                } else {
+                    val dir = if (nav.forward) 1 else -1
+                    (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> dir * w / 6 } + fadeIn(tween(220, delayMillis = 60)))
+                        .togetherWith(slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> -dir * w / 6 } + fadeOut(tween(120)))
+                }
             },
             label = "page",
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-        ) { r ->
+        ) { r -> CompositionLocalProvider(LocalPageScope provides this) {
             if (r == null) {
                 saved.SaveableStateProvider("tabs") {
                     Scaffold(
@@ -213,19 +275,7 @@ fun RivediRoot(
                         snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 80.dp)) },
                         // Each tab's top bar pads for the status bar itself (and colours it).
                         contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                        bottomBar = {
-                            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                                Tab.entries.forEach { t ->
-                                    NavigationBarItem(
-                                        selected = tab == t,
-                                        onClick = { tab = t },
-                                        icon = { Icon(if (tab == t) t.selectedIcon else t.icon, contentDescription = null) },
-                                        label = { Text(t.label) },
-                                        colors = NavigationBarItemDefaults.colors(indicatorColor = Accent.selected, selectedIconColor = Accent.onSelected),
-                                    )
-                                }
-                            }
-                        },
+                        bottomBar = { TabBar(tab) { tab = it } },
                     ) { padding ->
                         Box(Modifier.fillMaxSize().padding(padding)) {
                             AnimatedContent(tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
@@ -251,7 +301,7 @@ fun RivediRoot(
                         kept += key
                         saved.SaveableStateProvider(key) {
                             when (r) {
-                                is Route.TitlePage -> TitleScreen(r.id)
+                                is Route.TitlePage -> TitleScreen(r.id, r.from)
                                 is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
                                 Route.ScoresPage -> ScoresScreen()
                                 Route.WatchingPage -> WatchingScreen()
@@ -268,7 +318,8 @@ fun RivediRoot(
                     }
                 }
             }
-        }
+        } }
+        } }
 
         search?.let { purpose ->
             SearchSheet(purpose, onDismiss = { search = null }) { title ->

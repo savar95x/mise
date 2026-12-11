@@ -94,7 +94,7 @@ fun LinesScreen() {
     editing?.let { (t, l) -> LineDialog(t, l, onDismiss = { editing = null }) { Store.saveLine(t.id, it); editing = null } }
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
-        Page("Lines", onBack = { nav.back() }) { pad ->
+        Page("Lines", onBack = { nav.back() }, serif = true) { pad ->
             LazyColumn(
                 Modifier.fillMaxSize().padding(pad),
                 state = rememberLazyListState(),
@@ -308,7 +308,7 @@ fun FilmLinesPage(titleId: String) {
     var editing by remember { mutableStateOf<Line?>(null) }
     var adding by remember { mutableStateOf(false) }
     if (t == null) {
-        Page("Lines", onBack = { nav.back() }) { }
+        Page("Lines", onBack = { nav.back() }, serif = true) { }
         return
     }
     editing?.let { l -> LineDialog(t, l, onDismiss = { editing = null }) { Store.saveLine(t.id, it); editing = null } }

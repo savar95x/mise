@@ -550,9 +550,9 @@ internal fun YearLine(t: Title, modifier: Modifier = Modifier, extra: String? = 
 
 /** A poster that fills its cell, with an optional badge in the corner. */
 @Composable
-internal fun CellPoster(t: Title, corner: androidx.compose.ui.unit.Dp = 12.dp, badge: (@Composable () -> Unit)? = null) {
+internal fun CellPoster(t: Title, corner: androidx.compose.ui.unit.Dp = 12.dp, shared: String? = null, badge: (@Composable () -> Unit)? = null) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        Poster(t, maxWidth, corner = corner, showName = true)
+        Poster(t, maxWidth, corner = corner, showName = true, shared = shared)
         if (badge != null) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { badge() }
     }
 }

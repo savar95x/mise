@@ -218,12 +218,23 @@ object Store {
             note = if (old != null && !old.deleted) old.note else t.note,
             // Lines are yours, not the source's: a details refresh never touches them.
             lines = if (old != null && !old.deleted) old.lines else t.lines,
+            // The poster's colours stay while the poster does.
+            glow = if (t.glow.isEmpty() && old != null && old.poster == t.poster) old.glow else t.glow,
+            glowOf = if (t.glow.isEmpty() && old != null && old.poster == t.poster) old.glowOf else t.glowOf,
             updatedAt = System.currentTimeMillis(),
             deleted = false,
         )
         titles = titles + (t.id to merged)
         changed()
         app?.let { Imdb.lookupSoon(it, merged.imdb) }
+    }
+
+    /** A title's poster colours (0.50). Not an edit: updatedAt stays, so nothing re-uploads to Drive. */
+    fun setGlow(id: String, colors: List<Int>, of: String) {
+        val t = titles[id] ?: return
+        if (t.poster != of) return
+        titles = titles + (id to t.copy(glow = colors, glowOf = of))
+        changed()
     }
 
     fun setWatchlist(id: String, on: Boolean) {
@@ -328,7 +339,11 @@ object Store {
         val t = titles.toMutableMap()
         for (r in remoteTitles) {
             val l = t[r.id]
-            if (l == null || r.updatedAt > l.updatedAt) { t[r.id] = r; n++ }
+            if (l == null || r.updatedAt > l.updatedAt) {
+                // Colours are worked out per phone: keep ours if the incoming copy has none for the same poster.
+                t[r.id] = if (l != null && r.glow.isEmpty() && l.poster == r.poster) r.copy(glow = l.glow, glowOf = l.glowOf) else r
+                n++
+            }
         }
         val w = watches.associateBy { it.id }.toMutableMap()
         for (r in remoteWatches) {

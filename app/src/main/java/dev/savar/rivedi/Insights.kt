@@ -43,7 +43,9 @@ data class ChangeRow(val label: String, val from: Double, val to: Double)
 /** A film behind an insight, with what it contributed ("you 8.5 · IMDb 7.3"). */
 data class Behind(val titleId: String, val note: String)
 
-data class Insight(val id: String, val topic: String, val sentence: String, val chart: Chart, val behind: List<Behind>, val rank: Int)
+/** [film]: the one film the sentence is about (hot take, grew on you, changed your mind), so its card glows in that
+ * film's colour (0.50); null when the insight is about many films. */
+data class Insight(val id: String, val topic: String, val sentence: String, val chart: Chart, val behind: List<Behind>, val rank: Int, val film: String? = null)
 
 class InsightInput(
     /** The whole diary (not deleted), newest first, as `Store.diary()` gives it. */
@@ -230,6 +232,7 @@ object Insights {
             "hot-takes", "You vs the crowd", sentence, Chart.Versus(rows),
             (loved + panned).map { Behind(it.first.id, "you ${f1(it.second)} · IMDb ${f1(it.third)}") },
             rank = 100,
+            film = t.id,
         )
     }
 
@@ -252,6 +255,7 @@ object Insights {
             Chart.Change(moved.take(5).map { ChangeRow(it.first.name, it.second, it.third) }),
             moved.map { Behind(it.first.id, "${f1(it.second)} → ${f1(it.third)}") },
             rank = 90,
+            film = t.id,
         )
     }
 
@@ -275,6 +279,7 @@ object Insights {
             Chart.Change(changes.take(5).map { ChangeRow(it.first.name, it.second, it.third) }),
             changes.map { Behind(it.first.id, "first ${f1(it.second)} → now ${f1(it.third)}") },
             rank = 50,
+            film = t.id.takeIf { abs(b - a) >= 0.2 },
         )
     }
 

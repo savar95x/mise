@@ -195,7 +195,8 @@ private fun rememberImage(url: String, px: Int): ImageBitmap? {
 
 /** 2:3 poster with rounded corners; a tonal tile with the title while loading or if there's none. */
 @Composable
-fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp = 10.dp, showName: Boolean = true) {
+/** [shared]: a key for the poster-to-page transition (see Shared.kt); null when this poster doesn't open a page. */
+fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp = 10.dp, showName: Boolean = true, shared: String? = null) {
     val height = width * 1.5f
     val density = androidx.compose.ui.platform.LocalDensity.current
     val px = with(density) { width.roundToPx() }
@@ -203,7 +204,7 @@ fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp =
     key(url) {
         val img = rememberImage(url, px)
         Box(
-            modifier.size(width, height).clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            modifier.posterShared(shared).size(width, height).clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
             Crossfade(img, label = "poster") { b ->

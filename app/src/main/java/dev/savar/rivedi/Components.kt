@@ -73,6 +73,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -280,17 +282,33 @@ internal fun Page(
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     /** The bar keeps the page's colour when scrolled, so headers that stick under it read as part of it. */
     flat: Boolean = false,
+    /** A big serif title, smaller serif once collapsed (0.50): the tabs, Tonight, Lines and the year page. */
+    serif: Boolean = false,
+    /** Drawn behind the whole page, under the bar (a film's glow); the bar goes clear over it. */
+    backdrop: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scheme = MaterialTheme.colorScheme
     val black = isAppDark() && ThemePrefs.pureBlack
+    val type = MaterialTheme.typography
+    val barType = remember(type, serif) {
+        if (!serif) type else type.copy(
+            // Expanded (the large bars use headlineMedium / displaySmall) and collapsed (titleLarge), in the serif.
+            headlineMedium = type.headlineMedium.copy(fontFamily = QuoteFont, fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.Normal),
+            displaySmall = type.displaySmall.copy(fontFamily = QuoteFont, fontWeight = FontWeight.Normal),
+            titleLarge = type.titleLarge.copy(fontFamily = QuoteFont, fontSize = 24.sp, fontWeight = FontWeight.Normal),
+        )
+    }
+    if (backdrop != null) Box(Modifier.fillMaxSize().background(scheme.surface)) { backdrop() }
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = scheme.surface,
-        topBar = {
-            val colors = if (black || flat) {
+        containerColor = if (backdrop != null) Color.Transparent else scheme.surface,
+        topBar = { MaterialTheme(typography = barType) {
+            val colors = if (backdrop != null) {
+                TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+            } else if (black || flat) {
                 TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
             } else {
                 TopAppBarDefaults.topAppBarColors()
@@ -326,7 +344,7 @@ internal fun Page(
                     colors = colors,
                 )
             }
-        },
+        } },
         content = content,
     )
 }
