@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.69.0] - 2026-12-11
+- Diary, Compact: a tidier row. The same space on both sides, a narrow date column with the day centred in it, and
+  scores in a fixed slot with even-width digits, so 6.5, 7.1 and 10.0 line up. Rows are a little shorter, month
+  headings line up with the dates, and unknown dates show a quiet "–" in the same column.
+
 ## [0.68.0] - 2026-12-11
 - Diary: a little more room at the top. The search bar, the year line, the card and the first month heading are now
   20 dp apart instead of 16, still evenly spaced.

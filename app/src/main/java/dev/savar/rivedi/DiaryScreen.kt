@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
@@ -324,7 +326,9 @@ private fun diaryGroup(
 ): Boolean {
     val rows = list.mapNotNull { w -> Store.title(w.titleId)?.let { it to w } }
     if (rows.isEmpty()) return false
-    ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp) }
+    // Compact headings start where the rows' date column does (0.69), so headings and dates make one vertical line.
+    val start = if (view == DiaryView.COMPACT) ROW_INSET else 16.dp
+    ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp, start = start) }
     when (view) {
         DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 12.dp) { (t, w), m ->
             val nav = LocalNav.current
@@ -346,8 +350,8 @@ private fun diaryGroup(
 
 /** A group's heading, as on every Group in the family, on the page colour so rows pass cleanly under it. */
 @androidx.compose.runtime.Composable
-private fun GroupHeading(label: String, top: Dp = 20.dp) {
-    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 16.dp, top = top, bottom = 8.dp)) {
+private fun GroupHeading(label: String, top: Dp = 20.dp, start: Dp = 16.dp) {
+    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = start, top = top, bottom = 8.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }
@@ -356,7 +360,19 @@ private fun GroupHeading(label: String, top: Dp = 20.dp) {
 @Composable
 private fun scoreLine(w: Watch): String = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
 
-/** A paper-diary line: the day on the left, the title, the verdict on the right. */
+/** The Compact row's geometry (0.69): the same inset on both sides, a narrow date column, a fixed score slot. */
+private val ROW_INSET = 20.dp
+private val DATE_COLUMN = 40.dp
+private val SCORE_SLOT = 36.dp
+
+/** Tabular figures, so 6.5, 7.1 and 10.0 line up. */
+private const val TNUM = "tnum"
+
+/**
+ * A paper-diary line: the day on the left, the title, the score on the right. Symmetric (0.69): 20 dp in from both
+ * card edges, the day and weekday centred in a 40 dp column, 16 dp to the title, the score right-aligned in a fixed
+ * slot with tabular figures. A row is 64 dp at the default font size.
+ */
 @Composable
 private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit) {
     // Sorted by rating, the score leads (0.34: the owner found a full date in the block messy there): the score in
@@ -364,28 +380,41 @@ private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit)
     val byRating = !byDate
     val scheme = MaterialTheme.colorScheme
     val v = scoreLine(w)
+    val dash = @Composable { Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = ROW_INSET, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // A fixed block, everything centred in it, so every row is the same height and the title starts at the same
-        // place: the day over its weekday (or the score, by rating), or a dash when there's nothing to show.
-        Box(Modifier.width(48.dp).height(40.dp), contentAlignment = Alignment.Center) {
+        // The date column: the day over its weekday (or the score, by rating), or a muted dash for an unknown or
+        // year-only date, always centred in the same width so every title starts at the same place.
+        Box(Modifier.width(DATE_COLUMN), contentAlignment = Alignment.Center) {
             when {
-                byRating && v.isNotBlank() -> Text(v, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Accent.text, maxLines = 1)
-                byRating -> Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                byRating && v.isNotBlank() -> Text(
+                    v,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Accent.text,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                byRating -> dash()
                 w.dated -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(w.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        w.date.dayOfMonth.toString(),
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM, lineHeight = 22.sp),
+                    )
                     Text(
                         w.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp),
                         color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
-                else -> Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                else -> dash()
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(16.dp))
         Text(
             t.name + if ((w.id in Store.rewatchIds())) " ↺" else "",
             style = MaterialTheme.typography.bodyLarge,
@@ -393,14 +422,20 @@ private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit)
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        val right = if (byRating) monthOf(w) else v
-        if (!right.isNullOrBlank()) {
-            Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp))
+        if (byRating) {
+            // The month it was watched, quiet, right-aligned to the inset.
+            monthOf(w)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
+        } else {
+            // A fixed slot, kept even when unrated, so every score and every title end in the same place.
             Text(
-                right,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (byRating) scheme.onSurfaceVariant else Accent.text,
+                v,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TNUM),
+                color = Accent.text,
+                textAlign = TextAlign.End,
                 maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.width(SCORE_SLOT),
             )
         }
     }
