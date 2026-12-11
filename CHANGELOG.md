@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.57.0] - 2026-12-11
+- Tab bar: the ripple reaches much further toward the edges. It's at full stock strength over the middle 80 % of the
+  tab and fades out only in the outer 10 % on each side, on a soft curve, so there's still no visible edge. Its colour,
+  strength and timing are unchanged.
+
 ## [0.56.0] - 2026-12-11
 **Tab bar: the real ripple, with soft edges.**
 - The tab press is Material's own ripple again, exactly as stock in colour, strength and timing, but feathered: it

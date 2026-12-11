@@ -54,9 +54,10 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   2.5 dp, rounded) under the open one. No Material pill. Always shown.
   - **Press feedback (0.56): the stock Material 3 ripple, feathered.** `ripple()` unchanged (bounded, default colour,
     `RippleAlpha`, timing and spread from the touch point), drawn on its own offscreen layer behind the label and
-    masked with DstIn (`featherMask`): opaque in the middle, fading to transparent over the outer 35 % toward every
-    edge (a horizontal fade times a vertical one). It reads as stock in the centre and dissolves before the tab's
-    bounds, so no rectangle or tab boundary ever shows. The label sits above, unaffected. Rejected: 0.52's label dip
+    masked with DstIn (`featherMask`): fully opaque over the central 80 %, fading to transparent only in the outer
+    10 % toward every edge (`FEATHER_EDGE` = 0.10), on an eased smoothstep curve so the cut-off never reads as a line
+    (a horizontal fade times a vertical one). It reaches nearly to the edges like stock and dissolves just before the
+    tab's bounds, so no rectangle or tab boundary ever shows. (0.56 faded over the outer 35 %: too narrow.) The label sits above, unaffected. Rejected: 0.52's label dip
     (sluggish), 0.54's custom radial glow (too faint).
   - **Snappy:** on press-down, from the touch handler itself, the haptic tick (CLOCK_TICK), the label's change (bold
     at once, colour in 120 ms) and the line's move all start together; the screen switches one frame later, so

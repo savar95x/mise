@@ -116,7 +116,7 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
  * wide as its label. Always shown (it never hides on scroll).
  *
  * Press feedback (0.56): the stock Material 3 ripple, unchanged (colour, alpha, timing, spread from the touch), drawn
- * on its own layer behind the label and feathered by a mask ([featherMask]) so it dissolves before the tab's edges: no
+ * on its own layer behind the label and feathered by a mask ([featherMask], the outer 10 % since 0.57) so it dissolves at the tab's edges: no
  * rectangle or boundary ever shows. (0.53's custom glow was too faint, 0.52's label dip too sluggish.)
  *
  * Snappy: on press-down the tick fires, the label turns bold and the line starts moving, all in the same instant,
@@ -231,15 +231,29 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
 }
 
 /**
- * The tab ripple's feather: keeps what's under it in the middle and fades it to nothing over the outer 35 % toward
- * every edge (a horizontal fade times a vertical one: a soft rounded rectangle). Drawn with DstIn on an offscreen layer.
+ * The tab ripple's feather (0.57): keeps what's under it fully over the central 80 % and fades it to nothing in the
+ * outer 10 % toward every edge, on an eased (smoothstep) curve so the cut-off never reads as a line. A horizontal fade
+ * times a vertical one: a soft rounded rectangle. Drawn with DstIn on an offscreen layer.
  */
 internal fun androidx.compose.ui.graphics.drawscope.ContentDrawScope.featherMask() {
-    val clear = androidx.compose.ui.graphics.Color.Transparent
-    val solid = androidx.compose.ui.graphics.Color.Black
     val dstIn = androidx.compose.ui.graphics.BlendMode.DstIn
-    drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to clear, 0.35f to solid, 0.65f to solid, 1f to clear), blendMode = dstIn)
-    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to clear, 0.35f to solid, 0.65f to solid, 1f to clear), blendMode = dstIn)
+    drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*FEATHER), blendMode = dstIn)
+    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*FEATHER), blendMode = dstIn)
+}
+
+/** How far in from each edge the feather reaches (fraction of the side). */
+internal const val FEATHER_EDGE = 0.10f
+
+/** The mask's stops: smoothstep from clear to solid over [FEATHER_EDGE], solid across the middle, and back. */
+private val FEATHER: Array<Pair<Float, androidx.compose.ui.graphics.Color>> = run {
+    fun ease(t: Float) = t * t * (3 - 2 * t)
+    val steps = 8
+    val rise = (0..steps).map { k ->
+        val t = k / steps.toFloat()
+        (t * FEATHER_EDGE) to androidx.compose.ui.graphics.Color.Black.copy(alpha = ease(t))
+    }
+    val fall = rise.reversed().map { (x, c) -> (1f - x) to c }
+    (rise + fall).toTypedArray()
 }
 
 /** Full-screen pages that open over the tabs. */
