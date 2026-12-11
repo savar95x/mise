@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.70.0] - 2026-12-11
+- Diary, Compact: the row now looks as balanced as it measures. The date column is exactly as wide as its widest
+  text at your font size, so the dates start as far from the left edge as the scores end from the right (about
+  20 dp each). Sorted by rating, the scores on the left sit the same way.
+
 ## [0.69.0] - 2026-12-11
 - Diary, Compact: a tidier row. The same space on both sides, a narrow date column with the day centred in it, and
   scores in a fixed slot with even-width digits, so 6.5, 7.1 and 10.0 line up. Rows are a little shorter, month

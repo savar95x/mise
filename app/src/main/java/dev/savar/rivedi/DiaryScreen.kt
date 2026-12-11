@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -360,18 +361,57 @@ private fun GroupHeading(label: String, top: Dp = 20.dp, start: Dp = 16.dp) {
 @Composable
 private fun scoreLine(w: Watch): String = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
 
-/** The Compact row's geometry (0.69): the same inset on both sides, a narrow date column, a fixed score slot. */
+/**
+ * The Compact row's geometry (0.69, 0.70): the same *visible* inset on both sides, a date column exactly as wide as
+ * its widest text (measured, see [dateColumn]), a fixed score slot.
+ */
 private val ROW_INSET = 20.dp
-private val DATE_COLUMN = 40.dp
 private val SCORE_SLOT = 36.dp
+
+/** Measured widths, per style, density, font scale and locale; worked out once, not per row. */
+private val columnCache = HashMap<List<Any>, Dp>()
+
+/**
+ * The date column's width (0.70): the widest text it can hold at the current font and size, so that text's left
+ * edge sits at [ROW_INSET], matching the score's right edge on the other side. By date: the widest weekday ("Wed")
+ * or day number ("30"); by rating: a three-character score ("8.8") or the dash. 0.69's fixed 40 dp left ~10 dp of air
+ * inside the column, so the dates looked ~30 dp in against the score's 20.
+ */
+@Composable
+private fun dateColumn(
+    byRating: Boolean,
+    day: androidx.compose.ui.text.TextStyle,
+    weekday: androidx.compose.ui.text.TextStyle,
+    score: androidx.compose.ui.text.TextStyle,
+): Dp {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 0)
+    val locale = Locale.getDefault()
+    val key = listOf(byRating, day, weekday, score, density.density, density.fontScale, locale)
+    columnCache[key]?.let { return it }
+    fun w(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
+    val px = if (byRating) {
+        // A three-character score ("8.8"; tabular, so all of them): most rows hold one, and a rare 10.0 reaches a
+        // digit into the inset rather than pushing every other score in.
+        maxOf(w("8.8", score), w("–", day))
+    } else {
+        maxOf(
+            java.time.DayOfWeek.entries.maxOf { w(it.getDisplayName(java.time.format.TextStyle.SHORT, locale), weekday) },
+            (1..31).maxOf { w(it.toString(), day) },
+            w("–", day),
+        )
+    }
+    return with(density) { px.toDp() }.also { columnCache[key] = it }
+}
 
 /** Tabular figures, so 6.5, 7.1 and 10.0 line up. */
 private const val TNUM = "tnum"
 
 /**
- * A paper-diary line: the day on the left, the title, the score on the right. Symmetric (0.69): 20 dp in from both
- * card edges, the day and weekday centred in a 40 dp column, 16 dp to the title, the score right-aligned in a fixed
- * slot with tabular figures. A row is 64 dp at the default font size.
+ * A paper-diary line: the day on the left, the title, the score on the right. Optically symmetric (0.70): the widest
+ * date text starts 20 dp from the card's left edge and the score ends 20 dp from its right edge; the day and weekday
+ * are centred in a column measured to fit them, 16 dp to the title, the score right-aligned in a fixed slot with
+ * tabular figures. A row is 64 dp at the default font size.
  */
 @Composable
 private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit) {
@@ -381,31 +421,34 @@ private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit)
     val scheme = MaterialTheme.colorScheme
     val v = scoreLine(w)
     val dash = @Composable { Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant) }
+    val dayStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM, lineHeight = 22.sp)
+    val weekdayStyle = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp)
+    val scoreStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM, fontWeight = FontWeight.SemiBold)
+    val column = dateColumn(byRating, dayStyle, weekdayStyle, scoreStyle)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = ROW_INSET, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The date column: the day over its weekday (or the score, by rating), or a muted dash for an unknown or
-        // year-only date, always centred in the same width so every title starts at the same place.
-        Box(Modifier.width(DATE_COLUMN), contentAlignment = Alignment.Center) {
+        // year-only date, always centred in the same width so every title starts at the same place. The column is
+        // only as wide as its widest text, so that text starts right at the inset. Scores, by rating, sit right in
+        // it so their decimal points line up (a 10.0 reaches one digit further left).
+        Box(Modifier.width(column), contentAlignment = if (byRating && v.isNotBlank()) Alignment.CenterEnd else Alignment.Center) {
             when {
                 byRating && v.isNotBlank() -> Text(
                     v,
-                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM),
-                    fontWeight = FontWeight.SemiBold,
+                    style = scoreStyle,
                     color = Accent.text,
                     maxLines = 1,
                     softWrap = false,
+                    modifier = Modifier.wrapContentWidth(Alignment.End, unbounded = true),
                 )
                 byRating -> dash()
                 w.dated -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        w.date.dayOfMonth.toString(),
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM, lineHeight = 22.sp),
-                    )
+                    Text(w.date.dayOfMonth.toString(), style = dayStyle, maxLines = 1, softWrap = false)
                     Text(
                         w.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
-                        style = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp),
+                        style = weekdayStyle,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,

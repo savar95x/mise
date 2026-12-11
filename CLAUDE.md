@@ -71,7 +71,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.69)
+## Screens today (0.70)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -132,9 +132,13 @@ last 14 days without a headline score; `StillWatching` → "Finished it" opens `
 memory (`Memory`: Rewind's on-this-day, one with a memo first, memo playable on the card; or `KeptLine`, the line of
 the day), else nothing (an empty diary never shows it). **Even spacing (0.67):** search bar → year line → card → first heading all 20 dp apart (0.68; 16 felt cramped; the first heading's top is 12 dp, later ones 20). Only action cards have × (`SpotPrefs.dismiss`, per watch);
 memories rotate daily. Views: **Compact** (default; day block left, title, headline score right, nothing when
-unrated; the owner loves it; **geometry (0.69):** 20 dp inset on both sides (`ROW_INSET`), a 40 dp date column with
-day + weekday centred, 16 dp to the title, the score right-aligned in a 36 dp slot with tabular figures (`tnum`),
-64 dp rows; Compact headings start at `ROW_INSET` so they line up with the dates) and **Posters** (score `Badge`, title, day or month). Sorts: **Date watched** (months,
+unrated; the owner loves it; **geometry (0.69, 0.70):** 20 dp inset on both sides (`ROW_INSET`), balanced
+*optically*: the date column is measured (`dateColumn`, TextMeasurer, cached per style/density/font scale/locale) to
+its widest text (weekday or day number; by rating a three-character score, a 10.0 reaching one digit into the inset),
+so the widest date starts 20 dp from the card edge as the score ends 20 dp from the other (0.69's fixed 40 dp column
+left the dates ~30 dp in); day + weekday centred in it, 16 dp to the title, the score right-aligned in a 36 dp slot
+with tabular figures (`tnum`), 64 dp rows; Compact headings start at `ROW_INSET`, in line with the dates. Checked on
+the rendered screenshots: 20.3 / 20.0 dp by date, 20.7 / 21.0 by rating) and **Posters** (score `Badge`, title, day or month). Sorts: **Date watched** (months,
 a "Watching" group first) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated; Compact rows lead with the
 score and put "Apr 2025" quietly right). Search covers your notes too (index built off the main thread).
 
