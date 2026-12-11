@@ -122,18 +122,19 @@ Secondary and tertiary are the same neutral grey: there are no secondary or tert
 - Poster colour only through `rememberGlow` / `Modifier.filmGlow` (or a poster backdrop).
 
 ## App icon
-Rivedi's own mark (0.53; gradient tile since 0.55). Until 0.53 it shared the family palette of Regista, Hiatus,
-Minutia and Aria: a dark tile, a cream outline ticket, a coral play. The tile is the brand: saturated and warm, it's
-instantly findable among dark, white, green and other saturated icons. The icon is the only place these bolder colours
-appear: inside the app coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
-- **Tile:** a linear gradient, coral `#FF7A59` at the top left to magenta-red `#D6336C` at the bottom right (corner to
-  corner of the visible 72 dp), smooth, two stops, no midline: a glow, like the posters' glow in the app. It's the
-  background layer `ic_bg_ticket` (a gradient vector; `@color` can't hold one). Not the flat clay `#C8664A` of 0.53,
-  which looked muted and brownish beside saturated icons and too close to Claude/Anthropic's clay-and-cream.
-- **Mark:** a solid cream `#EEE7DC` ticket, soft corners, a deep semicircle notch cut from each long edge where the
-  stub starts (deepened in 0.55 so it reads as a ticket at 48 px), tilted −12° like a stub tucked into a journal: the
-  story card's ADMIT ONE ticket in miniature. **No play button** (Rivedi is about remembering films, not playing
-  them) and **no perforation** (the owner chose the plain one). Nothing inside the ticket.
+Rivedi's own mark (0.53; gradient tile since 0.55; tonal tile, small notches and a perforation since 0.66, the
+owner's pick "t2 · d45_12p"). Until 0.53 it shared the family palette of Regista, Hiatus, Minutia and Aria: a dark
+tile, a cream outline ticket, a coral play. The tile is the brand: saturated and warm, it's instantly findable among
+dark, white, green and other saturated icons. The icon is the only place these bolder colours appear: inside the app
+coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
+- **Tile:** a tonal linear gradient, coral-red `#FF6A55` at the top left to `#E23E4A` at the bottom right (corner to
+  corner of the visible 72 dp), two stops, no pink: the 0.55 coral → magenta (`#FF7A59` → `#D6336C`) shifted hue too
+  much and felt cheap. It's the background layer `ic_bg_ticket` (a gradient vector; `@color` can't hold one). Not the
+  flat clay `#C8664A` of 0.53 (muted, too close to Claude/Anthropic's clay-and-cream).
+- **Mark:** a solid cream `#EEE7DC` ticket, soft corners, a small semicircle notch (radius 4.5 of the ticket's 40-unit
+  height) cut from each long edge where the stub starts, three rounded dashes cut between them as the perforation,
+  tilted −12° like a stub tucked into a journal. The 0.55 notches (radius 8.2) were so deep it read as a camera.
+  **No play button** (Rivedi is about remembering films, not playing them).
 - **Size:** fitted like the old mark (~80 px on OxygenOS), then 10% larger, optically centred, well inside the 66-unit
   safe circle, so it holds in circle, squircle and rounded-square masks.
 - **Themed icon:** the same silhouette and notches as the monochrome layer.

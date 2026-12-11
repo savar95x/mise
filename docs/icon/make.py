@@ -2,7 +2,7 @@
 Rivedi's launcher icon (0.55): a solid cream (#EEE7DC) ticket on a warm gradient tile, coral #FF7A59 at the top
 left to magenta-red #D6336C at the bottom right (the background layer is a gradient vector, ic_bg_ticket). Soft
 corners, a deep semicircle notch cut from each long edge where the stub starts, tilted -12 like a stub tucked into
-a journal. No play button, no perforation. Drawn in the 108-unit adaptive-icon canvas, fitted to ~80 px on an
+a journal. No play button; small notches and a three-dash perforation (0.66). Drawn in the 108-unit adaptive-icon canvas, fitted to ~80 px on an
 OxygenOS home screen, then scaled up 10% (a solid shape needs more presence than an outline), optically centred
 (half-way between its outline's centre and its centre of mass), and checked against the 66-unit safe circle.
 
@@ -116,7 +116,7 @@ TILES = {
     "t2": ("t2 · coral-red, tonal", ("#FF6A55", "#E23E4A")),
     "t3": ("t3 · flat coral-red, soft light", ("radial", "#F2514C", "#F35F5A")),
 }
-TILE_PICK = None
+TILE_PICK = "t2"
 # What ships today (0.53): flat CoralDeep, shallower notches, scale and offset as written to ic_fg_ticket.xml.
 CURRENT = ("Current · deep coral", TILE, rot(solid_ticket(nx=65, nr=6.4), -12), 0.6020, (0.470, 0.097))
 

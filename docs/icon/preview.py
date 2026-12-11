@@ -107,7 +107,7 @@ def final_sheet(bg, inner, s, out):
     im = Image.new("RGBA", (W, 1180), SHEET_BG); d = ImageDraw.Draw(im)
     d.text((M, 30), "Rivedi launcher icon", font=font(40), fill="#FFFFFF")
     tile_txt = bg if isinstance(bg, str) else f"a {bg[0]} → {bg[1]} gradient"
-    d.text((M, 86), f"Solid cream ticket {C} on {tile_txt}. No play, no perforation. View at 100%.",
+    d.text((M, 86), f"Solid cream ticket {C} on {tile_txt}. No play; small notches, a three-dash perforation, −12°. View at 100%.",
            font=font(20, False), fill="#A8A8A8")
 
     # Big tile, themed icon, splash

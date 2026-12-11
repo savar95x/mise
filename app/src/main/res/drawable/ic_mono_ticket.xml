@@ -10,10 +10,11 @@
         android:pivotY="54"
         android:scaleX="0.6020"
         android:scaleY="0.6020">
-        <group android:rotation="-12" android:pivotX="54" android:pivotY="54" android:translateX="0.641" android:translateY="0.060">
+        <group android:rotation="-12" android:pivotX="54" android:pivotY="54" android:translateX="0.441" android:translateY="0.102">
         <path
-            android:pathData="M30.5,34 L55.8,34 A8.2,8.2 0 0 0 72.2,34 L77.5,34 A6.5,6.5 0 0 1 84,40.5 L84,67.5 A6.5,6.5 0 0 1 77.5,74 L72.2,74 A8.2,8.2 0 0 0 55.8,74 L30.5,74 A6.5,6.5 0 0 1 24,67.5 L24,40.5 A6.5,6.5 0 0 1 30.5,34 Z"
-            android:fillColor="#FFFFFFFF" />
+            android:pathData="M30.5,34 L58.5,34 A4.5,4.5 0 0 0 67.5,34 L77.5,34 A6.5,6.5 0 0 1 84,40.5 L84,67.5 A6.5,6.5 0 0 1 77.5,74 L67.5,74 A4.5,4.5 0 0 0 58.5,74 L30.5,74 A6.5,6.5 0 0 1 24,67.5 L24,40.5 A6.5,6.5 0 0 1 30.5,34 Z M60.5,44.4 A2.5,2.5 0 0 1 65.5,44.4 L65.5,45.8 A2.5,2.5 0 0 1 60.5,45.8 Z M60.5,53.3 A2.5,2.5 0 0 1 65.5,53.3 L65.5,54.699999999999996 A2.5,2.5 0 0 1 60.5,54.699999999999996 Z M60.5,62.199999999999996 A2.5,2.5 0 0 1 65.5,62.199999999999996 L65.5,63.599999999999994 A2.5,2.5 0 0 1 60.5,63.599999999999994 Z"
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd" />
         </group>
     </group>
 </vector>

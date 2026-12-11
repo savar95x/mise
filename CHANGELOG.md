@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.66.0] - 2026-12-11
+- New app icon: the ticket has smaller notches (it no longer reads as a camera) and a dashed tear line, on a calmer
+  coral-red tile instead of the coral-to-pink gradient. Your launcher may take a moment, or a restart, to show it.
+
 ## [0.65.0] - 2026-12-11
 - Tab bar: the open tab's label is bold, and the dot is now a short, thin coral line sitting low near the bar's bottom
   edge (like the mark under open apps in the macOS Dock). It still slides when you switch.
