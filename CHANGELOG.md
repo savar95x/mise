@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.62.0] - 2026-12-11
+**Closing a film, not filling in a form.**
+- Logging tonight's film opens on the film and your voice: its title large, "Today" under it (tap to change the
+  date), then Talk about it. Logs from memory, other days and edits look as before.
+- After saving, a quiet closing page: the poster, which film of the year this is, your score and where it sits among
+  what you've seen ("Between Dunkirk 8.5 and Sinners 8.8"), a line you kept, and for a rewatch, what you said last time.
+- Sharing the story is a choice there (Share story) instead of a pop-up. Logs from memory still open it as before.
+
 ## [0.61.0] - 2026-12-11
 **Nothing gets lost by accident, and fewer things to tap.**
 - Deleting a memo can be undone. Memos you just recorded stay safe until you save, so "Discard" really does bring

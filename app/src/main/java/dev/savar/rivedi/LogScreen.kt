@@ -320,9 +320,12 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             linesBefore.filter { b -> kept.none { it.id == b.id } }.forEach { Store.deleteLine(titleId, it.id) }
             kept.filter { it !in linesBefore }.forEach { Store.saveLine(titleId, it) }
             Drive.syncSoon(ctx)
-            if (existing == null && !draft.watching) nav.storyFor = draft.id
+            // No banner: the entry is right there on the page you land on. A new log (0.62) closes on a quiet ending
+            // page over the title page, where sharing the story is a choice; a backfill opens its story card as before.
+            val closing = existing == null && !draft.watching && !draft.backfill
+            if (existing == null && !draft.watching && !closing) nav.storyFor = draft.id
             nav.afterSave(titleId)
-            // No banner: the entry is right there on the page you land on (and a new log opens its story card).
+            if (closing) nav.open(Route.Closing(draft.id))
         } else {
             recordedHere.forEach { Store.memoFile(ctx, it).delete() }
             nav.back()
@@ -347,9 +350,13 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            // Tonight's film, logged tonight (0.62): no form at the top, just the film and the day, so the first thing
+            // is your voice. A date that isn't today (or From memory, Still watching, Edit) brings the full group back.
+            val quiet = existing == null && draft.dated && draft.day == LocalDate.now().toEpochDay() && !draft.backfill && !draft.watching
+            if (quiet) QuietHeader(t) { datePicker = true }
             // What and when.
             Group(color = veil) {
-                item {
+                if (!quiet) item {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Poster(t, 44.dp, corner = 8.dp, showName = false)
                         Spacer(Modifier.width(16.dp))
@@ -359,8 +366,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         }
                     }
                 }
-                item { NavRow(Icons.Rounded.CalendarMonth, if (draft.watching) "Started" else "Watched", Fmt.watched(draft)) { datePicker = true } }
-                if (!draft.watching) {
+                if (!quiet) item { NavRow(Icons.Rounded.CalendarMonth, if (draft.watching) "Started" else "Watched", Fmt.watched(draft)) { datePicker = true } }
+                if (!draft.watching && !quiet) {
                     item {
                         // Kept apart in analysis: scores given from memory aren't the same as scores given that night.
                         SwitchRow("From memory", draft.backfill, icon = Icons.Rounded.History) { on ->
@@ -1352,3 +1359,199 @@ private fun FadeInText(text: String, color: Color) {
     )
 }
 
+
+/**
+ * The top of a fresh log for tonight's film (0.62): the title large in the serif, and one muted line, the year and
+ * "Today", which opens the date page. No poster row, no date row, no From memory: the film, then your voice.
+ */
+@Composable
+private fun QuietHeader(t: Title, onDate: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Text(
+            t.name,
+            style = MaterialTheme.typography.displaySmall.copy(fontFamily = QuoteFont),
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Fmt.years(t)?.let { Text("$it  ·  ", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant) }
+            Text(
+                "Today",
+                style = MaterialTheme.typography.bodyLarge.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+                color = scheme.onSurface,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onDate).padding(vertical = 6.dp, horizontal = 2.dp),
+            )
+        }
+    }
+}
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st. */
+internal fun ordinal(n: Int): String = n.toString() + when {
+    n % 100 in 11..13 -> "th"
+    n % 10 == 1 -> "st"
+    n % 10 == 2 -> "nd"
+    n % 10 == 3 -> "rd"
+    else -> "th"
+}
+
+/**
+ * Where a score sits among your other films on the same score: "Between Dunkirk 8.5 and Sinners 8.8", "Just above
+ * Dunkirk 8.5", "Just below Sinners 8.8", or null with nothing to compare. Below is the nearest lower score, above
+ * the nearest at or over it (a tie reads as just under its equal); between equals, the more recent watch.
+ */
+internal fun placing(ladder: Ladder, score: Int): String? {
+    val all = ladder.near(score, ladder.size)
+    val below = all.filter { it.score < score }.maxWithOrNull(compareBy<Ladder.Rung> { it.score }.thenBy { it.day })
+    val above = all.filter { it.score >= score }.minWithOrNull(compareBy<Ladder.Rung> { it.score }.thenByDescending { it.day })
+    fun r(x: Ladder.Rung) = "${x.name} ${Scores.text(x.score)}"
+    return when {
+        below != null && above != null -> "Between ${r(below)} and ${r(above)}"
+        below != null -> "Just above ${r(below)}"
+        above != null -> "Just below ${r(above)}"
+        else -> null
+    }
+}
+
+/**
+ * The ending (0.62): after logging a new watch (not still watching, not from memory), a quiet page over the title
+ * page instead of a form closing or a share prompt. The film's glow at the top, the poster and title, the day and
+ * which film of the year this is, your score and where it sits among the films you've rated, one line in your own
+ * words (a line you liked, else your story line; never Thoughts), and for a rewatch, what you said last time. Then
+ * Done, or Share story, which opens the story card on the title page. Nothing from outside: no IMDb, critics,
+ * trailer, streaming or watchlist. Each part fades up in turn; a part with nothing to show is left out.
+ */
+@Composable
+fun ClosingScreen(watchId: String) {
+    val nav = LocalNav.current
+    val w = Store.watch(watchId)
+    val t = w?.let { Store.title(it.titleId) }
+    if (w == null || t == null) {
+        LaunchedEffect(Unit) { nav.back() }
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    val settings = Store.settings
+    val headline = settings.headline
+    val score = settings.headlineOf(w)
+    val placed = remember(watchId) {
+        if (headline == null || score == null) null
+        else placing(Ladder.of(headline.id, Store.watches, Store.titles, except = w.id), score)
+    }
+    val kind = if (t.kind == Kind.TV) "show" else "film"
+    val dayLine = remember(watchId) {
+        val day = if (w.dated) java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale.getDefault()).format(w.date) else Fmt.watched(w)
+        // The same count as the Diary's year line, this watch included.
+        val n = w.year?.let { Store.countThisYear(t.kind, it) } ?: 0
+        listOfNotNull(day, if (n > 0) "your ${ordinal(n)} $kind of ${w.year}" else null).joinToString("  ·  ")
+    }
+    val quote = remember(watchId) {
+        t.lines.firstOrNull { it.watchId == w.id && it.text.isNotBlank() }?.text?.trim() ?: w.line.trim().takeIf { it.isNotEmpty() }
+    }
+    // Last time: the latest finished watch of this title before this one.
+    val last = remember(watchId) {
+        Store.watchesOf(t.id).firstOrNull { it.id != w.id && !it.watching && (it.day < w.day || (it.day == w.day && it.createdAt < w.createdAt)) }
+    }
+    val glow = rememberGlow(t)
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize().background(scheme.surface)) {
+        Box(Modifier.fillMaxSize().scrollingGlow(glow, scroll))
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 28.dp).padding(top = 48.dp, bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                var step = 0
+                FadeUp(step++) { Poster(t, 150.dp, corner = 12.dp, showName = false) }
+                FadeUp(step++) {
+                    Text(
+                        t.name,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontFamily = QuoteFont),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 24.dp),
+                    )
+                }
+                if (dayLine.isNotBlank()) FadeUp(step++) {
+                    Text(
+                        dayLine,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                if (score != null) FadeUp(step++) {
+                    Column(Modifier.padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(Scores.text(score), style = MaterialTheme.typography.displayMedium, color = Accent.text)
+                        placed?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
+                if (quote != null) FadeUp(step++) {
+                    Text(
+                        "“$quote”",
+                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 32.dp),
+                    )
+                }
+                if (last != null) FadeUp(step++) {
+                    Surface(
+                        color = scheme.surfaceContainer,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                    ) {
+                        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+                            val day = if (last.dated) java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.getDefault()).format(last.date) else Fmt.watched(last)
+                            val was = settings.headlineOf(last)?.let(Scores::text)
+                            Text(
+                                listOfNotNull("Last time", day, was).joinToString("  ·  "),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = scheme.onSurfaceVariant,
+                            )
+                            if (last.thoughts.isNotBlank()) {
+                                Text(
+                                    last.thoughts.trim(),
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont),
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            FadeUp(step = 7) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { nav.storyFor = w.id; nav.back() },
+                        modifier = Modifier.weight(1f).height(56.dp),
+                    ) { Text("Share story") }
+                    Button(onClick = { nav.back() }, modifier = Modifier.weight(1f).height(56.dp)) { Text("Done") }
+                }
+            }
+        }
+    }
+}
+
+/** Fades and drifts up into place, [step] × 60 ms after the page opens: calm, nothing bouncy. */
+@Composable
+private fun FadeUp(step: Int, content: @Composable () -> Unit) {
+    val a = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(120L + step * 60L)
+        a.animateTo(1f, androidx.compose.animation.core.tween(480, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 16.dp.toPx() }) { content() }
+}

@@ -254,6 +254,8 @@ sealed interface Route {
     data class InsightDetail(val id: String, val span: Span) : Route
     /** Your year in film, the shareable card (0.46). */
     data class YearCard(val year: Int) : Route
+    /** The ending after logging a new watch (0.62): over its title page; Done or Back returns there. */
+    data class Closing(val watchId: String) : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -277,7 +279,10 @@ class Nav(
         if (stack.lastOrNull() != Route.TitlePage(titleId)) { forward = true; stack += Route.TitlePage(titleId) }
     }
 
-    /** A watch just logged: its title page opens the story sheet once it's on screen. */
+    /**
+     * A watch whose story card the title page should open once it's on screen: a backfill just logged, or Share story
+     * on the ending page (0.62; new logs no longer open it by themselves).
+     */
     var storyFor by mutableStateOf<String?>(null)
 
     fun toast(msg: String) { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
@@ -431,6 +436,7 @@ fun RivediRoot(
                                 Route.Tonight -> ExploreScreen()
                                 is Route.InsightDetail -> InsightPage(r.id, r.span)
                                 is Route.YearCard -> YearCardPage(r.year)
+                                is Route.Closing -> ClosingScreen(r.watchId)
                                 Route.FontPage -> FontPage()
                                 Route.LanguagePage -> LanguagePage()
                             }

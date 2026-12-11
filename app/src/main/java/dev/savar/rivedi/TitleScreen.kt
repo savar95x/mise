@@ -152,7 +152,8 @@ fun TitleScreen(id: String, from: String? = null) {
     var link by remember { mutableStateOf(false) }
     val linkScope = rememberCoroutineScope()
 
-    // Just logged: offer the story card once the page has settled in.
+    // Asked for (Share story on the ending page, 0.62) or a backfill just logged: the story card once the page has
+    // settled in. New logs go through the ending page and never open it by themselves.
     LaunchedEffect(nav.storyFor) {
         val sid = nav.storyFor ?: return@LaunchedEffect
         delay(420)

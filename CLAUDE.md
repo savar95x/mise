@@ -57,7 +57,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | `Drive.kt` | All sync, in the user's own Google Drive app folder: Google Identity `AuthorizationClient` (scope `drive.appdata` + `email`, non-sensitive) and plain Drive REST v3. One JSON file per title/watch (`title-<id>.json`, `watch-<id>.json`, `appProperties.u` = updatedAt) beside the memo audio files; local index `files/drive-index.json` (ids, u, cursor), incremental `modifiedTime >` listings, a full listing daily (dedupe, orphan memos older than a week). Pull newer → `Store.merge`, push newer, then audio. Other phones download a memo on first play (`fetch`). Needs the Cloud setup below. |
 | `Backup.kt` | Zip export/import of journal.json + memos (merge on import). |
 | `Export.kt`, `Ladder.kt` | Export for analysis: one flat JSON via the file picker, schema in `docs/export-schema.md` (bump `Export.SCHEMA` on breaking changes). `Ladder`: the "nearest films on this score" line under each slider (sorted once, binary search). Analytics UI: Rewind's insights (0.45). |
-| `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette, three `StoryTemplate`s (Poster, Ticket, Placard), all clear of Instagram's top bar and reply bar; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Rivedi. Opens by itself after a new log (`Nav.storyFor`) and from the title page's Story button: the card is the app's reason to exist, keep it discoverable and beautiful. |
+| `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette, three `StoryTemplate`s (Poster, Ticket, Placard), all clear of Instagram's top bar and reply bar; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Rivedi. Opens from the title page's Story button, from Share story on the ending page (0.62, `Nav.storyFor`) and by itself after a backfill: the card is the app's reason to exist, keep it discoverable and beautiful. |
 | `LogScreen.kt` (layers) | **Three layers (0.40, the owner's spec):** quick (title/date group, Talk about it, the score(s)), "If you like" (Thoughts, State of mind, lines, Why this score, story line), then Advanced (Going in, How you watched, What it asks of you) only when `settings.advanced` or the watch has data there. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
@@ -71,7 +71,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with deep notches on a warm gradient tile, coral `#FF7A59` → magenta-red `#D6336C` (0.55; the flat deep coral of 0.53 looked muted and too close to Claude's clay), no play, no perforation; see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`PICK` = the chosen gradient; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.61)
+## Screens today (0.62)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -211,7 +211,15 @@ already has a transcript replaces only that transcript, never Thoughts. `MemoChi
 Edit; Clear under the slider, with Undo). Going in / How you watched / What it asks of you are three summary rows
 (`AdvancedSection`) opening a page *inside* LogScreen (an `AnimatedContent` overlay with its own `BackHandler`, not a
 `Route`, so the draft stays). Only Thoughts is always a field; State of mind, lines, Why and Story line are "+" chips
-(`OptField`) until they hold text, and fold back when left empty (a deleted line gets Undo). `Brand` (Waves.kt) is the story cards' palette
+(`OptField`) until they hold text, and fold back when left empty (a deleted line gets Undo).
+**Closure (0.62):** a new log for today (not From memory, not Still watching) opens on `QuietHeader` (serif title,
+"year · Today", Today opens the date page) instead of the poster/date/From memory group; any other date brings the
+group back. Saving such a log lands on the title page and pushes `Route.Closing` (`ClosingScreen` in LogScreen.kt):
+glow, poster, serif title, "Friday, 11 December · your 41st film of 2026" (`Store.countThisYear`, as the Diary),
+headline score large in coral with `placing()` ("Between … and …" from `Ladder`), one of your own lines (a line you
+liked, else the story line, never Thoughts), "Last time" for a rewatch; Done / Share story (sets `nav.storyFor` and
+goes back). Staggered `FadeUp`s, 60 ms apart. Never IMDb, critics, trailer, streaming or watchlist actions there.
+New logs no longer open the story by themselves; backfills still do (`nav.storyFor`). `Brand` (Waves.kt) is the story cards' palette
 (coral, cream, ink) for these moments.
 
 ## Google Drive setup (owner's Google Cloud project, one time)
