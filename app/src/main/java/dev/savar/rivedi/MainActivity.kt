@@ -36,6 +36,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -95,23 +98,35 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 }
 
 /**
- * The tab bar (0.50): Rivedi's own, not Material's pill. Three plain labels on the page's ink (paper in light), a thin
- * line above, and a small coral dot under the open tab that slides between them. Taps still ripple; each tab reads
- * as a selectable tab to TalkBack.
+ * The tab bar (0.50, 0.51): Rivedi's own, not Material's pill. Three plain labels on the page's ink (paper in light),
+ * a thin line above. The open tab's label is full strength, the others half; under the open one a short coral line,
+ * as wide as its label, slides to the next tab on a soft spring. Taps still ripple; each tab reads as a selectable
+ * tab to TalkBack.
  */
 @Composable
 internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Where each label sits, measured, so the line matches the label's own width.
+    val spots = remember { androidx.compose.runtime.mutableStateMapOf<Tab, Pair<Float, Float>>() }
+    val at = spots[tab]
+    val lineX = remember { androidx.compose.animation.core.Animatable(0f) }
+    val lineW = remember { androidx.compose.animation.core.Animatable(0f) }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(at) {
+        val (x, w) = at ?: return@LaunchedEffect
+        if (!placed) { lineX.snapTo(x); lineW.snapTo(w); placed = true; return@LaunchedEffect }
+        val soft = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.78f, stiffness = 380f)
+        launch { lineX.animateTo(x, soft) }
+        lineW.animateTo(w, soft)
+    }
     Column(Modifier.fillMaxWidth().background(scheme.surface).navigationBarsPadding()) {
         androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp)) {
-            val cell = maxWidth / Tab.entries.size
-            val dotX by androidx.compose.animation.core.animateDpAsState(cell * tab.ordinal + cell / 2 - 2.5.dp, motion.defaultSpatialSpec(), label = "dot")
+        Box(Modifier.fillMaxWidth().height(56.dp)) {
             Row(Modifier.fillMaxSize().selectableGroup()) {
                 Tab.entries.forEach { t ->
                     val on = t == tab
-                    val color by androidx.compose.animation.animateColorAsState(if (on) scheme.onSurface else scheme.onSurfaceVariant, label = "tab")
+                    val fade by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.5f, tween(220), label = "tab")
                     Box(
                         Modifier.weight(1f).fillMaxHeight()
                             .selectable(selected = on, onClick = { onTab(t) }, role = androidx.compose.ui.semantics.Role.Tab),
@@ -120,14 +135,25 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
                         Text(
                             t.label,
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = color,
-                            modifier = Modifier.padding(bottom = 6.dp),
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                            color = scheme.onSurface.copy(alpha = fade),
+                            modifier = Modifier.onGloballyPositioned { c ->
+                                val x = c.positionInParent().x + (c.parentLayoutCoordinates?.positionInParent()?.x ?: 0f)
+                                spots[t] = x to c.size.width.toFloat()
+                            },
                         )
                     }
                 }
             }
-            Box(Modifier.offset(x = dotX, y = 40.dp).size(5.dp).clip(CircleShape).background(Brand.Coral))
+            if (placed) {
+                Box(
+                    Modifier
+                        .offset { androidx.compose.ui.unit.IntOffset(lineX.value.toInt(), 42.dp.roundToPx()) }
+                        .size(with(density) { lineW.value.toDp() }, 2.5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Brand.Coral),
+                )
+            }
         }
     }
 }
@@ -278,11 +304,15 @@ fun RivediRoot(
                         bottomBar = { TabBar(tab) { tab = it } },
                     ) { padding ->
                         Box(Modifier.fillMaxSize().padding(padding)) {
+                            // Each tab keeps its own saved state (0.51), so switching tabs and back lands where you were.
+                            val tabSaved = rememberSaveableStateHolder()
                             AnimatedContent(tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
-                                when (t) {
-                                    Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })
-                                    Tab.WATCHLIST -> WatchlistScreen(onAdd = { search = SearchFor.WATCHLIST }, onPast = { search = SearchFor.PAST })
-                                    Tab.REWIND -> RewindScreen(onPast = { search = SearchFor.PAST })
+                                tabSaved.SaveableStateProvider(t.name) {
+                                    when (t) {
+                                        Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })
+                                        Tab.WATCHLIST -> WatchlistScreen(onAdd = { search = SearchFor.WATCHLIST }, onPast = { search = SearchFor.PAST })
+                                        Tab.REWIND -> RewindScreen(onPast = { search = SearchFor.PAST })
+                                    }
                                 }
                             }
                         }

@@ -519,6 +519,12 @@ object Player {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var ticker: Job? = null
 
+    /** What plays after the current memo, for "Play all" (0.51). Emptied by any other play or stop. */
+    private var queue: List<Memo> = emptyList()
+    /** The memos "Play all" was started on (the first of them identifies the set), or null. */
+    var playingAll by mutableStateOf<String?>(null)
+        private set
+
     /** Plays [memo]; on the loaded memo, pauses or resumes. */
     fun toggle(ctx: Context, memo: Memo) {
         val cur = mp
@@ -528,13 +534,41 @@ object Player {
             return
         }
         stop()
+        start(ctx.applicationContext, memo)
+    }
+
+    /** Plays [memos] one after another, from the first that's on this phone (0.51). On the set already playing: pause or resume. */
+    fun playAll(ctx: Context, memos: List<Memo>) {
+        val here = memos.filter { Store.memoFile(ctx, it).exists() }
+        if (here.isEmpty()) return
+        val cur = mp
+        if (playingAll == here.first().file && cur != null) {
+            if (cur.isPlaying) cur.pause() else cur.start()
+            paused = !cur.isPlaying
+            return
+        }
+        stop()
+        playingAll = here.first().file
+        queue = here.drop(1)
+        start(ctx.applicationContext, here.first())
+    }
+
+    private fun next(ctx: Context) {
+        val n = queue.firstOrNull()
+        if (n == null) { stop(); return }
+        queue = queue.drop(1)
+        release()
+        start(ctx, n)
+    }
+
+    private fun start(ctx: Context, memo: Memo) {
         val f = Store.memoFile(ctx, memo)
         if (!f.exists()) return
         val p = runCatching {
             MediaPlayer().apply {
                 setDataSource(f.absolutePath)
                 prepare()
-                setOnCompletionListener { stop() }
+                setOnCompletionListener { next(ctx) }
                 start()
             }
         }.getOrNull() ?: return
@@ -564,6 +598,12 @@ object Player {
     fun skip(deltaMs: Int) = seek((positionMs + deltaMs).toFloat() / durationMs)
 
     fun stop() {
+        queue = emptyList()
+        playingAll = null
+        release()
+    }
+
+    private fun release() {
         ticker?.cancel()
         ticker = null
         mp?.let { runCatching { it.stop() }; it.release() }

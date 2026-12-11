@@ -73,10 +73,17 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -695,14 +702,17 @@ internal fun <T> ViewChoice(options: List<T>, selected: T, label: (T) -> String,
  */
 @Composable
 internal fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifier = Modifier) {
-    val scope = rememberCoroutineScope()
+    // 0.51, smoother: the thumb follows the list continuously (item and offset, not whole items), fades in and out
+    // gently, picks up where it is when you grab it (no jump to the finger), and the list follows the drag through one
+    // conflated scroll, so it never queues up behind the finger. The bubble fades, keeps a steady width, and rides with
+    // the thumb.
     var dragging by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
     val scrolling = state.isScrollInProgress
     LaunchedEffect(scrolling, dragging) {
-        if (scrolling || dragging) shown = true else { delay(1400); shown = false }
+        if (scrolling || dragging) shown = true else { delay(1200); shown = false }
     }
-    val alpha by animateFloatAsState(if (shown) 1f else 0f, label = "thumb")
+    val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 180 else 520), label = "thumb")
     val info = state.layoutInfo
     val total = info.totalItemsCount
     val visible = info.visibleItemsInfo.size
@@ -711,55 +721,83 @@ internal fun FastScroller(state: LazyListState, label: (Int) -> String?, modifie
     val density = LocalDensity.current
     val thumbPx = with(density) { 48.dp.toPx() }
     val latestLabel = rememberUpdatedState(label)
+    // Where the list is, as a fraction of the way down: the first item plus how far into it.
+    val at by remember(state) {
+        derivedStateOf {
+            val i = state.layoutInfo
+            val n = (i.totalItemsCount - i.visibleItemsInfo.size).coerceAtLeast(1)
+            val first = i.visibleItemsInfo.firstOrNull()
+            val into = if (first != null && first.size > 0) (-first.offset).toFloat() / first.size else 0f
+            ((state.firstVisibleItemIndex + into.coerceIn(0f, 1f)) / n).coerceIn(0f, 1f)
+        }
+    }
+    var held by remember { mutableStateOf(0f) }
+    // The drag sets where to go; one coroutine scrolls there, always to the latest target.
+    LaunchedEffect(state) {
+        snapshotFlow { if (dragging) held else null }.collect { f ->
+            if (f == null) return@collect
+            val i = state.layoutInfo
+            val n = (i.totalItemsCount - i.visibleItemsInfo.size).coerceAtLeast(0)
+            val exact = f * n
+            val index = kotlin.math.floor(exact).toInt().coerceIn(0, maxOf(0, i.totalItemsCount - 1))
+            val avg = i.visibleItemsInfo.map { it.size }.average().takeIf { !it.isNaN() } ?: 0.0
+            state.scrollToItem(index, ((exact - index) * avg).toInt())
+        }
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val range = (constraints.maxHeight - thumbPx).coerceAtLeast(1f)
-        var held by remember { mutableStateOf(0f) }
-        val fraction = if (dragging) held else (state.firstVisibleItemIndex.toFloat() / span).coerceIn(0f, 1f)
-        val y = (fraction * range).toInt()
-        val latestSpan = rememberUpdatedState(span)
         val latestRange = rememberUpdatedState(range)
-        // The bubble: only while dragging, level with the thumb.
-        val text = if (dragging) latestLabel.value(state.firstVisibleItemIndex) else null
-        if (text != null) {
+        val fraction = if (dragging) held else at
+        val y = (fraction * range).toInt()
+        val bubble by animateFloatAsState(if (dragging) 1f else 0f, tween(if (dragging) 120 else 260), label = "bubble")
+        val text = latestLabel.value(state.firstVisibleItemIndex)
+        if (bubble > 0f && text != null) {
             Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 24.dp, bottomEnd = 6.dp),
-                shadowElevation = 2.dp,
-                modifier = Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (y - with(density) { 8.dp.toPx() }).toInt().coerceAtLeast(0)) }.padding(end = 32.dp),
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .offset { IntOffset(0, (y - with(density) { 8.dp.toPx() }).toInt().coerceAtLeast(0)) }
+                    .padding(end = 32.dp)
+                    .graphicsLayer { this.alpha = bubble; translationX = (1f - bubble) * 16.dp.toPx() }
+                    .widthIn(min = 96.dp),
             ) {
                 Text(
                     text,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     maxLines = 1,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                 )
             }
         }
         Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().width(28.dp)) {
+            val wide by animateDpAsState(if (dragging) 8.dp else 4.dp, label = "thumbWidth")
             Box(
                 Modifier.align(Alignment.TopEnd)
                     .offset { IntOffset(0, y) }
                     .padding(end = 3.dp)
-                    .width(if (dragging) 8.dp else 4.dp)
+                    .width(wide)
                     .height(48.dp)
                     .graphicsLayer { this.alpha = alpha }
-                    .background(if (dragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), CircleShape),
+                    .background(if (dragging) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), CircleShape),
             )
             if (shown) {
                 Box(
                     Modifier.fillMaxSize().pointerInput(Unit) {
-                        fun go(f: Float) {
-                            held = f.coerceIn(0f, 1f)
-                            scope.launch { state.scrollToItem(kotlin.math.round(held * latestSpan.value).toInt()) }
-                        }
                         detectVerticalDragGestures(
-                            onDragStart = { o -> dragging = true; go((o.y - thumbPx / 2) / latestRange.value) },
+                            onDragStart = { o ->
+                                // Grabbing the thumb keeps it where it is; touching elsewhere on the strip goes there.
+                                val thumbTop = at * latestRange.value
+                                held = if (o.y in (thumbTop - 24.dp.toPx())..(thumbTop + thumbPx + 24.dp.toPx())) at
+                                else ((o.y - thumbPx / 2) / latestRange.value).coerceIn(0f, 1f)
+                                dragging = true
+                            },
                             onDragEnd = { dragging = false },
                             onDragCancel = { dragging = false },
                         ) { change, dy ->
                             change.consume()
-                            go(held + dy / latestRange.value)
+                            held = (held + dy / latestRange.value).coerceIn(0f, 1f)
                         }
                     },
                 )
@@ -836,5 +874,48 @@ internal class Indexer(val scope: LazyListScope, val marks: Marks = Marks()) {
     fun <T> rows(items: List<T>, key: (T) -> Any, row: @Composable (T) -> Unit) {
         items.forEach { t -> scope.item(key = key(t)) { row(t) } }
         count += items.size
+    }
+}
+
+/**
+ * The Diary's and the Watchlist's list manners (0.51). A new sort, direction or view starts at the top. Starting a
+ * search remembers where you were; clearing it puts you back there. Back with a search on: the keyboard goes first
+ * (the system does that), then Back clears the search and restores the list, and only then navigates as usual.
+ */
+@Composable
+internal fun ListManners(list: androidx.compose.foundation.lazy.LazyListState, order: String, query: String, clear: () -> Unit) {
+    var lastOrder by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(order) }
+    LaunchedEffect(order) {
+        if (order != lastOrder) {
+            lastOrder = order
+            list.scrollToItem(0)
+        }
+    }
+    var savedIndex by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(-1) }
+    var savedOffset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    val searching = query.isNotBlank()
+    var was by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(searching) }
+    LaunchedEffect(searching) {
+        if (searching == was) return@LaunchedEffect
+        was = searching
+        if (searching) {
+            savedIndex = list.firstVisibleItemIndex
+            savedOffset = list.firstVisibleItemScrollOffset
+            list.scrollToItem(0)
+        } else if (savedIndex >= 0) {
+            val to = savedIndex
+            val off = savedOffset
+            savedIndex = -1
+            // The full list may come back a frame later (the Diary filters off the main thread).
+            kotlinx.coroutines.withTimeoutOrNull(1500) {
+                androidx.compose.runtime.snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > to }
+            }
+            list.scrollToItem(to, off)
+        }
+    }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    androidx.activity.compose.BackHandler(enabled = searching) {
+        focus.clearFocus()
+        clear()
     }
 }

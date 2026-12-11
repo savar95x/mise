@@ -756,6 +756,10 @@ class ModelTest {
         // The year pill flips; the others just pick.
         assertEquals(ListSort.YEAR_NEW, nextListSort(ListSort.ADDED_NEW, 2))
         assertEquals(ListSort.YEAR_OLD, nextListSort(ListSort.YEAR_NEW, 2))
+        // 0.51: Recently added flips to Oldest added and back; another pill leaves the direction.
+        assertEquals(ListSort.ADDED_OLD, nextListSort(ListSort.ADDED_NEW, 0))
+        assertEquals(ListSort.ADDED_NEW, nextListSort(ListSort.ADDED_OLD, 0))
+        assertEquals(ListSort.ADDED_NEW, nextListSort(ListSort.IMDB, 0))
         assertEquals(ListSort.YEAR_NEW, nextListSort(ListSort.YEAR_OLD, 2))
         assertEquals(ListSort.IMDB, nextListSort(ListSort.YEAR_OLD, 1))
     }
@@ -1078,6 +1082,14 @@ class ModelTest {
         val b = listOf(androidx.compose.ui.graphics.Color.Blue)
         assertEquals(androidx.compose.ui.graphics.Color.Red, mixGlow(a, b, 0f).first)
         assertEquals(androidx.compose.ui.graphics.Color.Blue, mixGlow(a, b, 1f).first)
+    }
+
+    /** 0.51: Tonight's glow is taken from page and offset apart, never "page + offset" as a Float. */
+    @Test fun glowSpotKeepsPrecision() {
+        val big = Int.MAX_VALUE / 2
+        assertEquals(big to 0.25f, glowSpot(big, 0.25f))
+        assertEquals((big - 1) to 0.75f, glowSpot(big, -0.25f))
+        assertEquals(3 to 0f, glowSpot(3, 0f))
     }
 }
 

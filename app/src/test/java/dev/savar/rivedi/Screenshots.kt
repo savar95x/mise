@@ -68,6 +68,41 @@ class Screenshots {
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** A long watch entry with seven memos (0.51's watch card), light and dark, and scrolled (the top bar). */
+    private fun longWatch() {
+        Fixtures.seed()
+        val w = Store.watch("w1")!!
+        Store.saveWatch(
+            w.copy(
+                thoughts = "Third time and the docking scene still wrecks me. The organ does half the work. People who say the " +
+                    "love speech ruins it are watching for the plot, not the film. What stays is Cooper watching the messages, " +
+                    "twenty-three years in a minute, and how little the film explains it. The tesseract is the one part I'd cut. " +
+                    "Still the best thing to see on the biggest screen you can find.",
+                memos = (1..7).map { Memo("long$it.m4a", 38_000L + it * 7_000, 1_765_300_000_000 + it * 3_600_000L, wave = demoWave(it)) },
+            ),
+        )
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
+    fun titleLongWatch() { longWatch(); shot("title_long_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
+    fun titleLongWatchLight() { longWatch(); shot("title_long_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
+
+    @Test fun titleScrolled() { longWatch(); shotScrolledBack("title_scrolled_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
+
+    @Test fun titleScrolledLight() { longWatch(); shotScrolledBack("title_scrolled_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun bigTonightLight() {
+        big()
+        shot("big_tonight_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.Tonight) }
+        done()
+    }
+
     /** The search bar back after scrolling up (0.43: its padding under the collapsed bar). */
     @Test fun bigDiaryScrolledBack() { big(); shotScrolledBack("big_diary_scrolled_back_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 

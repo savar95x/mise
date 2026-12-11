@@ -2,6 +2,9 @@ package dev.savar.rivedi
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -284,6 +287,63 @@ fun MemoPlayers(memos: List<Memo>) {
         memos.forEachIndexed { i, m ->
             MemoPlayer(m, listOfNotNull("${i + 1}".takeIf { memos.size > 1 }, Waves.day(m).ifBlank { null }).joinToString(" · ").ifBlank { null })
         }
+    }
+}
+
+/**
+ * A watch's memos as one row (0.51): "7 memos · 6:23" with Play all (one after another, from the first on this phone);
+ * tap the row for the list of players. While one of them plays, its waveform shows under the row with the played part
+ * in coral, so the folded row still shows where you are. A single memo is just its player.
+ */
+@Composable
+fun MemoStack(memos: List<Memo>) {
+    if (memos.size == 1) { MemoPlayer(memos[0], Waves.day(memos[0]).ifBlank { null }); return }
+    val ctx = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    var open by remember(memos.map { it.file }) { mutableStateOf(false) }
+    val files = memos.map { it.file }
+    val loaded = memos.indexOfFirst { it.file == Player.playing }
+    val all = Player.playingAll != null && Player.playingAll in files
+    val total = memos.sumOf { it.durationMs }
+    Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(onClick = { open = !open }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val playing = all && !Player.paused
+                    Surface(
+                        onClick = { Player.playAll(ctx, memos) },
+                        shape = CircleShape,
+                        color = if (all) Brand.Coral else scheme.surfaceContainerHighest,
+                        contentColor = if (all) Brand.Ink else scheme.onSurface,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play all", Modifier.size(22.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("${memos.size} memos · ${Fmt.duration(total)}", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (loaded >= 0) "Playing ${loaded + 1} of ${memos.size}" else "Play all",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "memos")
+                    Icon(
+                        Icons.Rounded.ExpandMore, if (open) "Hide memos" else "Show memos",
+                        Modifier.size(22.dp).graphicsLayer { rotationZ = turn }, tint = scheme.onSurfaceVariant,
+                    )
+                }
+                // Folded, the one playing still shows how far it's got.
+                if (!open && loaded >= 0) {
+                    val wave = rememberWave(memos[loaded])
+                    WaveBars(wave, progress = Player.progress, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp).height(24.dp))
+                }
+            }
+        }
+        if (open) MemoPlayers(memos)
     }
 }
 

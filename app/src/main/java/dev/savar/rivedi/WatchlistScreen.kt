@@ -85,6 +85,8 @@ import kotlin.random.Random
 enum class ListSort(val label: String, val short: String) {
     ADDED_NEW("Recently added", "Recent"),
     IMDB("Top rated", "Top rated"),
+    // 0.51: tapping Recently added again flips it, as the year does.
+    ADDED_OLD("Oldest added", "Oldest added"),
     YEAR_NEW("Newest first", "Newest"),
     YEAR_OLD("Oldest first", "Oldest"),
 }
@@ -92,8 +94,10 @@ enum class ListSort(val label: String, val short: String) {
 /** The three sorts the panel shows; the year pill flips direction when tapped again. */
 internal val LIST_SORTS = listOf(ListSort.ADDED_NEW, ListSort.IMDB, ListSort.YEAR_NEW)
 
-/** Tapping sort pill [i]: the year pill flips newest/oldest when it's already the sort. */
+/** Tapping sort pill [i]: the added and year pills flip direction when they're already the sort. */
 internal fun nextListSort(current: ListSort, i: Int): ListSort = when {
+    i == 0 && current == ListSort.ADDED_NEW -> ListSort.ADDED_OLD
+    i == 0 && current == ListSort.ADDED_OLD -> ListSort.ADDED_NEW
     i == 2 && current == ListSort.YEAR_NEW -> ListSort.YEAR_OLD
     i == 2 && current == ListSort.YEAR_OLD -> ListSort.YEAR_NEW
     else -> LIST_SORTS[i]
@@ -167,6 +171,7 @@ internal fun sorted(titles: List<Title>, sort: ListSort): List<Title> {
     val byName = titles.sortedByName { it.name }
     return when (sort) {
         ListSort.ADDED_NEW -> titles.sortedByDescending { it.watchlistAt ?: 0 }
+        ListSort.ADDED_OLD -> titles.sortedBy { it.watchlistAt ?: 0 }
         ListSort.YEAR_NEW -> byName.sortedByDescending { it.year ?: Int.MIN_VALUE }
         ListSort.YEAR_OLD -> byName.sortedBy { it.year ?: Int.MAX_VALUE }
         ListSort.IMDB -> byName.sortedByDescending { Critics.imdb(it) ?: -1.0 }
@@ -177,7 +182,7 @@ private fun grouped(titles: List<Title>, sort: ListSort, today: LocalDate): List
     if (titles.isEmpty()) return emptyList()
     val list = sorted(titles, sort)
     val key: ((Title) -> String)? = when (sort) {
-        ListSort.ADDED_NEW -> { t -> monthHeading(t.watchlistAt, today) }
+        ListSort.ADDED_NEW, ListSort.ADDED_OLD -> { t -> monthHeading(t.watchlistAt, today) }
         ListSort.YEAR_NEW, ListSort.YEAR_OLD -> { t -> decade(t.year) ?: "Year unknown" }
         else -> null
     }
@@ -235,6 +240,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberLazyListState()
                 val marks = remember { MarksRef() }
+                ListManners(list, "${sort.name}/${view.name}", query) { WatchlistPrefs.query = "" }
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = list,
@@ -325,8 +331,12 @@ internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
     val ctx = LocalContext.current
     val cur = WatchlistPrefs.sort
     OptionsPanel(
-        listOf("Recently added", "Top rated", if (cur == ListSort.YEAR_OLD) "Oldest first ↑" else "Newest first ↓"),
-        if (cur == ListSort.YEAR_OLD) 2 else LIST_SORTS.indexOf(cur).coerceAtLeast(0),
+        listOf(
+            if (cur == ListSort.ADDED_OLD) "Oldest added ↑" else "Recently added ↓",
+            "Top rated",
+            if (cur == ListSort.YEAR_OLD) "Oldest first ↑" else "Newest first ↓",
+        ),
+        when (cur) { ListSort.YEAR_OLD -> 2; ListSort.ADDED_OLD -> 0; else -> LIST_SORTS.indexOf(cur).coerceAtLeast(0) },
         { WatchlistPrefs.set(ctx, sort = nextListSort(WatchlistPrefs.sort, it)) },
         ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]) },
     )

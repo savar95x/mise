@@ -312,9 +312,9 @@ fun ExploreScreen() {
     // The tiles follow films-or-shows and the time, so they never promise what can't show.
     val side = remember(all, p.kind, time) { explore(all, emptySet(), time, kind = p.kind) }
     val moodList = remember(side) { moods(side) }
-    // Everything the choices leave, before the search; the search bar counts these, and searches only these.
-    val narrowed = remember(all, p.kind, p.genres, time) { explore(all, p.genres, time, "", p.kind) }
-    val shown = remember(narrowed, p.query) { if (p.query.isBlank()) narrowed else explore(narrowed, emptySet(), query = p.query) }
+    // Everything the choices leave. No search here since 0.51: Tonight is for choosing by mood, time and seen or
+    // unseen; finding a title by name is the Watchlist's job.
+    val shown = remember(all, p.kind, p.genres, time) { explore(all, p.genres, time, "", p.kind) }
 
     // A page of its own since 0.42, opened from the Watchlist's Tonight button (a mode of the tab in 0.38–0.41).
     var stagePager by remember { mutableStateOf<androidx.compose.foundation.pager.PagerState?>(null) }
@@ -335,9 +335,6 @@ fun ExploreScreen() {
                     )
                 }
                 return@LazyColumn
-            }
-            item("search") {
-                SearchField(p.query, { p.query = it }, "Search ${narrowed.size} " + if (narrowed.size == 1) "title" else "titles", Modifier.padding(top = 4.dp, bottom = 8.dp))
             }
             item("chips") { Choices() }
             item("stage") { Stage(shown) { stagePager = it } }
@@ -606,13 +603,17 @@ private fun TonightGlow(pager: androidx.compose.foundation.pager.PagerState?, sh
             val p = pager ?: return@drawBehind
             if (glows.isEmpty()) return@drawBehind
             val n = glows.size
-            val pos = p.currentPage + p.currentPageOffsetFraction
-            val i = kotlin.math.floor(pos).toInt()
-            val (main, second) = mixGlow(glows[Math.floorMod(i, n)], glows[Math.floorMod(i + 1, n)], pos - i)
+            // Page and fraction kept apart (0.51): the looping pager sits near Int.MAX_VALUE / 2, where a Float
+            // can't hold "page + fraction" (it rounds to multiples of 128), which pinned the glow to one title.
+            val (i, f) = glowSpot(p.currentPage, p.currentPageOffsetFraction)
+            val (main, second) = mixGlow(glows[Math.floorMod(i, n)], glows[Math.floorMod(i + 1, n)], f)
             drawGlow(main, second, alpha, reach = 0.65f)
         },
     )
 }
+
+/** The page the glow comes from and how far toward the next: a negative offset is part-way from the one before. */
+internal fun glowSpot(page: Int, offset: Float): Pair<Int, Float> = if (offset < 0f) (page - 1) to (1f + offset) else page to offset
 
 /** A genre tile: its count, backed by one of its posters. */
 internal data class Mood(val genre: String, val count: Int, val cover: Title?)

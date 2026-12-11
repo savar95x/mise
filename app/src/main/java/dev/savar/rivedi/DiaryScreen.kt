@@ -226,6 +226,7 @@ private fun DiaryBody(
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberLazyListState()
                 val marks = remember { MarksRef() }
+                ListManners(list, "${sort.name}/${view.name}", DiaryPrefs.query) { DiaryPrefs.query = "" }
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = list,

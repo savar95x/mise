@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -128,6 +129,48 @@ fun Modifier.filmGlow(colors: List<Color>, strength: Float = 1f, reach: Float = 
     val main = colors.firstOrNull() ?: Color.Transparent
     val second = colors.getOrNull(1) ?: main
     return drawBehind { if (shown > 0f) drawGlow(main, second, a * shown, reach, floor) }
+}
+
+/**
+ * The glow for a page that scrolls (0.51, the title page): drawn from the top of the list's first item (the header)
+ * and moving with it, fading out before the header's end, so it scrolls away with the poster instead of sitting still
+ * behind the page.
+ */
+@Composable
+fun Modifier.scrollingGlow(colors: List<Color>, list: androidx.compose.foundation.lazy.LazyListState, strength: Float = 1f): Modifier {
+    val dark = isAppDark()
+    val shown by animateFloatAsState(if (colors.isEmpty()) 0f else 1f, tween(450), label = "glow")
+    val a = (if (dark) GLOW_DARK else GLOW_LIGHT) * strength
+    val main = colors.firstOrNull() ?: Color.Transparent
+    val second = colors.getOrNull(1) ?: main
+    return drawBehind {
+        if (shown <= 0f) return@drawBehind
+        val first = list.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@drawBehind
+        if (first.index != 0) return@drawBehind
+        val top = first.offset.toFloat()
+        // As tall as the header plus a little, fading to nothing by then: once the header has gone, so has the glow.
+        val h = first.size * 1.15f
+        translate(top = top) {
+            drawRect(
+                Brush.verticalGradient(
+                    0f to main.copy(alpha = a * shown),
+                    0.5f to main.copy(alpha = a * shown * 0.6f),
+                    1f to Color.Transparent,
+                    endY = h,
+                ),
+                size = androidx.compose.ui.geometry.Size(size.width, h),
+            )
+            drawRect(
+                Brush.radialGradient(
+                    0f to second.copy(alpha = a * shown * 0.6f),
+                    1f to Color.Transparent,
+                    center = Offset(size.width, 0f),
+                    radius = size.width * 0.9f,
+                ),
+                size = androidx.compose.ui.geometry.Size(size.width, h),
+            )
+        }
+    }
 }
 
 /** The glow's gradients, for callers that change colour every frame (Tonight's swipe). */

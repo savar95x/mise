@@ -63,11 +63,25 @@ fun insightInput(span: Span): InsightInput = InsightInput(
 /** The insights for [span], worked out off the main thread whenever the journal changes. Null while working. */
 @Composable
 fun rememberInsights(span: Span): List<Insight>? {
-    val state by produceState<List<Insight>?>(null, Store.watches, Store.titles, Store.settings, span) {
+    // The last result is kept (0.51): coming back to Rewind it's there at once, so the list is as long as when you
+    // left and the scroll position comes back with it. Worked out again (off the main thread) only when data changes.
+    val key = InsightsCache.Key(Store.watches, Store.titles, Store.settings, span)
+    val state by produceState(InsightsCache.get(key), Store.watches, Store.titles, Store.settings, span) {
+        InsightsCache.get(key)?.let { value = it; return@produceState }
         val input = insightInput(span)
-        value = withContext(Dispatchers.Default) { Insights.all(input) }
+        value = withContext(Dispatchers.Default) { Insights.all(input) }.also { InsightsCache.put(key, it) }
     }
     return state
+}
+
+private object InsightsCache {
+    data class Key(val watches: Any, val titles: Any, val settings: Any, val span: Span)
+    private var key: Key? = null
+    private var value: List<Insight>? = null
+    // Identity, not equality: the store replaces its lists and maps on every change, and comparing thousands of
+    // watches field by field would cost more than it saves.
+    fun get(k: Key): List<Insight>? = value?.takeIf { key?.let { it.watches === k.watches && it.titles === k.titles && it.settings === k.settings && it.span == k.span } == true }
+    fun put(k: Key, v: List<Insight>) { key = k; value = v }
 }
 
 /** The serif for the insights' sentences: the story cards' voice. */
@@ -94,8 +108,8 @@ fun InsightCard(insight: Insight, onOpen: () -> Unit) {
 private fun Topic(text: String) = Text(
     text.uppercase(),
     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = TextUnit(1.8f, TextUnitType.Sp)),
-    // Small coral text: the deeper coral on light (DESIGN.md).
-    color = Accent.text,
+    // Muted grey caps (0.51): the card's one coral highlight belongs to its chart.
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
 @Composable
@@ -114,17 +128,19 @@ fun InsightChart(c: Chart) {
 @Composable
 private fun BarsChart(c: Chart.Bars) {
     val scheme = MaterialTheme.colorScheme
+    // One coral bar at most (0.51): the first hot one; the rest neutral.
+    val hot = c.rows.indexOfFirst { it.hot }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        c.rows.forEach { r ->
+        c.rows.forEachIndexed { i, r ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.42f))
                 Box(Modifier.weight(0.58f).height(10.dp).clip(CircleShape).background(scheme.surfaceContainerHighest)) {
                     Box(
                         Modifier.fillMaxWidth((r.value / c.max).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().clip(CircleShape)
-                            .background(if (r.hot) Brand.Coral else Brand.Coral.copy(alpha = 0.4f)),
+                            .background(if (i == hot) Brand.Coral else scheme.onSurfaceVariant.copy(alpha = 0.35f)),
                     )
                 }
-                Text(r.text, style = MaterialTheme.typography.labelMedium, color = if (r.hot) scheme.onSurface else scheme.onSurfaceVariant, modifier = Modifier.width(72.dp).padding(start = 10.dp), maxLines = 1)
+                Text(r.text, style = MaterialTheme.typography.labelMedium, color = if (i == hot) scheme.onSurface else scheme.onSurfaceVariant, modifier = Modifier.width(72.dp).padding(start = 10.dp), maxLines = 1)
             }
         }
     }
@@ -140,7 +156,7 @@ private fun ColumnsChart(c: Chart.Columns) {
                 Box(
                     Modifier.fillMaxWidth().height((64f * n / max).coerceAtLeast(3f).dp)
                         .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
-                        .background(if (i == c.hot) Brand.Coral else if (n == 0) scheme.surfaceContainerHighest else Brand.Coral.copy(alpha = 0.4f)),
+                        .background(if (i == c.hot) Brand.Coral else if (n == 0) scheme.surfaceContainerHighest else scheme.onSurfaceVariant.copy(alpha = 0.35f)),
                 )
                 Text(c.labels[i], style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
             }
@@ -148,27 +164,32 @@ private fun ColumnsChart(c: Chart.Columns) {
     }
 }
 
-/** Two dots on a 1–10 track: you in coral, the crowd in a quiet tone, joined by a line. */
+/**
+ * Two dots on a 1–10 track: you, and the crowd in a quiet tone, joined by a line. Only the film the sentence is about
+ * (the widest gap) has its "you" dot in coral (0.51); the others are cream.
+ */
 @Composable
 private fun VersusChart(c: Chart.Versus) {
     val scheme = MaterialTheme.colorScheme
     val crowd = scheme.onSurfaceVariant
     val track = scheme.surfaceContainerHighest
+    val lead = c.rows.indices.maxByOrNull { kotlin.math.abs(c.rows[it].me - c.rows[it].crowd) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        c.rows.forEach { r ->
+        c.rows.forEachIndexed { i, r ->
+            val me = if (i == lead) Brand.Coral else scheme.onSurface
             Column {
                 Row {
                     Text(r.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text("you ${Insights.f1(r.me)}", style = MaterialTheme.typography.labelMedium, color = Brand.Coral)
+                    Text("you ${Insights.f1(r.me)}", style = MaterialTheme.typography.labelMedium, color = scheme.onSurface)
                     Text("  ·  IMDb ${Insights.f1(r.crowd)}", style = MaterialTheme.typography.labelMedium, color = crowd)
                 }
                 Canvas(Modifier.fillMaxWidth().height(16.dp).padding(top = 6.dp)) {
                     val y = size.height / 2
                     fun x(v: Double) = ((v - 1) / 9).toFloat().coerceIn(0f, 1f) * size.width
                     drawLine(track, Offset(0f, y), Offset(size.width, y), strokeWidth = 4f, cap = StrokeCap.Round)
-                    drawLine(Brand.Coral.copy(alpha = 0.5f), Offset(x(r.crowd), y), Offset(x(r.me), y), strokeWidth = 6f, cap = StrokeCap.Round)
+                    drawLine(crowd.copy(alpha = 0.5f), Offset(x(r.crowd), y), Offset(x(r.me), y), strokeWidth = 6f, cap = StrokeCap.Round)
                     drawCircle(crowd, 7f, Offset(x(r.crowd), y))
-                    drawCircle(Brand.Coral, 9f, Offset(x(r.me), y))
+                    drawCircle(me, 9f, Offset(x(r.me), y))
                 }
             }
         }
@@ -179,19 +200,19 @@ private fun VersusChart(c: Chart.Versus) {
 private fun ChangeChart(c: Chart.Change) {
     val scheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        c.rows.forEach { r ->
-            val up = r.to >= r.from
+        // The first row is the film the sentence names: only its new score is coral (0.51).
+        c.rows.forEachIndexed { i, r ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(Insights.f1(r.from), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                 Text("  →  ", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-                Text(Insights.f1(r.to), style = MaterialTheme.typography.labelLarge, color = if (up) Brand.Coral else scheme.onSurface)
+                Text(Insights.f1(r.to), style = MaterialTheme.typography.labelLarge, color = if (i == 0) Accent.text else scheme.onSurface)
             }
         }
     }
 }
 
-/** Words sized by how often you say them, the top three in coral. */
+/** Words sized by how often you say them; only the top word in coral (0.51), the rest cream to grey. */
 @Composable
 private fun WordsChart(c: Chart.Words) {
     val scheme = MaterialTheme.colorScheme
@@ -203,7 +224,7 @@ private fun WordsChart(c: Chart.Words) {
             Text(
                 w,
                 style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic, fontSize = (15 + 13 * t).sp),
-                color = if (i < 3) Brand.Coral else scheme.onSurface.copy(alpha = 0.55f + 0.45f * t),
+                color = if (i == 0) Accent.text else scheme.onSurface.copy(alpha = 0.55f + 0.45f * t),
             )
         }
     }
@@ -218,8 +239,9 @@ private fun TwoWordsChart(c: Chart.TwoWords) {
                 Text(head, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
                 if (ws.isEmpty()) Text("–", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
-                ws.forEach { w ->
-                    Text(w, style = MaterialTheme.typography.titleMedium.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic), color = if (k == 0) Brand.Coral else scheme.onSurface)
+                ws.forEachIndexed { j, w ->
+                    // Only the top word of the films you love is coral (0.51).
+                    Text(w, style = MaterialTheme.typography.titleMedium.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic), color = if (k == 0 && j == 0) Accent.text else if (k == 0) scheme.onSurface else scheme.onSurfaceVariant)
                 }
             }
         }
@@ -232,7 +254,8 @@ private fun FiguresChart(c: Chart.Figures) {
     Row(Modifier.fillMaxWidth()) {
         c.figures.forEachIndexed { i, (v, l) ->
             Column(Modifier.weight(1f)) {
-                Text(v, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = QuoteFont), color = if (i == 0) Brand.Coral else scheme.onSurface)
+                // The first figure is the one the sentence is about: coral; the rest cream (0.51).
+                Text(v, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = QuoteFont), color = if (i == 0) Accent.text else scheme.onSurface)
                 Text(l, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
             }
         }
@@ -249,8 +272,9 @@ fun SpanSwitch(span: Span, onSpan: (Span) -> Unit) {
             Surface(
                 onClick = { onSpan(s) },
                 shape = CircleShape,
-                color = if (on) Brand.Coral else scheme.surfaceContainerHigh,
-                contentColor = if (on) Brand.Ink else scheme.onSurfaceVariant,
+                // Selected like every other choice (0.51): ink on light, cream on dark. Rewind's coral is for insights.
+                color = if (on) Accent.selected else scheme.surfaceContainerHigh,
+                contentColor = if (on) Accent.onSelected else scheme.onSurfaceVariant,
             ) {
                 Text(s.label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
