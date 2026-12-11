@@ -65,6 +65,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -262,15 +263,21 @@ private fun DiaryBody(
                             }
                         }
                         // One card slot: something pending, else a memory, else nothing (0.41).
-                        ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 4.dp, bottom = 8.dp)) }
+                        ix.item("spotlight") { SpotlightCard(Modifier.padding(vertical = 8.dp)) }
                     }
                     if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
                     if (shown.isEmpty()) return@LazyColumn
+                    // Even spacing at the top (0.67): search bar → year line → card → first heading are all 16 dp apart
+                    // (8 under the field + the year line's 8; 8 around the card; the first heading's top is 8, not 20).
+                    var first = !searching
+                    fun group(label: String, mark: String, ws: List<Watch>, byDate: Boolean = true) {
+                        if (diaryGroup(ix, label, mark, ws, view, byDate, first)) first = false
+                    }
                     if (sort == DiarySort.DATE) {
-                        if (watching.isNotEmpty()) diaryGroup(ix, "Watching", "Watching", watching, view)
-                        groups.forEach { (label, ws) -> diaryGroup(ix, label, shortMark(label, ws), ws, view) }
+                        if (watching.isNotEmpty()) group("Watching", "Watching", watching)
+                        groups.forEach { (label, ws) -> group(label, shortMark(label, ws), ws) }
                     } else {
-                        groups.forEach { (label, ws) -> diaryGroup(ix, label, label, ws, view, byDate = false) }
+                        groups.forEach { (label, ws) -> group(label, label, ws, byDate = false) }
                     }
                 }
                 FastScroller(list, { marks.marks.at(it) })
@@ -312,10 +319,12 @@ private fun shortMark(label: String, ws: List<Watch>): String {
  * it. Rows are the familiar tonal group (big corners at the ends, small between), one list item each so a month of
  * fifty watches scrolls as smoothly as one of five.
  */
-private fun diaryGroup(ix: Indexer, label: String, mark: String, list: List<Watch>, view: DiaryView, byDate: Boolean = true) {
+private fun diaryGroup(
+    ix: Indexer, label: String, mark: String, list: List<Watch>, view: DiaryView, byDate: Boolean = true, first: Boolean = false,
+): Boolean {
     val rows = list.mapNotNull { w -> Store.title(w.titleId)?.let { it to w } }
-    if (rows.isEmpty()) return
-    ix.header("h:$label", mark) { GroupHeading(label) }
+    if (rows.isEmpty()) return false
+    ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 8.dp else 20.dp) }
     when (view) {
         DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 12.dp) { (t, w), m ->
             val nav = LocalNav.current
@@ -332,12 +341,13 @@ private fun diaryGroup(ix: Indexer, label: String, mark: String, list: List<Watc
             }
         }
     }
+    return true
 }
 
 /** A group's heading, as on every Group in the family, on the page colour so rows pass cleanly under it. */
 @androidx.compose.runtime.Composable
-private fun GroupHeading(label: String) {
-    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 16.dp, top = 20.dp, bottom = 8.dp)) {
+private fun GroupHeading(label: String, top: Dp = 20.dp) {
+    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 16.dp, top = top, bottom = 8.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }

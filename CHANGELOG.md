@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.67.0] - 2026-12-11
+- Diary: even spacing at the top. The search bar, the year line, the card and the first month heading now sit the same
+  distance apart (16 dp), with nothing else changed.
+
 ## [0.66.0] - 2026-12-11
 - New app icon: the ticket has smaller notches (it no longer reads as a camera) and a dashed tear line, on a calmer
   coral-red tile instead of the coral-to-pink gradient. Your launcher may take a moment, or a restart, to show it.

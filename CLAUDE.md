@@ -71,7 +71,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.66)
+## Screens today (0.67)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -130,7 +130,7 @@ and left the title bar in 0.42 so it scrolls away), then **one card slot** (`Spo
 searching): an action first (`StillWithYou` = Memorable 2–14 days on, only with Advanced; `Unrated` = finished in the
 last 14 days without a headline score; `StillWatching` → "Finished it" opens `Route.Log(finish = true)`), else a
 memory (`Memory`: Rewind's on-this-day, one with a memo first, memo playable on the card; or `KeptLine`, the line of
-the day), else nothing (an empty diary never shows it). Only action cards have × (`SpotPrefs.dismiss`, per watch);
+the day), else nothing (an empty diary never shows it). **Even spacing (0.67):** search bar → year line → card → first heading all 16 dp apart (the first heading's top is 8 dp, later ones 20). Only action cards have × (`SpotPrefs.dismiss`, per watch);
 memories rotate daily. Views: **Compact** (default; day block left, title, headline score right, nothing when
 unrated; the owner loves it) and **Posters** (score `Badge`, title, day or month). Sorts: **Date watched** (months,
 a "Watching" group first) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated; Compact rows lead with the
