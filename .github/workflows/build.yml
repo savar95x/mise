@@ -3,7 +3,7 @@ name: Build Rivedi
 # Every push to main is build-checked. A GitHub Release is published only when
 # version.properties holds a version that hasn't been released yet.
 # To rerun after a flake (e.g. Maven Central 429), push a commit that changes a file outside the
-# ignored paths below: an empty commit doesn't start this workflow.
+# ignored paths below: an empty commit doesn't start this workflow (this line was last touched to rerun 0.51.0).
 on:
   push:
     branches: [main]
