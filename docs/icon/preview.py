@@ -30,8 +30,14 @@ MASKS = {
 _tmp = tempfile.mkdtemp(prefix="rivedi-icon-")
 _n = [0]
 def tile(bg):
-    """A flat colour "#rrggbb" or a gradient (top-left, bottom-right) as SVG defs + rect over the 108 canvas."""
+    """A flat colour "#rrggbb", a gradient (top-left, bottom-right), or ("radial", base, light) as SVG defs + rect
+    over the 108 canvas."""
     if isinstance(bg, str): return "", f'<rect width="108" height="108" fill="{bg}"/>'
+    if bg[0] == "radial":  # same geometry as make.py's bg_vector: centre (30, 26), radius 64
+        _r, base, light = bg
+        return (f'<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="30" cy="26" r="64">'
+                f'<stop offset="0" stop-color="{light}"/><stop offset="1" stop-color="{base}"/></radialGradient>',
+                '<rect width="108" height="108" fill="url(#g)"/>')
     c1, c2 = bg
     return (f'<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="18" y1="18" x2="90" y2="90">'
             f'<stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient>',
@@ -155,7 +161,7 @@ def compare_v2(current, variants, out, title="Rivedi icon v2: pick a gradient",
         x = colx(i)
         im.alpha_composite(icon(bg, inner, s, 220), (x + 20, y))
         d.text((x, y + 236), lab, font=font(20), fill="#F0F0F0")
-        sub = bg if isinstance(bg, str) else f"{bg[0]} → {bg[1]}"
+        sub = bg if isinstance(bg, str) else (f"{bg[1]}, soft light" if bg[0] == "radial" else f"{bg[0]} → {bg[1]}")
         d.text((x, y + 266), sub, font=font(16, False), fill="#9A9A9A")
     y = 450
     big = [["orangered", None, "satblue"], ["satgreen", "colour", "black"]]
