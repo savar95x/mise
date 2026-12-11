@@ -10,9 +10,9 @@
         android:pivotY="54"
         android:scaleX="0.6020"
         android:scaleY="0.6020">
-        <group android:rotation="-12" android:pivotX="54" android:pivotY="54" android:translateX="0.470" android:translateY="0.097">
+        <group android:rotation="-12" android:pivotX="54" android:pivotY="54" android:translateX="0.641" android:translateY="0.060">
         <path
-            android:pathData="M30.5,34 L58.6,34 A6.4,6.4 0 0 0 71.4,34 L77.5,34 A6.5,6.5 0 0 1 84,40.5 L84,67.5 A6.5,6.5 0 0 1 77.5,74 L71.4,74 A6.4,6.4 0 0 0 58.6,74 L30.5,74 A6.5,6.5 0 0 1 24,67.5 L24,40.5 A6.5,6.5 0 0 1 30.5,34 Z"
+            android:pathData="M30.5,34 L55.8,34 A8.2,8.2 0 0 0 72.2,34 L77.5,34 A6.5,6.5 0 0 1 84,40.5 L84,67.5 A6.5,6.5 0 0 1 77.5,74 L72.2,74 A8.2,8.2 0 0 0 55.8,74 L30.5,74 A6.5,6.5 0 0 1 24,67.5 L24,40.5 A6.5,6.5 0 0 1 30.5,34 Z"
             android:fillColor="#FFFFFFFF" />
         </group>
     </group>

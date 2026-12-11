@@ -1,6 +1,7 @@
 """
-Rivedi's launcher icon (0.53): a solid cream (#EEE7DC) ticket on a deep coral (#C8664A, Brand.CoralDeep) tile.
-Soft corners, a semicircle notch cut from each long edge where the stub starts, tilted -12 like a stub tucked into
+Rivedi's launcher icon (0.55): a solid cream (#EEE7DC) ticket on a warm gradient tile, coral #FF7A59 at the top
+left to magenta-red #D6336C at the bottom right (the background layer is a gradient vector, ic_bg_ticket). Soft
+corners, a deep semicircle notch cut from each long edge where the stub starts, tilted -12 like a stub tucked into
 a journal. No play button, no perforation. Drawn in the 108-unit adaptive-icon canvas, fitted to ~80 px on an
 OxygenOS home screen, then scaled up 10% (a solid shape needs more presence than an outline), optically centred
 (half-way between its outline's centre and its centre of mass), and checked against the 66-unit safe circle.
@@ -15,7 +16,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 
-TILE = "#C8664A"   # Brand.CoralDeep; also icon_bg in res/values/colors.xml
+TILE = "#C8664A"   # 0.53's flat deep-coral tile (Brand.CoralDeep), kept only for the comparison sheet
 FIT = 90           # outline fit on the measuring render (a solid shape looks smaller than an outline with the same bounds)
 GROW = 1.10        # then 10% more presence, especially at 48 px
 SAFE_R = 33        # adaptive-icon safe zone: 66-unit circle in the 108-unit canvas
@@ -34,13 +35,14 @@ def solid_ticket(x0=24, y0=34, w=60, h=40, r=6.5, nx=64, nr=8.2, col=C):
 ICONS = {"ticket": ("Ticket", rot(solid_ticket(), -12))}
 
 # ---- v2 preview (Dec 2026): a saturated warm gradient tile instead of flat CoralDeep, deeper notches. ----
-# Top-left -> bottom-right across the 72-unit visible area. Not shipped until the owner picks one (then set PICK).
+# Top-left -> bottom-right across the 72-unit visible area. PICK is the one that ships (b since 0.55); set it to
+# None to render the comparison sheet again.
 GRADIENTS = {
     "a": ("a · Coral → crimson", "#FF7A59", "#E0344E"),
     "b": ("b · Coral → magenta-red", "#FF7A59", "#D6336C"),
     "c": ("c · Vermilion → deep red", "#FF5A36", "#C81E3A"),
 }
-PICK = None
+PICK = "b"
 # What ships today (0.53): flat CoralDeep, shallower notches, scale and offset as written to ic_fg_ticket.xml.
 CURRENT = ("Current · deep coral", TILE, rot(solid_ticket(nx=65, nr=6.4), -12), 0.6020, (0.470, 0.097))
 
@@ -162,12 +164,14 @@ if __name__ == "__main__":
     far = safe_radius(g0, s0)
     print(f"scale {s0:.4f}, farthest point {far:.1f} of {SAFE_R} units from centre")
     assert far < SAFE_R, "mark leaves the safe zone"
-    from preview import compare_v2, export_png
-    lab, tile, inner, sc, (dx, dy) = CURRENT
-    current = (lab, tile, f'<g transform="translate({dx} {dy})">{inner}</g>', sc)
-    compare_v2(current, [(lab, (c1, c2), g0, s0) for lab, c1, c2 in GRADIENTS.values()], "icons.png")
-    if PICK:
+    from preview import compare_v2, final_sheet, export_png
+    if PICK:  # the chosen icon alone
+        final_sheet(GRADIENTS[PICK][1:], g0, s0, "icons.png")
         export_png(GRADIENTS[PICK][1:], g0, s0, "rivedi-512.png", 512)
+    else:     # choosing: the gradients next to the flat deep-coral icon of 0.53
+        lab, tile, inner, sc, (dx, dy) = CURRENT
+        current = (lab, tile, f'<g transform="translate({dx} {dy})">{inner}</g>', sc)
+        compare_v2(current, [(lab, (c1, c2), g0, s0) for lab, c1, c2 in GRADIENTS.values()], "icons.png")
     for f in os.listdir("."):  # the measuring helpers leave scratch files here
         if f.startswith("tmp_") and f.endswith((".png", ".svg")): os.remove(f)
     if "--write" in sys.argv:

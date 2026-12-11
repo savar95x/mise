@@ -100,7 +100,8 @@ def final_sheet(bg, inner, s, out):
     W, M = 1040, 40
     im = Image.new("RGBA", (W, 1180), SHEET_BG); d = ImageDraw.Draw(im)
     d.text((M, 30), "Rivedi launcher icon", font=font(40), fill="#FFFFFF")
-    d.text((M, 86), f"Solid cream ticket {C} on deep coral {bg}. No play, no perforation. View at 100%.",
+    tile_txt = bg if isinstance(bg, str) else f"a {bg[0]} → {bg[1]} gradient"
+    d.text((M, 86), f"Solid cream ticket {C} on {tile_txt}. No play, no perforation. View at 100%.",
            font=font(20, False), fill="#A8A8A8")
 
     # Big tile, themed icon, splash
@@ -121,7 +122,7 @@ def final_sheet(bg, inner, s, out):
 
     # Home screens
     y = 470
-    grid = [["dark", "white", None, "green"], ["black", "blue", "grey", "white"]]
+    grid = [["orangered", "satblue", None, "satgreen"], ["black", "colour", "white", "dark"]]
     for wall in ("dark", "light"):
         d.text((M, y), f"{wall.capitalize()} wallpaper: 80 px and 48 px in circle, squircle, rounded square; among other apps at 64 px",
                font=font(18), fill="#EDEDED")

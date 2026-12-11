@@ -71,7 +71,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 | Ink | `#0F0F11` | Dark mode's page, bars and tab bar. Light mode's primary: Log, Add, Save, selected chips/segments/tabs. Text on coral. |
 | Cream | `#EEE7DC` | Dark mode's primary: Log, Add, Save, selected chips/segments/tabs (never pure white). Story-card paper. Text in the recording view. |
 | Coral | `#E2957A` | The accent: fills (badges, the mic, the score slider, insight bars, the tab bar's dot), icons, large text, and any coral text on dark. |
-| CoralDeep | `#C8664A` | Small coral text on light backgrounds (scores, highlights, errors), for contrast. The launcher icon's tile. |
+| CoralDeep | `#C8664A` | Small coral text on light backgrounds (scores, highlights, errors), for contrast. |
 
 ### Light (`RivediLight` in Theme.kt)
 | Role | Hex | Use |
@@ -114,22 +114,25 @@ Secondary and tertiary are the same neutral grey: there are no secondary or tert
 - Poster colour only through `rememberGlow` / `Modifier.filmGlow` (or a poster backdrop).
 
 ## App icon
-Rivedi's own mark since 0.53 (until then it shared the family palette of Regista, Hiatus, Minutia and Aria: a dark
-tile, a cream outline ticket, a coral play). The coral tile is the brand: on a home screen of dark, white and green
-icons it's instantly findable. It's the one place coral fills a large area, and it's outside the app.
-- **Tile:** deep coral `#C8664A` (`Brand.CoralDeep`; `icon_bg` in `res/values/colors.xml`). Cream on it is 3.1:1;
-  the light Coral `#E2957A` was too washed out (1.9:1).
-- **Mark:** a solid cream `#EEE7DC` ticket, soft corners, a semicircle notch cut from each long edge where the stub
-  starts, tilted −12° like a stub tucked into a journal: the story card's ADMIT ONE ticket in miniature.
-  **No play button** (Rivedi is about remembering films, not playing them) and **no perforation** (the owner chose
-  the plain one). Nothing inside the ticket.
+Rivedi's own mark (0.53; gradient tile since 0.55). Until 0.53 it shared the family palette of Regista, Hiatus,
+Minutia and Aria: a dark tile, a cream outline ticket, a coral play. The tile is the brand: saturated and warm, it's
+instantly findable among dark, white, green and other saturated icons. The icon is the only place these bolder colours
+appear: inside the app coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
+- **Tile:** a linear gradient, coral `#FF7A59` at the top left to magenta-red `#D6336C` at the bottom right (corner to
+  corner of the visible 72 dp), smooth, two stops, no midline: a glow, like the posters' glow in the app. It's the
+  background layer `ic_bg_ticket` (a gradient vector; `@color` can't hold one). Not the flat clay `#C8664A` of 0.53,
+  which looked muted and brownish beside saturated icons and too close to Claude/Anthropic's clay-and-cream.
+- **Mark:** a solid cream `#EEE7DC` ticket, soft corners, a deep semicircle notch cut from each long edge where the
+  stub starts (deepened in 0.55 so it reads as a ticket at 48 px), tilted −12° like a stub tucked into a journal: the
+  story card's ADMIT ONE ticket in miniature. **No play button** (Rivedi is about remembering films, not playing
+  them) and **no perforation** (the owner chose the plain one). Nothing inside the ticket.
 - **Size:** fitted like the old mark (~80 px on OxygenOS), then 10% larger, optically centred, well inside the 66-unit
   safe circle, so it holds in circle, squircle and rounded-square masks.
 - **Themed icon:** the same silhouette and notches as the monochrome layer.
 - **Splash** (Android 12+): the icon in a circle on `splash_bg` `#F7F7F2`; no separate splash art.
-- **Source:** `docs/icon/make.py` generates `ic_fg_ticket`, `ic_mono_ticket` and `ic_launcher_ticket` (never edit
-  them by hand), the preview sheet `docs/icon/icons.png` and `docs/icon/rivedi-512.png` (512×512, full-bleed square,
-  for the Play Store listing and the README). One icon only; no icon picker.
+- **Source:** `docs/icon/make.py` generates `ic_bg_ticket`, `ic_fg_ticket`, `ic_mono_ticket` and `ic_launcher_ticket`
+  (never edit them by hand), the preview sheet `docs/icon/icons.png` and `docs/icon/rivedi-512.png` (512×512,
+  full-bleed square, for the Play Store listing and the README). One icon only; no icon picker.
 
 ## Shapes and surfaces
 - Material 3 Expressive components, shapes and motion. Pages, not bottom sheets, for browsing.

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.55.0] - 2026-12-11
+- A brighter icon: the cream ticket now sits on a warm glow, coral at the top fading to magenta-red at the bottom,
+  instead of the flat deep coral that looked muted and brownish beside other apps. The ticket's notches are deeper,
+  so it reads as a ticket even when small. Themed icons and the launch screen follow; colours inside the app are
+  unchanged.
+
 ## [0.54.0] - 2026-12-11
 **Tab bar: a soft glow under your finger, and snappier.**
 - The press feedback is a soft glow centred where you touch: brightest under the finger, fading to nothing at its
