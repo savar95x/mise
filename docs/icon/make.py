@@ -72,6 +72,20 @@ SHAPES = {
     "c12": ("c · ends + perforation, −12°", rot(ticket_ends(holes=perforation(24 + 60 - 16)), -12)),
     "c8": ("c · ends + perforation, −8°", rot(ticket_ends(holes=perforation(24 + 60 - 16)), -8)),
 }
+# d (owner, 11 Dec): the current ticket, long-edge notches where the stub starts, only smaller, so it stops reading
+# as a camera body. Notch radius in canvas units (0.55 ships 8.2), the stub line nx moved with it.
+for nr, nx, tilt in ((5.5, 63.5, -12), (4.5, 63, -12), (3.5, 63, -12), (4.5, 63, -8)):
+    SHAPES[f"d{str(nr).replace('.', '')}_{-tilt}"] = (f"d · notch {nr}, {tilt}°".replace("-", "−"), rot(solid_ticket(nx=nx, nr=nr), tilt))
+
+# Which candidates go on which comparison sheet.
+SHEETS = {
+    "shapes.png": ("Rivedi icon v3: pick a ticket shape",
+                   "Same gradient and cream. a: notches in the short ends. b: scalloped corners. c: a + a perforation. Leftmost ships today. View at 100%.",
+                   ["a12", "a8", "b12", "b8", "c12", "c8"]),
+    "small-notches.png": ("Rivedi icon v3: the current ticket, smaller notches",
+                          "Same shape, gradient and cream; notch radius 8.2 today (leftmost), then 5.5, 4.5, 3.5, and 4.5 at −8°. View at 100%.",
+                          ["d55_12", "d45_12", "d35_12", "d45_8"]),
+}
 SHAPE_PICK = None
 
 # key -> (label, svg). One icon; the key names the resources (ic_launcher_ticket, ic_fg_ticket, ic_mono_ticket).
@@ -219,16 +233,16 @@ if __name__ == "__main__":
         compare_v2(current, [(lab, (c1, c2), g0, s0) for lab, c1, c2 in GRADIENTS.values()], "icons.png")
     if SHAPE_PICK is None:  # choosing a shape: the six candidates next to what ships, on the 0.55 gradient
         grad = GRADIENTS[PICK][1:]
-        cands = []
-        for key, (lab, inner) in SHAPES.items():
-            s, g = place(inner)
-            far = safe_radius(g, s)
-            print(f"{key}: scale {s:.4f}, farthest {far:.1f} of {SAFE_R}")
-            assert far < SAFE_R, f"{key} leaves the safe zone"
-            cands.append((lab, grad, g, s))
-        compare_v2(("Current (0.55), −12°", grad, g0, s0), cands, "shapes.png",
-                   title="Rivedi icon v3: pick a ticket shape",
-                   subtitle="Same gradient and cream. a: notches in the short ends. b: scalloped corners. c: a + a perforation. Leftmost ships today. View at 100%.")
+        for out, (title, subtitle, keys) in SHEETS.items():
+            cands = []
+            for key in keys:
+                lab, inner = SHAPES[key]
+                s, g = place(inner)
+                far = safe_radius(g, s)
+                print(f"{key}: scale {s:.4f}, farthest {far:.1f} of {SAFE_R}")
+                assert far < SAFE_R, f"{key} leaves the safe zone"
+                cands.append((lab, grad, g, s))
+            compare_v2(("Current (0.55), −12°", grad, g0, s0), cands, out, title=title, subtitle=subtitle)
     for f in os.listdir("."):  # the measuring helpers leave scratch files here
         if f.startswith("tmp_") and f.endswith((".png", ".svg")): os.remove(f)
     if "--write" in sys.argv:
