@@ -71,7 +71,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.70)
+## Screens today (0.71)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -95,7 +95,7 @@ Lists stay neutral. **Blur** only from posters, always pre-blurred and cached (`
 …)` → `Images.blurred`, `Blur.of`), never a live `Modifier.blur`: title header (faded out by a DstIn mask so the glow
 shows through), recording view, the Diary's card slot, the log's `FilmCard`. **Serif** (`QuoteFont`) for page titles (`Page(serif = true)`:
 Diary, Watchlist, Rewind, Tonight, Lines, year page), the film's name on title pages and in recording, lines,
-transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (0.50's, restored in 0.63, refined in 0.65: plain labels, the open one bold, a short thin coral pill (18 × 3 dp) low by the bar's bottom edge that slides under it, standard ripple; screens cross-fade 180/120 ms; never hides). The owner found 0.60's icons-in-a-pill too bulky: keep it minimal, don't reinvent it, ask before changing it.
+transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (0.50's, restored in 0.63, refined in 0.65, 0.71: plain labels, the open one Medium (500; bold was too heavy a jump, 0.71), a short thin coral pill (18 × 3 dp) low by the bar's bottom edge that slides under it, standard ripple; screens cross-fade 180/120 ms; never hides). The owner found 0.60's icons-in-a-pill too bulky: keep it minimal, don't reinvent it, ask before changing it.
 **Poster to page** (`Shared.kt`): `SharedTransitionLayout` around the route stack; posters carry a key
 (`Poster(shared = …)`) and open `Route.TitlePage(id, from = key)`, whose header/poster take the same key. Title pages take their look from
 the blurred poster in both modes. **Lists are

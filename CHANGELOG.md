@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.71.0] - 2026-12-11
+- Tab bar: the open tab is a little heavier than the others instead of bold, so switching tabs is a calmer change.
+
 ## [0.70.0] - 2026-12-11
 - Diary, Compact: the row now looks as balanced as it measures. The date column is exactly as wide as its widest
   text at your font size, so the dates start as far from the left edge as the scores end from the right (about

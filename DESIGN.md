@@ -61,12 +61,12 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 
 ## Navigation
 - The tab bar is Rivedi's own (`TabBar` in MainActivity.kt; 0.50's, restored in 0.63, refined in 0.65): Diary ·
-  Watchlist · Rewind as plain labels on the page's colour, a thin line above, 56 dp tall; the open label bold in full
+  Watchlist · Rewind as plain labels on the page's colour, a thin line above, 56 dp tall; the open label medium (500) in full
   ink/cream, the others regular in onSurfaceVariant. Under the open one, low by the bar's bottom edge (5 dp up, like
   the macOS Dock's open-app mark), a short thin coral pill (18 × 3 dp, fully round) slides to the next tab on the
   default spatial spring. Taps use the standard ripple. No icons, no background pill. Always shown.
   - History: 0.50 dot → 0.51–0.59 label-wide coral line (0.52 swapped the ripple for a label dip) → 0.54 soft glow
-    and 0.56–0.57 feathered ripple (dropped) → 0.60 icons in a sliding pill ("too bulky") → 0.63 back to 0.50 → 0.65 bold label, the dot became a low thin pill.
+    and 0.56–0.57 feathered ripple (dropped) → 0.60 icons in a sliding pill ("too bulky") → 0.63 back to 0.50 → 0.65 bold label, the dot became a low thin pill → 0.71 medium instead of bold (bold was too heavy a change).
     Keep it minimal; ask the owner before changing it.
 - Poster to page: the poster you tap grows into its title page's header and Back shrinks it home (`Shared.kt`), from
   the Diary, Watchlist, Tonight and Rewind.
