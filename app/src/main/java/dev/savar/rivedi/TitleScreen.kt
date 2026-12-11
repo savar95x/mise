@@ -545,7 +545,8 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 32.dp, end = 24.dp, top = 28.dp, bottom = 8.dp),
+        // The cards sit 16 dp in; the heading starts CONTENT_INSET into them (0.77).
+        modifier = modifier.padding(start = 16.dp + CONTENT_INSET, end = 24.dp, top = 28.dp, bottom = 8.dp),
     )
 }
 

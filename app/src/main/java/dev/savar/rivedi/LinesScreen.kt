@@ -125,7 +125,7 @@ fun LinesScreen() {
                             if (films.size == 1) "By film" else "By film · ${films.size}",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp),
+                            modifier = Modifier.padding(start = CONTENT_INSET, top = 8.dp, bottom = 12.dp),
                         )
                     }
                     films.chunked(3).forEach { row ->

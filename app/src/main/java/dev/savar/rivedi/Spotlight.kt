@@ -325,7 +325,7 @@ fun YearPage(start: Int) {
                         "Your best of $year",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+                        modifier = Modifier.padding(start = CONTENT_INSET, top = 24.dp, bottom = 8.dp),
                     )
                 }
                 best.forEachIndexed { i, w ->

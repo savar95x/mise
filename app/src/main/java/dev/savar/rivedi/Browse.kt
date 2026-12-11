@@ -484,7 +484,7 @@ internal fun ResultLine(shown: Int, total: Int, noun: String) {
         if (shown == 0) "Nothing matches" else "$shown of $total $noun",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = CONTENT_INSET, top = 4.dp, bottom = 4.dp),
     )
 }
 

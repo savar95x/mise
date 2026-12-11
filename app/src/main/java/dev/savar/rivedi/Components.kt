@@ -109,7 +109,7 @@ internal fun Group(title: String? = null, modifier: Modifier = Modifier, color: 
                 style = MaterialTheme.typography.labelSmall,
                 letterSpacing = 1.2.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = CONTENT_INSET, bottom = 8.dp),
             )
         }
         Column(

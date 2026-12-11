@@ -292,7 +292,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     groups.forEach { (heading, titles) ->
                         if (heading != null) {
                             ix.header("h:$heading", heading) {
-                                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 4.dp, top = 12.dp, bottom = 10.dp)) {
+                                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = CONTENT_INSET, top = 12.dp, bottom = 10.dp)) {
                                     Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
@@ -423,7 +423,8 @@ private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClic
  */
 @Composable
 private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Pill(onClick = onClick, shape = shape, onLongClick = onLongClick) {
+    // The poster starts at CONTENT_INSET (0.77), under the heading, like the Diary's dates.
+    Pill(onClick = onClick, shape = shape, onLongClick = onLongClick, padding = PaddingValues(start = CONTENT_INSET, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
         Poster(t, 52.dp, corner = 12.dp, showName = false, shared = "w:" + t.id)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {

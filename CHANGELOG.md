@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.77.0] - 2026-12-12
+- One inset for every heading: month headings, the year line, Pinned and This month, Mood, Rewind's and Lines'
+  headings, Settings groups and the title page's sections all start at the same place, in every tab and view, so
+  nothing jumps sideways when you switch. The Watchlist's row posters line up with their headings too.
+
 ## [0.76.0] - 2026-12-12
 **Films first, series with their own rhythm.**
 - A show is logged a season at a time, with one score, memos, thoughts and story card, just like a film.

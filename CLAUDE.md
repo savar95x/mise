@@ -75,7 +75,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.76)
+## Screens today (0.77)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -105,7 +105,10 @@ transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (0.50's,
 the blurred poster in both modes. **Lists are
 Material list groups** (as in Android 16's notifications: `Browse.Pill`/`Surface` with `groupShape(i, n)`, big
 corners at a section's ends, small between, `ListGap` = 2 dp), one LazyColumn item per row, never free-floating
-cards. Section headings scroll with the list (sticky headers read as a second bar). `FastScroller` on long lists.
+cards. Section headings scroll with the list (sticky headers read as a second bar). **Every heading and inline line
+starts at `CONTENT_INSET` (20 dp from the card/grid edge, 0.77)**: Diary (both views), year line, shelf, Watchlist
+groups and its row posters, Tonight's Mood, Rewind, Lines, year page, Group titles, the title page's sections; see
+DESIGN.md. `FastScroller` on long lists.
 **No bottom sheets for browsing** (the owner finds them jittery even at 120 Hz): pickers are pages or small menus.
 **List manners (0.51, `ListManners` in Browse.kt)** for the Diary and Watchlist: a new sort/direction/view scrolls to
 the top; starting a search saves the position, clearing it restores it; Back with a search clears it first. Each tab

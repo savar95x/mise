@@ -58,6 +58,15 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   text (Thoughts, Why this score, memo transcripts) is upright serif at a comfortable size: on the watch card, Why at
   20/28 sp, Thoughts and transcripts at 17/26 sp.
 
+## One inset (0.77)
+- **`CONTENT_INSET` = 20 dp** (Components.kt), measured from the card or grid's left edge: every section heading and
+  inline line starts there, on every screen and in every view. Diary month and rating headings (Compact and Posters),
+  the year line, the Watching shelf, Watchlist groups ("Pinned", "This month", decades; List and Posters), Tonight's
+  "Mood", Rewind's headings, Lines, the year page, Group titles (Settings), the title page's "Your watches"
+  (16 dp page margin + the inset), result lines. Content lines up with it too: the Diary's Compact dates and the
+  Watchlist's row posters start at the inset; poster grids stay flush with the card edge. Switching tabs or views
+  never moves a heading sideways.
+
 ## Shows (0.76)
 - **Watching shelf:** at the top of the Diary, between the search bar and the card slot, only while a show is in
   progress (no empty state). A "Watching" heading at the content inset, then a row of posters (84 dp wide, 12 dp

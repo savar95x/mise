@@ -262,7 +262,8 @@ private fun DiaryBody(
                                     "$line  ›",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }
+                                    // The text starts at CONTENT_INSET (0.77); its tap target reaches 8 dp either side.
+                                    modifier = Modifier.padding(start = CONTENT_INSET - 8.dp, top = 4.dp).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }
                                         .padding(horizontal = 8.dp, vertical = 8.dp),
                                 )
                             }
@@ -330,8 +331,8 @@ private fun diaryGroup(
 ): Boolean {
     val rows = list.mapNotNull { w -> Store.title(w.titleId)?.let { it to w } }
     if (rows.isEmpty()) return false
-    // Compact headings start where the rows' date column does (0.69), so headings and dates make one vertical line.
-    val start = if (view == DiaryView.COMPACT) ROW_INSET else 16.dp
+    // Every heading starts at CONTENT_INSET (0.77), in line with the Compact dates, in both views.
+    val start = CONTENT_INSET
     ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp, start = start) }
     when (view) {
         DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 12.dp) { (t, w), m ->
@@ -368,7 +369,7 @@ private fun scoreLine(w: Watch): String = Store.settings.headlineOf(w)?.let(Scor
  * The Compact row's geometry (0.69, 0.70): the same *visible* inset on both sides, a date column exactly as wide as
  * its widest text (measured, see [dateColumn]), a fixed score slot.
  */
-private val ROW_INSET = 20.dp
+private val ROW_INSET = CONTENT_INSET
 private val SCORE_SLOT = 36.dp
 
 /** Measured widths, per style, density, font scale and locale; worked out once, not per row. */

@@ -363,7 +363,7 @@ fun ExploreScreen() {
             item("stage") { Stage(shown) { stagePager = it } }
             if (moodList.isNotEmpty()) {
                 item("moods-head") {
-                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 8.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = CONTENT_INSET, top = 16.dp, bottom = 8.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Mood", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                         AnimatedVisibility(p.genres.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                             TextButton(onClick = { p.genres = emptySet() }) { Text("Clear") }

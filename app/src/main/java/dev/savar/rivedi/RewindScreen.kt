@@ -148,7 +148,7 @@ fun RewindScreen(onPast: () -> Unit) {
                         agos.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                        modifier = Modifier.padding(start = CONTENT_INSET, top = 8.dp),
                     )
                 }
             }
@@ -172,7 +172,7 @@ fun RewindScreen(onPast: () -> Unit) {
                             "Insights",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f).padding(start = 16.dp),
+                            modifier = Modifier.weight(1f).padding(start = CONTENT_INSET),
                         )
                         SpanSwitch(InsightPrefs.span) { InsightPrefs.span = it }
                     }
@@ -201,7 +201,7 @@ private fun Heading(label: String, trailing: String? = null, onTrailing: () -> U
             label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f).padding(start = 16.dp),
+            modifier = Modifier.weight(1f).padding(start = CONTENT_INSET),
         )
         if (trailing != null) {
             TextButton(onClick = onTrailing) {
