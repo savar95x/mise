@@ -32,6 +32,9 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   top into the page, its second colour from the top right. Strength `GLOW_DARK` 0.26 on ink, `GLOW_LIGHT` 0.12 on paper
   (a faint wash). The reference is the Diary card slot's veiled poster. Never a full colour wash; text always sits on
   the page or on a card.
+- It scrolls with the page wherever the page scrolls (title page, log, Tonight) and fades fully to ink or paper within
+  about a screen, so the content below sits on the plain page; it stays put only where nothing scrolls (recording,
+  the unwatched title page). Cards over it near the top are slightly translucent (78 %) so they sit in it.
 - Where: the title page (on the header, scrolling with it), its log and recording view (the same glow), Tonight (the spotlight's
   poster, blending into the next one's as you swipe), and a Rewind insight about one film (hot take, grew on you,
   changed your mind; `Insight.film`). Nowhere else.

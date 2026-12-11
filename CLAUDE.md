@@ -71,7 +71,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with deep notches on a warm gradient tile, coral `#FF7A59` → magenta-red `#D6336C` (0.55; the flat deep coral of 0.53 looked muted and too close to Claude's clay), no play, no perforation; see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`PICK` = the chosen gradient; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.58)
+## Screens today (0.59)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -83,9 +83,13 @@ greys; dark: `Brand.Ink`, neutral greys), primary ink on light / cream on dark, 
 in coral. Coral only through `Accent` (scores, pins, small highlights; `Accent.text` is CoralDeep on light) and `Brand`
 (signature moments). Selected chips/segments use `chipColors()`/`segmentColors()`, the FAB `Accent.action`. Don't seed
 a tonal scheme from coral again (0.47 tinted every surface). **Poster glow** (`Glow.kt`, 0.50): Palette colours stored
-on the title (`Title.glow`/`glowOf`, never bumps updatedAt, `Glow.sweep` at start), drawn by `Modifier.filmGlow` on the
-title page (whole page), log, recording, Tonight (follows the pager while drawing) and single-film insights
-(`Insight.film`); lists stay neutral. **Blur** only from posters, always pre-blurred and cached (`PosterBackdrop(blur =
+on the title (`Title.glow`/`glowOf`, never bumps updatedAt, `Glow.sweep` at start), on scrolling pages it scrolls with the
+content and is gone within about a screen (no floor): `scrollingGlow` on the title page (LazyList), the log (0.59,
+`ScrollState` overload; was a static `filmGlow` that made the cards look pasted on, now its top rows are translucent,
+`Group(color = veil)` at 78 %) and Tonight (follows the pager *and* the list, 0.59). Static `filmGlow` only where
+nothing scrolls: the recording view, the unwatched title page, inside a single-film insight card (`Insight.film`).
+With a backdrop, `Page`'s bar is clear at the top and fills with the page colour once content scrolls under it.
+Lists stay neutral. **Blur** only from posters, always pre-blurred and cached (`PosterBackdrop(blur =
 …)` → `Images.blurred`, `Blur.of`), never a live `Modifier.blur`: title header (faded out by a DstIn mask so the glow
 shows through), recording view, the Diary's card slot. **Serif** (`QuoteFont`) for page titles (`Page(serif = true)`:
 Diary, Watchlist, Rewind, Tonight, Lines, year page), the film's name on title pages and in recording, lines,

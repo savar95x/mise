@@ -93,7 +93,8 @@ internal class GroupScope {
  * 2dp apart, with large corners on the outside of the group and small corners between rows.
  */
 @Composable
-internal fun Group(title: String? = null, modifier: Modifier = Modifier, build: GroupScope.() -> Unit) {
+/** [color]: the rows' fill, surfaceContainer unless given (the log's top rows are translucent over the glow, 0.59). */
+internal fun Group(title: String? = null, modifier: Modifier = Modifier, color: Color? = null, build: GroupScope.() -> Unit) {
     val items = GroupScope().apply(build).items
     if (items.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
@@ -113,7 +114,7 @@ internal fun Group(title: String? = null, modifier: Modifier = Modifier, build: 
         ) {
             items.forEachIndexed { i, content ->
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = color ?: MaterialTheme.colorScheme.surfaceContainer,
                     shape = groupShape(i, items.size),
                     modifier = Modifier.fillMaxWidth(),
                 ) { content() }
@@ -311,7 +312,9 @@ internal fun Page(
         contentColor = scheme.onSurface,
         topBar = { MaterialTheme(typography = barType) {
             val colors = if (backdrop != null) {
-                TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+                // Clear over the glow at the top; the page's own colour once content scrolls under it (0.59), so nothing
+                // runs under the title (the glow has scrolled away by then).
+                TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = scheme.surface)
             } else if (black || flat) {
                 TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
             } else {

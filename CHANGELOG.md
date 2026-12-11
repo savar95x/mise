@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.59.0] - 2026-12-11
+- Log and edit: the film's glow now sits at the top and scrolls away with the page, fading out within a screen, so
+  the score and the fields below sit on the plain background. Before, it stayed put behind everything and the cards
+  looked pasted on. The top cards (the film, the date, From memory, Talk about it) let the glow through a little so
+  they sit in it.
+- Tonight's glow scrolls with the page the same way, and still follows the poster in the spotlight.
+- On pages with a glow, the top bar now fills in once you scroll, so nothing runs under the title.
+
 ## [0.58.0] - 2026-12-11
 - The tab bar is back to how it was in 0.52: no ripple, the label dips and springs back when you press it with a light
   tick, the coral line slides over on a soft spring, and tabs switch as they did then. The glow (0.54) and the

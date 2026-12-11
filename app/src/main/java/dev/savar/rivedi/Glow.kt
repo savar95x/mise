@@ -173,6 +173,48 @@ fun Modifier.scrollingGlow(colors: List<Color>, list: androidx.compose.foundatio
     }
 }
 
+/**
+ * The same for a plain scrolling column (0.59, the log): drawn behind the page from its top, moving up as [scroll]
+ * scrolls, and gone within about a screen. No floor: what's below sits on the plain page.
+ */
+@Composable
+fun Modifier.scrollingGlow(colors: List<Color>, scroll: androidx.compose.foundation.ScrollState, strength: Float = 1f): Modifier {
+    val dark = isAppDark()
+    val shown by animateFloatAsState(if (colors.isEmpty()) 0f else 1f, tween(450), label = "glow")
+    val a = (if (dark) GLOW_DARK else GLOW_LIGHT) * strength
+    val main = colors.firstOrNull() ?: Color.Transparent
+    val second = colors.getOrNull(1) ?: main
+    return drawBehind {
+        if (shown <= 0f) return@drawBehind
+        val h = size.height * 0.9f
+        val top = -scroll.value.toFloat()
+        if (top + h <= 0f) return@drawBehind
+        translate(top = top) { glowBand(main, second, a * shown, h) }
+    }
+}
+
+/** The glow as a band [h] tall from the top, fading to nothing by its end. */
+internal fun DrawScope.glowBand(main: Color, second: Color, alpha: Float, h: Float) {
+    drawRect(
+        Brush.verticalGradient(
+            0f to main.copy(alpha = alpha),
+            0.5f to main.copy(alpha = alpha * 0.6f),
+            1f to Color.Transparent,
+            endY = h,
+        ),
+        size = androidx.compose.ui.geometry.Size(size.width, h),
+    )
+    drawRect(
+        Brush.radialGradient(
+            0f to second.copy(alpha = alpha * 0.6f),
+            1f to Color.Transparent,
+            center = Offset(size.width, 0f),
+            radius = size.width * 0.9f,
+        ),
+        size = androidx.compose.ui.geometry.Size(size.width, h),
+    )
+}
+
 /** The glow's gradients, for callers that change colour every frame (Tonight's swipe). */
 fun DrawScope.drawGlow(main: Color, second: Color, alpha: Float, reach: Float = 0.7f, floor: Float = 0f) {
     if (alpha <= 0f) return

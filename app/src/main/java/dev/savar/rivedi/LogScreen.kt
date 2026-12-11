@@ -306,20 +306,23 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     BackHandler { if (dirty) discard = true else close(false) }
 
     val glow = rememberGlow(t)
+    val scroll = rememberScrollState()
+    // The top rows let the glow through a little, so they sit in it instead of on it (0.59).
+    val veil = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f)
     Box(Modifier.fillMaxSize()) {
     Page(
         if (existing == null) "Log" else "Edit",
         onBack = { if (dirty) discard = true else close(false) },
-        // The same glow as the film's page (0.50).
-        backdrop = { Box(Modifier.fillMaxSize().filmGlow(glow, reach = 0.55f, floor = 0.3f)) },
+        // The film's glow at the top, scrolling away with the page and gone within a screen (0.59; static before).
+        backdrop = { Box(Modifier.fillMaxSize().scrollingGlow(glow, scroll)) },
         actions = { TextButton(onClick = { close(true) }, enabled = !recording) { Text("Save") } },
     ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
+            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             // What and when.
-            Group {
+            Group(color = veil) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Poster(t, 44.dp, corner = 8.dp, showName = false)
@@ -386,7 +389,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // Talk about it (0.44): the signature moment, so it looks like one. Above the score since 0.49: talk
             // first, rate after. The mic opens a full-screen
             // recording view; back here, each memo is a waveform chip.
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = veil, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp).animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         if (draft.memos.isEmpty()) "Talk about it" else "Say more",

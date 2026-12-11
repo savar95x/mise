@@ -100,6 +100,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -318,8 +319,8 @@ fun ExploreScreen() {
 
     // A page of its own since 0.42, opened from the Watchlist's Tonight button (a mode of the tab in 0.38–0.41).
     var stagePager by remember { mutableStateOf<androidx.compose.foundation.pager.PagerState?>(null) }
-    Page("Tonight", onBack = { nav.back() }, serif = true, backdrop = { TonightGlow(stagePager, shown) }) { pad ->
-        val list = rememberLazyListState()
+    val list = rememberLazyListState()
+    Page("Tonight", onBack = { nav.back() }, serif = true, backdrop = { TonightGlow(stagePager, shown, list) }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
             state = list,
@@ -594,7 +595,9 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
  * Read from the pager while drawing, so a swipe only redraws two gradients a frame and recomposes nothing.
  */
 @Composable
-private fun TonightGlow(pager: androidx.compose.foundation.pager.PagerState?, shown: List<Found>) {
+private fun TonightGlow(pager: androidx.compose.foundation.pager.PagerState?, shown: List<Found>, list: androidx.compose.foundation.lazy.LazyListState) {
+    // It scrolls with the page too (0.59): drawn from where the list's top is now, gone within about a screen.
+    val extent = remember(list) { Extent() }
     val dark = isAppDark()
     val glows = remember(shown, dark) { shown.map { f -> Glow.now(f.title).map { Glow.tone(it, dark) } } }
     val alpha = if (dark) GLOW_DARK else GLOW_LIGHT
@@ -607,7 +610,13 @@ private fun TonightGlow(pager: androidx.compose.foundation.pager.PagerState?, sh
             // can't hold "page + fraction" (it rounds to multiples of 128), which pinned the glow to one title.
             val (i, f) = glowSpot(p.currentPage, p.currentPageOffsetFraction)
             val (main, second) = mixGlow(glows[Math.floorMod(i, n)], glows[Math.floorMod(i + 1, n)], f)
-            drawGlow(main, second, alpha, reach = 0.65f)
+            val info = list.layoutInfo
+            extent.note(info)
+            val first = info.visibleItemsInfo.firstOrNull()
+            val scrolled = if (first == null) 0f else extent.before(first.index) - first.offset
+            val h = size.height * 0.9f
+            if (scrolled >= h) return@drawBehind
+            translate(top = -scrolled) { glowBand(main, second, alpha, h) }
         },
     )
 }
