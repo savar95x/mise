@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.58.0] - 2026-12-11
+- The tab bar is back to how it was in 0.52: no ripple, the label dips and springs back when you press it with a light
+  tick, the coral line slides over on a soft spring, and tabs switch as they did then. The glow (0.54) and the
+  feathered ripple (0.56–0.57) felt abrupt.
+
 ## [0.57.0] - 2026-12-11
 - Tab bar: the ripple reaches much further toward the edges. It's at full stock strength over the middle 80 % of the
   tab and fades out only in the outer 10 % on each side, on a soft curve, so there's still no visible edge. Its colour,

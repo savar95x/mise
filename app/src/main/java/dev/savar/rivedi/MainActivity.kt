@@ -42,17 +42,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.indication
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.layout.layout
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
@@ -111,99 +101,65 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 }
 
 /**
- * The tab bar (0.50–0.56): Rivedi's own, not Material's pill. Three plain labels on the page's ink (paper in light), a
- * thin line above. The open tab's label is full strength, the others half; under the open one a short coral line, as
- * wide as its label. Always shown (it never hides on scroll).
- *
- * Press feedback (0.56): the stock Material 3 ripple, unchanged (colour, alpha, timing, spread from the touch), drawn
- * on its own layer behind the label and feathered by a mask ([featherMask], the outer 10 % since 0.57) so it dissolves at the tab's edges: no
- * rectangle or boundary ever shows. (0.53's custom glow was too faint, 0.52's label dip too sluggish.)
- *
- * Snappy: on press-down the tick fires, the label turns bold and the line starts moving, all in the same instant,
- * from the touch handler itself; the screen switches a frame later, so composing the new tab can't hold the line back.
- * The line settles on a stiff spring in about 200 ms and is laid out without recomposing. TalkBack still sees
- * selectable tabs.
+ * The tab bar (0.50, 0.51): Rivedi's own, not Material's pill. Three plain labels on the page's ink (paper in light),
+ * a thin line above. The open tab's label is full strength, the others half; under the open one a short coral line,
+ * as wide as its label, slides to the next tab on a soft spring. Always shown (it never hides on scroll). No ripple:
+ * a press dips the label and ticks; each tab still reads as a selectable tab to TalkBack.
  */
 @Composable
 internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val view = androidx.compose.ui.platform.LocalView.current
-    val scope = rememberCoroutineScope()
-    // The tab the bar shows as open: set on press-down, ahead of the screen; follows [tab] for changes from elsewhere
-    // (Back to the Diary).
-    var open by remember { mutableStateOf(tab) }
-    LaunchedEffect(tab) { open = tab }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     // Where each label sits, measured, so the line matches the label's own width.
     val spots = remember { androidx.compose.runtime.mutableStateMapOf<Tab, Pair<Float, Float>>() }
+    val at = spots[tab]
     val lineX = remember { androidx.compose.animation.core.Animatable(0f) }
     val lineW = remember { androidx.compose.animation.core.Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
-    val stiff = remember { androidx.compose.animation.core.spring<Float>(dampingRatio = 0.86f, stiffness = 1500f) }
-    fun moveLine(to: Tab) {
-        val (x, w) = spots[to] ?: return
-        scope.launch { lineX.animateTo(x, stiff) }
-        scope.launch { lineW.animateTo(w, stiff) }
-    }
-    val at = spots[open]
     LaunchedEffect(at) {
         val (x, w) = at ?: return@LaunchedEffect
-        if (!placed) { lineX.snapTo(x); lineW.snapTo(w); placed = true } else moveLine(open)
+        if (!placed) { lineX.snapTo(x); lineW.snapTo(w); placed = true; return@LaunchedEffect }
+        val soft = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.78f, stiffness = 380f)
+        launch { lineX.animateTo(x, soft) }
+        lineW.animateTo(w, soft)
     }
     Column(Modifier.fillMaxWidth().background(scheme.surface).navigationBarsPadding()) {
         androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
         Box(Modifier.fillMaxWidth().height(56.dp)) {
             Row(Modifier.fillMaxSize().selectableGroup()) {
                 Tab.entries.forEach { t ->
-                    val on = t == open
-                    val fade by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.5f, tween(120), label = "tab")
+                    val on = t == tab
+                    val fade by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.5f, tween(220), label = "tab")
+                    // No ripple and no boxes (0.52): pressing dips the label a little and it springs back, with a
+                    // light tick.
                     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    val latestTab = androidx.compose.runtime.rememberUpdatedState(onTab)
+                    val pressed by press.collectIsPressedAsState()
+                    val dip by androidx.compose.animation.core.animateFloatAsState(
+                        if (pressed) 0.94f else 1f,
+                        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f),
+                        label = "dip",
+                    )
                     Box(
                         Modifier.weight(1f).fillMaxHeight()
-                            .pointerInput(t) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown()
-                                    // Everything the eye follows starts now, together.
+                            .selectable(
+                                selected = on,
+                                interactionSource = press,
+                                indication = null,
+                                role = androidx.compose.ui.semantics.Role.Tab,
+                                onClick = {
                                     view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                                    open = t
-                                    moveLine(t)
-                                    val p = androidx.compose.foundation.interaction.PressInteraction.Press(down.position)
-                                    press.tryEmit(p)
-                                    // The screen a frame later, once the line is on its way.
-                                    scope.launch {
-                                        androidx.compose.runtime.withFrameNanos { }
-                                        latestTab.value(t)
-                                    }
-                                    val up = waitForUpOrCancellation()
-                                    press.tryEmit(
-                                        if (up != null) androidx.compose.foundation.interaction.PressInteraction.Release(p)
-                                        else androidx.compose.foundation.interaction.PressInteraction.Cancel(p),
-                                    )
-                                }
-                            }
-                            .semantics {
-                                role = androidx.compose.ui.semantics.Role.Tab
-                                selected = on
-                                onClick { latestTab.value(t); true }
-                            },
+                                    onTab(t)
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        // The stock ripple on its own layer, feathered so its edges never show; the label sits above it.
-                        Box(
-                            Modifier.matchParentSize()
-                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                                .drawWithContent {
-                                    drawContent()
-                                    featherMask()
-                                }
-                                .indication(press, androidx.compose.material3.ripple()),
-                        )
                         Text(
                             t.label,
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                             color = scheme.onSurface.copy(alpha = fade),
-                            modifier = Modifier.onGloballyPositioned { c ->
+                            modifier = Modifier.graphicsLayer { scaleX = dip; scaleY = dip }.onGloballyPositioned { c ->
                                 val x = c.positionInParent().x + (c.parentLayoutCoordinates?.positionInParent()?.x ?: 0f)
                                 spots[t] = x to c.size.width.toFloat()
                             },
@@ -215,45 +171,13 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
                 Box(
                     Modifier
                         .offset { androidx.compose.ui.unit.IntOffset(lineX.value.toInt(), 42.dp.roundToPx()) }
-                        // Width read while laying out, so the moving line never recomposes the bar.
-                        .layout { m, _ ->
-                            val w = lineW.value.toInt().coerceAtLeast(0)
-                            val h = 2.5.dp.roundToPx()
-                            val placeable = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
-                            layout(w, h) { placeable.place(0, 0) }
-                        }
+                        .size(with(density) { lineW.value.toDp() }, 2.5.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Brand.Coral),
                 )
             }
         }
     }
-}
-
-/**
- * The tab ripple's feather (0.57): keeps what's under it fully over the central 80 % and fades it to nothing in the
- * outer 10 % toward every edge, on an eased (smoothstep) curve so the cut-off never reads as a line. A horizontal fade
- * times a vertical one: a soft rounded rectangle. Drawn with DstIn on an offscreen layer.
- */
-internal fun androidx.compose.ui.graphics.drawscope.ContentDrawScope.featherMask() {
-    val dstIn = androidx.compose.ui.graphics.BlendMode.DstIn
-    drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*FEATHER), blendMode = dstIn)
-    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*FEATHER), blendMode = dstIn)
-}
-
-/** How far in from each edge the feather reaches (fraction of the side). */
-internal const val FEATHER_EDGE = 0.10f
-
-/** The mask's stops: smoothstep from clear to solid over [FEATHER_EDGE], solid across the middle, and back. */
-private val FEATHER: Array<Pair<Float, androidx.compose.ui.graphics.Color>> = run {
-    fun ease(t: Float) = t * t * (3 - 2 * t)
-    val steps = 8
-    val rise = (0..steps).map { k ->
-        val t = k / steps.toFloat()
-        (t * FEATHER_EDGE) to androidx.compose.ui.graphics.Color.Black.copy(alpha = ease(t))
-    }
-    val fall = rise.reversed().map { (x, c) -> (1f - x) to c }
-    (rise + fall).toTypedArray()
 }
 
 /** Full-screen pages that open over the tabs. */
@@ -406,8 +330,7 @@ fun RivediRoot(
                         Box(Modifier.fillMaxSize().padding(padding)) {
                             // Each tab keeps its own saved state (0.51), so switching tabs and back lands where you were.
                             val tabSaved = rememberSaveableStateHolder()
-                            // Tabs cross-fade in 120 ms at most (0.54): the switch should feel instant.
-                            AnimatedContent(tab, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) }, label = "tab") { t ->
+                            AnimatedContent(tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
                                 tabSaved.SaveableStateProvider(t.name) {
                                     when (t) {
                                         Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })

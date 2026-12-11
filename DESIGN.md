@@ -52,18 +52,12 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - The tab bar is Rivedi's own (`TabBar` in MainActivity.kt): Diary · Watchlist · Rewind as plain labels on the page's
   colour, a thin line above; the open label full strength, the others at 50%, and a short coral line (label-wide,
   2.5 dp, rounded) under the open one. No Material pill. Always shown.
-  - **Press feedback (0.56): the stock Material 3 ripple, feathered.** `ripple()` unchanged (bounded, default colour,
-    `RippleAlpha`, timing and spread from the touch point), drawn on its own offscreen layer behind the label and
-    masked with DstIn (`featherMask`): fully opaque over the central 80 %, fading to transparent only in the outer
-    10 % toward every edge (`FEATHER_EDGE` = 0.10), on an eased smoothstep curve so the cut-off never reads as a line
-    (a horizontal fade times a vertical one). It reaches nearly to the edges like stock and dissolves just before the
-    tab's bounds, so no rectangle or tab boundary ever shows. (0.56 faded over the outer 35 %: too narrow.) The label sits above, unaffected. Rejected: 0.52's label dip
-    (sluggish), 0.54's custom radial glow (too faint).
-  - **Snappy:** on press-down, from the touch handler itself, the haptic tick (CLOCK_TICK), the label's change (bold
-    at once, colour in 120 ms) and the line's move all start together; the screen switches one frame later, so
-    composing the new tab can't delay the line. The line settles on a stiff spring (damping 0.86, stiffness 1500,
-    about 200 ms, a hint of overshoot at most), laid out without recomposition, and arrives with the bold label. The
-    screens cross-fade in 120 ms at most.
+  - **Feel (0.52, restored in 0.58):** no ripple and no boxes. Pressing a tab dips its label to 0.94 and it springs
+    back (spring damping 0.5, stiffness 600), with a light haptic tick (CLOCK_TICK) on tap. The coral line slides to
+    the new tab on a soft spring (damping 0.78, stiffness 380); labels fade between full and half strength in 220 ms;
+    the screens cross-fade (in 180 ms, out 120 ms).
+  - The owner tried a soft glow (0.54) and a feathered stock ripple (0.56–0.57) and went back to 0.52: don't change
+    the tab bar's feel again without asking.
 - Poster to page: the poster you tap grows into its title page's header and Back shrinks it home (`Shared.kt`), from
   the Diary, Watchlist, Tonight and Rewind.
 
@@ -74,7 +68,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 |---|---|---|
 | Ink | `#0F0F11` | Dark mode's page, bars and tab bar. Light mode's primary: Log, Add, Save, selected chips/segments/tabs. Text on coral. |
 | Cream | `#EEE7DC` | Dark mode's primary: Log, Add, Save, selected chips/segments/tabs (never pure white). Story-card paper. Text in the recording view. |
-| Coral | `#E2957A` | The accent: fills (badges, the mic, the score slider, insight bars, the tab bar's dot), icons, large text, and any coral text on dark. |
+| Coral | `#E2957A` | The accent: fills (badges, the mic, the score slider, insight bars, the tab bar's line), icons, large text, and any coral text on dark. |
 | CoralDeep | `#C8664A` | Small coral text on light backgrounds (scores, highlights, errors), for contrast. |
 
 ### Light (`RivediLight` in Theme.kt)

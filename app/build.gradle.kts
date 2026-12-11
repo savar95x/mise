@@ -59,6 +59,9 @@ android {
             all { test ->
                 test.maxHeapSize = "4g"
                 test.systemProperty("shots.dir", layout.buildDirectory.dir("shots").get().asFile.absolutePath)
+                // Robolectric fetches its Android runtime from Maven Central itself, outside Gradle's repositories:
+                // send it through Google's mirror too (Sonatype's rate limit broke a test run in 0.58).
+                test.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
             }
         }
     }
