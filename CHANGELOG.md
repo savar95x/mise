@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.63.0] - 2026-12-11
+- Tab bar back to its first, minimal version: plain labels, the open one in bold, a small coral dot under it that
+  slides when you switch, and the normal tap ripple. 0.60's icons and pill are gone.
+
 ## [0.62.0] - 2026-12-11
 **Closing a film, not filling in a form.**
 - Logging tonight's film opens on the film and your voice: its title large, "Today" under it (tap to change the

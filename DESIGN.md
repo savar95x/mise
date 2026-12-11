@@ -52,16 +52,13 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   ink (light). Pickers open as pages, never sheets.
 
 ## Navigation
-- The tab bar is Rivedi's own (`TabBar` in MainActivity.kt, 0.60): Diary · Watchlist · Rewind, each an icon and its
-  label side by side on the page's colour, a faint hairline above, 64 dp tall. The open tab sits in a neutral pill
-  (onSurface at 11% on dark, 7% on light; 40 dp, fully round) with its icon filled and coral (`Accent.text`) and its
-  label semibold at full strength; the others have outlined icons, medium labels, at 55%. Always shown.
-  - **Feel (0.60):** the pill slides to the new tab and stretches on the way: the leading edge on a stiff spring
-    (damping 0.8, stiffness 900), the trailing edge on a soft one (0.85, 340). A press is felt at touch-down: a
-    CLOCK_TICK, the tab shrinks to 0.9 in 80 ms with a faint pill under it, and springs back (0.5, 800) on release.
-    The newly opened tab's icon pops from 0.78 (0.42, 650). Screens cross-fade (in 180 ms, out 120 ms). No ripple.
-  - History: plain labels with a coral underline (0.50–0.59); a soft glow (0.54) and a feathered ripple (0.56–0.57)
-    were tried and dropped. Ask the owner before changing the tab bar's feel.
+- The tab bar is Rivedi's own (`TabBar` in MainActivity.kt, 0.50's, restored in 0.63): Diary · Watchlist · Rewind as
+  plain labels on the page's colour, a thin line above, 56 dp tall; the open label semibold in full ink/cream, the
+  others in onSurfaceVariant, and a small coral dot (5 dp) under the open one that slides to the next tab on the
+  default spatial spring. Taps use the standard ripple. No icons, no pill. Always shown.
+  - History: 0.50 dot → 0.51–0.59 label-wide coral line (0.52 swapped the ripple for a label dip) → 0.54 soft glow
+    and 0.56–0.57 feathered ripple (dropped) → 0.60 icons in a sliding pill ("too bulky") → 0.63 back to 0.50.
+    Keep it minimal; ask the owner before changing it.
 - Poster to page: the poster you tap grows into its title page's header and Back shrinks it home (`Shared.kt`), from
   the Diary, Watchlist, Tonight and Rewind.
 
@@ -72,7 +69,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 |---|---|---|
 | Ink | `#0F0F11` | Dark mode's page, bars and tab bar. Light mode's primary: Log, Add, Save, selected chips/segments/tabs. Text on coral. |
 | Cream | `#EEE7DC` | Dark mode's primary: Log, Add, Save, selected chips/segments/tabs (never pure white). Story-card paper. Text in the recording view. |
-| Coral | `#E2957A` | The accent: fills (badges, the mic, the score slider, insight bars, the open tab's icon), icons, large text, and any coral text on dark. |
+| Coral | `#E2957A` | The accent: fills (badges, the mic, the score slider, insight bars, the tab bar's dot), icons, large text, and any coral text on dark. |
 | CoralDeep | `#C8664A` | Small coral text on light backgrounds (scores, highlights, errors), for contrast. |
 
 ### Light (`RivediLight` in Theme.kt)
