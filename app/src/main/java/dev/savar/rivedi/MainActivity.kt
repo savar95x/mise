@@ -184,20 +184,25 @@ class Nav(
     var forward = true
         private set
 
-    fun open(r: Route) { forward = true; stack += r }
+    /** Never the same page twice in a row (0.78). */
+    fun open(r: Route) { if (stack.lastOrNull() == r) return; forward = true; stack += r }
     fun back() { forward = false; if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
     /** Replaces the top page (Log → its title page after saving). */
     fun replace(r: Route) { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex); forward = true; stack += r }
-    /** After saving a log: back to that title's page, opening it if the log was started from search. */
-    fun afterSave(titleId: String) {
-        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+    /**
+     * After saving a log (0.78): the log comes off the stack and nothing else goes on, so you're back where you
+     * started logging (the Diary, the Watchlist, Tonight, or the title page if you logged from there). The ending
+     * page or the story card then opens over that. (Until 0.77 it pushed the title page, a second copy when you'd
+     * come from one opened by a poster, so Back showed the same page again.)
+     */
+    fun afterSave() {
+        if (stack.isNotEmpty() && stack.last() is Route.Log) stack.removeAt(stack.lastIndex)
         forward = false
-        if (stack.lastOrNull() != Route.TitlePage(titleId)) { forward = true; stack += Route.TitlePage(titleId) }
     }
 
     /**
-     * A watch whose story card the title page should open once it's on screen: a backfill just logged, or Share story
-     * on the ending page (0.62; new logs no longer open it by themselves).
+     * A watch whose story card opens as an overlay over whatever screen is showing (0.78: app-wide, not only the title
+     * page): a backfill just logged, Share story on the ending page. Back closes it, and you're where you were.
      */
     var storyFor by mutableStateOf<String?>(null)
 
@@ -363,6 +368,16 @@ fun RivediRoot(
             }
         } }
         } }
+
+        // The story card, over whichever screen you're on (0.78), once the page change has settled.
+        nav.storyFor?.let { sid ->
+            var ready by remember(sid) { mutableStateOf(false) }
+            LaunchedEffect(sid) { kotlinx.coroutines.delay(380); ready = true }
+            val w = Store.watch(sid)
+            val t = w?.let { Store.title(it.titleId) }
+            if (w == null || t == null) LaunchedEffect(sid) { nav.storyFor = null }
+            else if (ready) StorySheet(t, w) { nav.storyFor = null }
+        }
 
         search?.let { purpose ->
             SearchSheet(purpose, onDismiss = { search = null }) { title ->

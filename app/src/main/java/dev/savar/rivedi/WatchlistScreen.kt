@@ -272,10 +272,15 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         return@LazyColumn
                     }
                     // Films | Shows (0.76): which list you're looking at, not a view or a sort.
+                    // A compact pill (0.78: the full-width segmented row was too bold), with each list's count.
                     ix.item("segments") {
-                        Segmented(listOf(Kind.MOVIE, Kind.TV), segment, { if (it == Kind.TV) "Shows" else "Films" }, Modifier.padding(top = 4.dp, bottom = 4.dp)) {
-                            WatchlistPrefs.segment = it
-                        }
+                        val whole = Store.watchlist()
+                        val counts = remember(whole) { whole.groupingBy { it.kind }.eachCount() }
+                        SlidePill(
+                            listOf(Kind.MOVIE, Kind.TV), segment,
+                            { (if (it == Kind.TV) "Shows" else "Films") to (counts[it] ?: 0).toString() },
+                            Modifier.padding(start = CONTENT_INSET, top = 4.dp, bottom = 4.dp),
+                        ) { WatchlistPrefs.segment = it }
                     }
                     if (all.isEmpty()) {
                         ix.item("none") {
@@ -292,7 +297,8 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     groups.forEach { (heading, titles) ->
                         if (heading != null) {
                             ix.header("h:$heading", heading) {
-                                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = CONTENT_INSET, top = 12.dp, bottom = 10.dp)) {
+                                // List headings at CONTENT_INSET (over the row posters); Posters headings flush with the grid (0.78).
+                                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = if (view == ListView.LARGE) GRID_INSET else CONTENT_INSET, top = 12.dp, bottom = 10.dp)) {
                                     Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                                 }
                             }

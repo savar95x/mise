@@ -268,8 +268,6 @@ private fun DiaryBody(
                                 )
                             }
                         }
-                        // The shows you're in the middle of (0.76), only when there are some.
-                        if (shelf.isNotEmpty()) ix.item("shelf") { WatchingShelf(shelf, Modifier.padding(top = 12.dp)) }
                         // One card slot: something pending, else a memory, else nothing (0.41).
                         ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 12.dp, bottom = 8.dp)) }
                     }
@@ -280,6 +278,27 @@ private fun DiaryBody(
                     var first = !searching
                     fun group(label: String, mark: String, ws: List<Watch>, byDate: Boolean = true) {
                         if (diaryGroup(ix, label, mark, ws, view, byDate, first)) first = false
+                    }
+                    // The shows you're in the middle of (0.76), after the card slot, before the months (0.78), in the
+                    // Diary's view: Compact rows with "S2 · E5" on the right, or poster tiles. Only when there are some.
+                    if (!searching && shelf.isNotEmpty()) {
+                        if (view == DiaryView.COMPACT) {
+                            ix.header("h:watching", "Watching") { GroupHeading("Watching", top = if (first) 12.dp else 20.dp, start = CONTENT_INSET) }
+                            shelf.forEachIndexed { i, w ->
+                                val t = Store.title(w.titleId) ?: return@forEachIndexed
+                                ix.item("watching:" + w.id) {
+                                    val nav = LocalNav.current
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                        shape = groupShape(i, shelf.size),
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = if (i == shelf.lastIndex) 0.dp else 2.dp),
+                                    ) { CompactRow(t, w, byDate = true, progress = Shows.progress(w).label) { nav.open(Route.Progress(w.id)) } }
+                                }
+                            }
+                        } else {
+                            ix.item("shelf") { WatchingShelf(shelf, Modifier.padding(top = if (first) 12.dp else 20.dp)) }
+                        }
+                        first = false
                     }
                     if (sort == DiarySort.DATE) {
                         groups.forEach { (label, ws) -> group(label, shortMark(label, ws), ws) }
@@ -331,8 +350,9 @@ private fun diaryGroup(
 ): Boolean {
     val rows = list.mapNotNull { w -> Store.title(w.titleId)?.let { it to w } }
     if (rows.isEmpty()) return false
-    // Every heading starts at CONTENT_INSET (0.77), in line with the Compact dates, in both views.
-    val start = CONTENT_INSET
+    // Compact headings start at CONTENT_INSET, in line with the dates (0.77); poster grids' are flush with the first
+    // poster column (0.78).
+    val start = if (view == DiaryView.POSTERS) GRID_INSET else CONTENT_INSET
     ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp, start = start) }
     when (view) {
         DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 12.dp) { (t, w), m ->
@@ -418,7 +438,7 @@ private const val TNUM = "tnum"
  * tabular figures. A row is 64 dp at the default font size.
  */
 @Composable
-private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit) {
+private fun CompactRow(t: Title, w: Watch, byDate: Boolean, progress: String? = null, onClick: () -> Unit) {
     // Sorted by rating, the score leads (0.34: the owner found a full date in the block messy there): the score in
     // the block on the left, where the day is when sorted by date, and the month it was watched, quiet, on the right.
     val byRating = !byDate
@@ -463,7 +483,8 @@ private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit)
         }
         Spacer(Modifier.width(16.dp))
         // A show reads "Arcane · Season 2" with the TV mark (0.76): the season is the entry, like a film.
-        val season = if (t.kind == Kind.TV) Fmt.scope(w, withEpisodes = false) else ""
+        // A show in progress (the Watching group, 0.78) shows where you are on the right instead.
+        val season = if (t.kind == Kind.TV && progress == null) Fmt.scope(w, withEpisodes = false) else ""
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 t.name + if ((w.id in Store.rewatchIds())) " ↺" else "",
@@ -481,7 +502,9 @@ private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit)
             }
         }
         Spacer(Modifier.width(12.dp))
-        if (byRating) {
+        if (progress != null) {
+            Text(progress, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TNUM), color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        } else if (byRating) {
             // The month it was watched, quiet, right-aligned to the inset.
             monthOf(w)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
         } else {

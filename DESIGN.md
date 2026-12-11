@@ -58,20 +58,30 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   text (Thoughts, Why this score, memo transcripts) is upright serif at a comfortable size: on the watch card, Why at
   20/28 sp, Thoughts and transcripts at 17/26 sp.
 
-## One inset (0.77)
+## One inset (0.77), two rules for headings (0.78)
+- **Lists (Compact, List) → `CONTENT_INSET`; poster grids → flush with the first poster column (`GRID_INSET`, a 2 dp
+  optical nudge for the label's side bearing).** A heading sits over what it heads: in a list, the text inside the
+  cards; in a grid, the posters' edge. So the Diary's Posters view (headings and the Watching shelf) and the
+  Watchlist's Posters view use `GRID_INSET`; everything below uses `CONTENT_INSET`.
 - **`CONTENT_INSET` = 20 dp** (Components.kt), measured from the card or grid's left edge: every section heading and
-  inline line starts there, on every screen and in every view. Diary month and rating headings (Compact and Posters),
-  the year line, the Watching shelf, Watchlist groups ("Pinned", "This month", decades; List and Posters), Tonight's
+  inline line in lists starts there. Diary month and rating headings (Compact), the year line, the Watching group
+  (Compact), Watchlist groups ("Pinned", "This month", decades; List), the Films | Shows pill (both views), Tonight's
   "Mood", Rewind's headings, Lines, the year page, Group titles (Settings), the title page's "Your watches"
   (16 dp page margin + the inset), result lines. Content lines up with it too: the Diary's Compact dates and the
   Watchlist's row posters start at the inset; poster grids stay flush with the card edge. Switching tabs or views
   never moves a heading sideways.
 
 ## Shows (0.76)
-- **Watching shelf:** at the top of the Diary, between the search bar and the card slot, only while a show is in
-  progress (no empty state). A "Watching" heading at the content inset, then a row of posters (84 dp wide, 12 dp
-  corners, 12 dp apart) bleeding to the screen edges, each with its title (labelLarge) and "S2 · E5" (labelMedium,
-  muted). Neutral: no coral, no glow.
+- **Watching (0.78):** in the Diary after the card slot and before the months, only while a show is in progress (no
+  empty state). It follows the Diary's view. Compact: a "Watching" group of Compact rows (same geometry, no poster),
+  "S2 · E5" muted on the right where the score goes; tap → the progress page. Posters: a "Watching" heading flush with
+  the posters, then a row of posters (84 dp wide, 12 dp corners, 12 dp apart) bleeding to the screen edges, "S2 · E5"
+  as a neutral `Badge` inside the poster's bottom-left, 6 dp clear of the corner, the title under it (labelLarge).
+  Neutral: no coral, no glow.
+- **Films | Shows pill (0.78):** not a full-width segmented row. A pill as wide as its two labels, 32 dp tall (a
+  small chip), at `CONTENT_INSET` under the search bar: quiet track (`surfaceContainerHighest`), the selected label
+  on a thumb in the selected colour (cream with ink text on dark, ink with paper text on light) that slides and
+  resizes on the spatial spring; the other label muted; each count after its label at 60 % (`SlidePill`).
 - **Progress page:** a page with the small serif bar; the poster and "Season 2" in the serif, a big filled
   "+1 episode" (64 dp tall), the steppers as one Group, Finished season tonal, Stop watching a quiet text button.
 - Show rows in the Diary: "Arcane · Season 2" (the season muted) with the small TV mark, same Compact geometry.

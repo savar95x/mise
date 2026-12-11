@@ -153,14 +153,8 @@ fun TitleScreen(id: String, from: String? = null) {
     var link by remember { mutableStateOf(false) }
     val linkScope = rememberCoroutineScope()
 
-    // Asked for (Share story on the ending page, 0.62) or a backfill just logged: the story card once the page has
-    // settled in. New logs go through the ending page and never open it by themselves.
-    LaunchedEffect(nav.storyFor) {
-        val sid = nav.storyFor ?: return@LaunchedEffect
-        delay(420)
-        watches.firstOrNull { it.id == sid }?.let { story = it }
-        nav.storyFor = null
-    }
+    // The story card that opens by itself (a backfill, Share story on the ending page) is app-wide since 0.78
+    // (MainActivity, `Nav.storyFor`); the Story button here opens it directly.
 
     // Scores and trailer are saved with the title, so the page is complete the moment it opens. Titles
     // fetched by an older version (detailsV) are refreshed once, and any title once its details are a month old.

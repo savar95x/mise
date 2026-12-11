@@ -324,7 +324,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // page over the title page, where sharing the story is a choice; a backfill opens its story card as before.
             val closing = existing == null && !draft.watching && !draft.backfill
             if (existing == null && !draft.watching && !closing) nav.storyFor = draft.id
-            nav.afterSave(titleId)
+            nav.afterSave()
             if (closing) nav.open(Route.Closing(draft.id))
         } else {
             recordedHere.forEach { Store.memoFile(ctx, it).delete() }

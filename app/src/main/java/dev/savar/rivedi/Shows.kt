@@ -134,15 +134,15 @@ object Shows {
 }
 
 /**
- * The Watching shelf (0.76) at the top of the Diary: the shows you're in the middle of, as a compact row of posters
- * with where you are ("S2 · E5"). Tap one for its progress page. Shown only while something's in progress.
+ * The Watching shelf (0.76) in the Diary's Posters view (0.78: Compact shows it as rows): the shows you're in the
+ * middle of, as a row of posters, each wearing where you are ("S2 · E5") as a badge inside the poster. Tap one for its
+ * progress page. Shown only while something's in progress. Its heading is flush with the posters, like every grid's.
  */
 @Composable
 fun WatchingShelf(shelf: List<Watch>, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
-    val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
-        Text("Watching", style = MaterialTheme.typography.labelLarge, color = scheme.primary, modifier = Modifier.padding(start = CONTENT_INSET, bottom = 10.dp))
+        Text("Watching", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = GRID_INSET, bottom = 10.dp))
         LazyRow(
             Modifier.bleed(16.dp),
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -151,11 +151,14 @@ fun WatchingShelf(shelf: List<Watch>, modifier: Modifier = Modifier) {
             items(shelf, key = { it.id }) { w ->
                 val t = Store.title(w.titleId) ?: return@items
                 Column(
-                    Modifier.width(SHELF_POSTER).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.Progress(w.id)) },
+                    Modifier.width(SHELF_POSTER).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.Progress(w.id)) }.padding(bottom = 6.dp),
                 ) {
-                    Poster(t, SHELF_POSTER, corner = 12.dp, showName = false)
+                    // The progress sits on the poster, padded clear of its rounded corner (0.78: it was clipped by it).
+                    androidx.compose.foundation.layout.Box {
+                        Poster(t, SHELF_POSTER, corner = 12.dp, showName = false)
+                        androidx.compose.foundation.layout.Box(Modifier.align(Alignment.BottomStart).padding(6.dp)) { Badge(Shows.progress(w).label) }
+                    }
                     Text(t.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                    Text(Shows.progress(w).label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1)
                 }
             }
         }

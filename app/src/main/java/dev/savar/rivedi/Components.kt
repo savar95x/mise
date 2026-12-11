@@ -239,6 +239,67 @@ internal fun <T> Segmented(
     }
 }
 
+/**
+ * A compact two-way choice (0.78, the Watchlist's Films | Shows): a quiet track as wide as its labels, the selected
+ * one on a thumb in the selected colour (cream on dark, ink on light) that slides across on the spatial spring; the
+ * other label muted. [label] gives each option's name and an optional muted count. Small-chip height.
+ */
+@Composable
+internal fun <T> SlidePill(options: List<T>, selected: T, label: (T) -> Pair<String, String?>, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val widths = remember(options) { androidx.compose.runtime.mutableStateListOf<Int>().apply { repeat(options.size) { add(0) } } }
+    val i = options.indexOf(selected).coerceAtLeast(0)
+    val x = widths.take(i).sum().toFloat()
+    val w = widths.getOrElse(i) { 0 }.toFloat()
+    val ax = remember { androidx.compose.animation.core.Animatable(x) }
+    val aw = remember { androidx.compose.animation.core.Animatable(w) }
+    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    androidx.compose.runtime.LaunchedEffect(x, w) {
+        // The first measure snaps; a change of choice slides.
+        if (aw.value == 0f) { ax.snapTo(x); aw.snapTo(w) } else {
+            kotlinx.coroutines.coroutineScope {
+                launch { ax.animateTo(x, spec) }
+                launch { aw.animateTo(w, spec) }
+            }
+        }
+    }
+    Box(modifier.height(32.dp).clip(CircleShape).background(scheme.surfaceContainerHighest).padding(2.dp)) {
+        if (aw.value > 0f) {
+            Box(
+                Modifier.fillMaxHeight().width(with(density) { aw.value.toDp() })
+                    .graphicsLayer { translationX = ax.value }.clip(CircleShape).background(Accent.selected),
+            )
+        }
+        Row(Modifier.fillMaxHeight()) {
+            options.forEachIndexed { k, o ->
+                val on = k == i
+                val c by androidx.compose.animation.animateColorAsState(if (on) Accent.onSelected else scheme.onSurfaceVariant, label = "pill")
+                val (name, count) = label(o)
+                Box(
+                    Modifier.fillMaxHeight().onSizeChanged { if (widths[k] != it.width) widths[k] = it.width }
+                        .clip(CircleShape).clickable { onSelect(o) }.padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            append(name)
+                            if (count != null) {
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = c.copy(alpha = 0.6f)))
+                                append("  $count")
+                                pop()
+                            }
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = c,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Things that come and go expand + fade instead of popping in. */
 @Composable
 internal fun Reveal(visible: Boolean, content: @Composable () -> Unit) {
@@ -519,6 +580,12 @@ private fun ScrollThumb(scrolling: Boolean, total: Int, visible: Int, first: Int
  * and the Watchlist's row posters. One value, so headings never jump between tabs or views.
  */
 internal val CONTENT_INSET = 20.dp
+
+/**
+ * Where headings start in poster grids (0.78): flush with the first poster column, nudged 2 dp for the label's side
+ * bearing. Compact and List views keep [CONTENT_INSET] (their content sits inside cards).
+ */
+internal val GRID_INSET = 2.dp
 
 /** Room the quick-return bar takes at the top of a list: its 44 dp field with 8 dp above and below. */
 internal val QuickBarSpace = 60.dp

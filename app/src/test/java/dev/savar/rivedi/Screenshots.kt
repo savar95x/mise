@@ -250,6 +250,23 @@ class Screenshots {
         done()
     }
 
+    /** Posters views (0.78): headings flush with the first poster column, the pill at the inset. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigWatchlistFilmsPosters() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
+        shot("big_watchlist_films_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigWatchlistShowsPosters() {
+        big(); WatchlistPrefs.segment = Kind.TV; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
+        shot("big_watchlist_shows_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); WatchlistPrefs.segment = Kind.MOVIE; done()
+    }
+
     /** A show in progress (0.76): +1 episode, season and episode, Finished season, Stop watching. */
     @Test fun progressPage() {
         big()

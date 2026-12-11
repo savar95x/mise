@@ -59,7 +59,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | `Drive.kt` | All sync, in the user's own Google Drive app folder: Google Identity `AuthorizationClient` (scope `drive.appdata` + `email`, non-sensitive) and plain Drive REST v3. One JSON file per title/watch (`title-<id>.json`, `watch-<id>.json`, `appProperties.u` = updatedAt) beside the memo audio files; local index `files/drive-index.json` (ids, u, cursor), incremental `modifiedTime >` listings, a full listing daily (dedupe, orphan memos older than a week). Pull newer → `Store.merge`, push newer, then audio. Other phones download a memo on first play (`fetch`). Needs the Cloud setup below. |
 | `Backup.kt` | Zip export/import of journal.json + memos (merge on import). |
 | `Export.kt`, `Ladder.kt` | Export for analysis: one flat JSON via the file picker, schema in `docs/export-schema.md` (bump `Export.SCHEMA` on breaking changes). `Ladder`: the "nearest films on this score" line under each slider (sorted once, binary search). Analytics UI: Rewind's insights (0.45). |
-| `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette, three `StoryTemplate`s (Poster, Ticket, Placard), all clear of Instagram's top bar and reply bar; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Rivedi. Opens from the title page's Story button, from Share story on the ending page (0.62, `Nav.storyFor`) and by itself after a backfill: the card is the app's reason to exist, keep it discoverable and beautiful. |
+| `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette, three `StoryTemplate`s (Poster, Ticket, Placard), all clear of Instagram's top bar and reply bar; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Rivedi. Opens from the title page's Story button, from Share story on the ending page (0.62, `Nav.storyFor`, an overlay over any screen since 0.78) and by itself after a backfill: the card is the app's reason to exist, keep it discoverable and beautiful. |
 | `LogScreen.kt` (layers) | **Three layers (0.40, the owner's spec):** quick (title/date group, Talk about it, the score(s)), "If you like" (Thoughts, State of mind, lines, Why this score, story line), then Advanced (Going in, How you watched, What it asks of you) only when `settings.advanced` or the watch has data there. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
@@ -75,7 +75,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.77)
+## Screens today (0.78)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -105,8 +105,9 @@ transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (0.50's,
 the blurred poster in both modes. **Lists are
 Material list groups** (as in Android 16's notifications: `Browse.Pill`/`Surface` with `groupShape(i, n)`, big
 corners at a section's ends, small between, `ListGap` = 2 dp), one LazyColumn item per row, never free-floating
-cards. Section headings scroll with the list (sticky headers read as a second bar). **Every heading and inline line
-starts at `CONTENT_INSET` (20 dp from the card/grid edge, 0.77)**: Diary (both views), year line, shelf, Watchlist
+cards. Section headings scroll with the list (sticky headers read as a second bar). **Every heading and inline line in lists
+starts at `CONTENT_INSET` (20 dp from the card/grid edge, 0.77); in poster grids headings are flush with the first
+poster column (`GRID_INSET`, 2 dp optical nudge, 0.78)**: Diary (both views), year line, shelf, Watchlist
 groups and its row posters, Tonight's Mood, Rewind, Lines, year page, Group titles, the title page's sections; see
 DESIGN.md. `FastScroller` on long lists.
 **No bottom sheets for browsing** (the owner finds them jittery even at 120 Hz): pickers are pages or small menus.
@@ -141,8 +142,9 @@ default + `Fonts.picks` (sans only); the full Google Fonts browser was removed i
 **Films first, series with their own rhythm (0.76, after friends found films and shows mixed everywhere).** A show is
 logged a season at a time (or "whole show"): one score, memos, thoughts, lines and story card per season, like a film;
 episodes are progress only, never reviewed. While in progress it sits on the Diary's **Watching shelf**
-(`WatchingShelf`: a compact row of posters with "S2 · E5", only when something's in progress, no empty state, hidden
-while searching) → **`ProgressPage`** (a page, not a sheet: big "+1 episode" that becomes "Finished season N" at a
+(0.78: after the card slot, before the months, following the Diary's view: Compact = a "Watching" group of
+`CompactRow(progress = "S2 · E5")`; Posters = `WatchingShelf`, a row of posters with the progress as a `Badge` inside
+each; only when something's in progress, no empty state, hidden while searching) → **`ProgressPage`** (a page, not a sheet: big "+1 episode" that becomes "Finished season N" at a
 known last episode, Season/Episode steppers, Finished season → `Route.Log(finish = true)` prefilled, Stop watching
 with Undo). "Start watching" / "Watching · S2 · E5" on a show's title page (`Shows.start`: resumes a stopped watch,
 else the season after the last finished, E1). `Spot.StillWatching` is gone from the card slot: the shelf replaces it.
@@ -175,7 +177,8 @@ the insights) → `Story.yearCard`, a 1080×1920 placard-style card in bundled N
 hours, top rated with poster, hot take, grew on me, most-used word. No review text.
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: pin/unpin, remove).
-**Films | Shows** (0.76): a two-segment switch at the top of the list, Films each launch; each segment has its own
+**Films | Shows** (0.76): a compact `SlidePill` (0.78, Components.kt: as wide as its labels, at `CONTENT_INSET`,
+sliding thumb, muted counts) at the top of the list, Films each launch; each segment has its own
 sort and view (prefs `sort`/`layout` for films, `sort_tv`/`layout_tv` for shows) and keeps its scroll position
 (`rememberSaveableStateHolder`); the search searches the segment. Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Posters**
@@ -258,7 +261,10 @@ Edit; Clear under the slider, with Undo). Going in / How you watched / What it a
 (`OptField`) until they hold text, and fold back when left empty (a deleted line gets Undo).
 **Closure (0.62):** a new log for today (not From memory, not Still watching) shows only `FilmCard` with a "Today"
 link (opens the date page) above Talk about it, no Watched / From memory rows (0.62 had a big serif `QuietHeader`;
-0.64 made the film card the top everywhere); any other date brings the rows back. Saving such a log lands on the title page and pushes `Route.Closing` (`ClosingScreen` in LogScreen.kt):
+0.64 made the film card the top everywhere); any other date brings the rows back. **Back stack after Save (0.78, `Nav.afterSave`):** only the Log route comes off; nothing is pushed for the title, so
+you land where you started (Diary, Watchlist, Tonight, or the title page you logged from) and Back from the ending
+page or story card goes straight there. `Nav.open` never pushes a route equal to the top. The story card
+(`Nav.storyFor`) is an app-wide overlay in `RivediRoot`, not the title page's. Saving such a log pushes `Route.Closing` (`ClosingScreen` in LogScreen.kt):
 glow, poster, serif title, "Friday, 11 December · your 41st film of 2026" (`Store.countThisYear`, as the Diary),
 headline score large in coral with `placing()` ("Between … and …" from `Ladder`), one of your own lines (a line you
 liked, else the story line, never Thoughts), "Last time" for a rewatch; Done / Share story (sets `nav.storyFor` and

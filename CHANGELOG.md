@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.78.0] - 2026-12-12
+- Back after logging goes where you started: the Watchlist, the Diary, Tonight, or the title page if you logged from
+  there. Saving no longer opens a second copy of the title page, and the story card opens over the screen you're on,
+  so one Back closes it.
+- Watchlist: Films | Shows is a small pill under the search bar, with how many of each, instead of a full-width bar.
+  The choice slides across.
+- Diary: Watching comes after the card, before the months, and follows the view. In Compact it's a short group of
+  rows with "S2 · E5" on the right; in Posters the season and episode sit inside the poster instead of being cut off.
+- Posters views: headings line up with the posters' edge.
+
 ## [0.77.0] - 2026-12-12
 - One inset for every heading: month headings, the year line, Pinned and This month, Mood, Rewind's and Lines'
   headings, Settings groups and the title page's sections all start at the same place, in every tab and view, so
