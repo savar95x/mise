@@ -89,6 +89,10 @@ object Glow {
     }
 }
 
+/** The glow's strength at its brightest: on ink, and (fainter, a wash) on paper. */
+const val GLOW_DARK = 0.26f
+const val GLOW_LIGHT = 0.12f
+
 /** The film's glow colours, toned for the theme; empty until known (then [FilmGlow] fades in, the page never shifts). */
 @Composable
 fun rememberGlow(t: Title?, forceDark: Boolean = false): List<Color> {
@@ -109,7 +113,7 @@ fun rememberGlow(t: Title?, forceDark: Boolean = false): List<Color> {
 fun FilmGlow(colors: List<Color>, modifier: Modifier = Modifier, strength: Float = 1f, reach: Float = 0.7f, floor: Float = 0f) {
     val dark = isAppDark()
     val shown by animateFloatAsState(if (colors.isEmpty()) 0f else 1f, tween(450), label = "glow")
-    val a = (if (dark) 0.34f else 0.16f) * strength
+    val a = (if (dark) GLOW_DARK else GLOW_LIGHT) * strength
     val main = colors.firstOrNull() ?: Color.Transparent
     val second = colors.getOrNull(1) ?: main
     Box(modifier.drawBehind { if (shown > 0f) drawGlow(main, second, a * shown, reach, floor) })
@@ -120,7 +124,7 @@ fun FilmGlow(colors: List<Color>, modifier: Modifier = Modifier, strength: Float
 fun Modifier.filmGlow(colors: List<Color>, strength: Float = 1f, reach: Float = 0.7f, floor: Float = 0f, forceDark: Boolean = false): Modifier {
     val dark = forceDark || isAppDark()
     val shown by animateFloatAsState(if (colors.isEmpty()) 0f else 1f, tween(450), label = "glow")
-    val a = (if (dark) 0.34f else 0.16f) * strength
+    val a = (if (dark) GLOW_DARK else GLOW_LIGHT) * strength
     val main = colors.firstOrNull() ?: Color.Transparent
     val second = colors.getOrNull(1) ?: main
     return drawBehind { if (shown > 0f) drawGlow(main, second, a * shown, reach, floor) }

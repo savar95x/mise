@@ -600,7 +600,7 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
 private fun TonightGlow(pager: androidx.compose.foundation.pager.PagerState?, shown: List<Found>) {
     val dark = isAppDark()
     val glows = remember(shown, dark) { shown.map { f -> Glow.now(f.title).map { Glow.tone(it, dark) } } }
-    val alpha = if (dark) 0.34f else 0.16f
+    val alpha = if (dark) GLOW_DARK else GLOW_LIGHT
     Box(
         Modifier.fillMaxSize().drawBehind {
             val p = pager ?: return@drawBehind

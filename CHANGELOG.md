@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.50.0] - 2026-12-11
+**A dark cinema, and the films are the light.** Rivedi's identity, written into `DESIGN.md`: the frame stays quiet
+(ink, cream, greys, coral for your voice and scores) and colour comes only from the posters.
+- **One look only:** the Match wallpaper colours setting and all dynamic colour are gone, so nothing picks up the
+  wallpaper's tones any more (that's what turned the Log and Add buttons grey-green).
+- **Poster glow:** each poster's colours are worked out once and kept with the title, so pages open already lit. A
+  soft gradient from the film's colour into the page, never a wash: on the title page (the whole page, faintly), its
+  log and recording view, Tonight (the spotlight's colour, blending into the next poster's as you swipe), and Rewind
+  insights about one film (hot take, grew on you, changed your mind). Lists stay neutral. Fainter on paper.
+- **A new tab bar:** Diary · Watchlist · Rewind as plain labels with a small coral dot under the open tab, a thin
+  line above, no pill. Same tabs, same order, Back still goes to the Diary.
+- **Big serif page titles** on the Diary, Watchlist, Rewind, Tonight, Lines and the year page, collapsing to a smaller
+  serif as you scroll.
+- **Poster to page:** tap a poster in the Diary, Watchlist, Tonight or Rewind and it grows into the title page's
+  header; Back shrinks it home.
+
 ## [0.49.0] - 2026-12-11
 **The colours, finished, and written down.** Rivedi's design rules now live in `DESIGN.md`: neutral surfaces (posters
 bring the colour), coral as the one accent, serif for what you said and for the film, blur only from posters, ticket

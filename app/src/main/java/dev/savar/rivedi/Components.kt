@@ -305,6 +305,8 @@ internal fun Page(
         modifier = Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = if (backdrop != null) Color.Transparent else scheme.surface,
+        // Said outright: a clear container has no content colour of its own, and text would fall back to black.
+        contentColor = scheme.onSurface,
         topBar = { MaterialTheme(typography = barType) {
             val colors = if (backdrop != null) {
                 TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)

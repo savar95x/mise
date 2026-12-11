@@ -61,6 +61,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | `LogScreen.kt` (layers) | **Three layers (0.40, the owner's spec):** quick (title/date group, Talk about it, the score(s)), "If you like" (Thoughts, State of mind, lines, Why this score, story line), then Advanced (Going in, How you watched, What it asks of you) only when `settings.advanced` or the watch has data there. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
+| `Glow.kt`, `Shared.kt` | The poster glow (0.50) and the poster-to-page transition (0.50); see **Shared look**. |
 | `Waves.kt` | `Brand` palette, `Waves` (bars, wave from audio, cached), `LiveWave`, `WaveBars`, `MemoPlayer(s)`, `MemoChip` (0.44). |
 | `Insights.kt`, `InsightsUi.kt` | Rewind's insights (0.45): pure engine with thresholds, cards and charts, `InsightPage`. |
 | `Spotlight.kt` | The Diary's card slot (`Spotlight.pick`, pure and tested; `SpotlightCard`; `SpotPrefs`) and `YearPage`. See **Screens today**. |
@@ -70,22 +71,27 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. Drawables from `docs/icon/make.py --write` (family palette, ~80 px on OxygenOS, optically centred); never hand-edit them. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.49)
+## Screens today (0.50)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
 
-**Shared look.** Material 3 Expressive, `Page` = large top bar that collapses, pure black option. **Colours (0.49), see `DESIGN.md`:**
-`RivediLight`/`RivediDark` (Theme.kt), hand-picked, the default on every Android version: no hue on any surface
-(light: paper #FAF9F6, white cards, plain greys; dark: `Brand.Ink`, neutral greys), primary ink on light / cream on
-dark, no secondary or tertiary hues, errors in coral. Coral only through `Accent` (scores, pins, small highlights;
-`Accent.text` is CoralDeep on light) and `Brand` (signature moments). Selected chips/segments use `chipColors()`/
-`segmentColors()`, the FAB `Accent.action`. Don't seed a tonal scheme from coral again (0.47 tinted every surface).
-**Match wallpaper colours** (`ThemePrefs.wallpaper`, off, Settings → Look, hidden below Android 12) swaps only the
-frame; `Accent` and `Brand` stay coral. **Blur** only from posters, always pre-blurred and cached (`PosterBackdrop(blur
-= …)` → `Images.blurred`, `Blur.of`), never a live `Modifier.blur`: title header, recording view, the Diary's card
-slot, the Tonight backdrop (the settled title, changes only when the cylinder stops). **Serif** (`QuoteFont`) for the
-film's name on title pages and in recording, lines, transcripts, insight sentences, "Talk about it". Title pages take their look from
+**Shared look.** Material 3 Expressive, `Page` = large top bar that collapses, pure black option. **Identity (0.50), see `DESIGN.md`: "a dark cinema, and the films are the light".**
+`RivediLight`/`RivediDark` (Theme.kt), hand-picked, **one look only: dynamic colour and the Match wallpaper colours
+setting were removed in 0.50, don't bring them back.** No hue on any surface (light: paper #FAF9F6, white cards, plain
+greys; dark: `Brand.Ink`, neutral greys), primary ink on light / cream on dark, no secondary or tertiary hues, errors
+in coral. Coral only through `Accent` (scores, pins, small highlights; `Accent.text` is CoralDeep on light) and `Brand`
+(signature moments). Selected chips/segments use `chipColors()`/`segmentColors()`, the FAB `Accent.action`. Don't seed
+a tonal scheme from coral again (0.47 tinted every surface). **Poster glow** (`Glow.kt`, 0.50): Palette colours stored
+on the title (`Title.glow`/`glowOf`, never bumps updatedAt, `Glow.sweep` at start), drawn by `Modifier.filmGlow` on the
+title page (whole page), log, recording, Tonight (follows the pager while drawing) and single-film insights
+(`Insight.film`); lists stay neutral. **Blur** only from posters, always pre-blurred and cached (`PosterBackdrop(blur =
+…)` → `Images.blurred`, `Blur.of`), never a live `Modifier.blur`: title header (faded out by a DstIn mask so the glow
+shows through), recording view, the Diary's card slot. **Serif** (`QuoteFont`) for page titles (`Page(serif = true)`:
+Diary, Watchlist, Rewind, Tonight, Lines, year page), the film's name on title pages and in recording, lines,
+transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (labels, coral dot, no Material pill).
+**Poster to page** (`Shared.kt`): `SharedTransitionLayout` around the route stack; posters carry a key
+(`Poster(shared = …)`) and open `Route.TitlePage(id, from = key)`, whose header/poster take the same key. Title pages take their look from
 the blurred poster in both modes. **Lists are
 Material list groups** (as in Android 16's notifications: `Browse.Pill`/`Surface` with `groupShape(i, n)`, big
 corners at a section's ends, small between, `ListGap` = 2 dp), one LazyColumn item per row, never free-floating

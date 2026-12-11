@@ -1,39 +1,68 @@
 # Rivedi: design constants
 
-Rivedi looks like its story cards: paper, ink and a touch of coral. The rules below are fixed. Check every change
-against them. If a change needs to break one, ask the owner first.
+**A dark cinema, and the films are the light.** The frame stays quiet: ink, cream, greys, and coral for your voice
+and your scores. Colour comes only from the posters, as a soft glow. Material stays underneath (gestures, ripples,
+accessibility, the grouped list pills), but the look is Rivedi's own, not a Material sample. The rules below are
+fixed. Check every change against them. If a change needs to break one, ask the owner first.
 
-## The five rules
+## The rules
 1. **Neutral surfaces: ink, cream, greys. Posters bring the colour.** No surface, bar, sheet or container carries a
    hue. Anything that isn't ink, cream, grey or coral is a bug, except posters and colour taken from a poster
-   (blurred backdrops).
+   (blurred backdrops, the glow). One look only: no dynamic colour, nothing takes the wallpaper's tones.
 2. **Coral is the one accent, for scores, voice and insights only.** Scores (Diary, title page, poster badges, the
    score slider, "Tap to rate"), the mic and recording view, waveforms, Rewind insights, pins, and small highlights
    (a card's "2 years ago", "A line you kept", error text). Never on surfaces, bars or large areas.
-3. **Serif means "you said this" or "this is the film".** The bundled Newsreader (`QuoteFont`): the film's name on
-   its title page and in the recording view, lines and quotes, memo transcripts, Rewind insight sentences, "Talk
+3. **Serif means "you said this" or "this is the film"**, plus the big page titles. The bundled Newsreader
+   (`QuoteFont`): page titles, the film's name on its title page and in the recording view, lines and quotes, memo transcripts, Rewind insight sentences, "Talk
    about it". Everything else is the app's sans (system or the chosen Google font).
 4. **Blur only from posters.** Only where a poster is behind it: the title page header, the recording view, the
-   Diary's card slot, the Tonight backdrop. No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
+   Diary's card slot. (Tonight's backdrop is the glow, not a blur, since 0.50.) No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
    (`PosterBackdrop(blur = …)`, `Images.blurred`), never a live `Modifier.blur`, so nothing costs frames at 120 Hz.
 5. **Ticket and paper details, sparingly.** Story cards (Poster, Ticket, Placard), the year card, the launcher's
    ticket, the odd perforation. Not on everyday screens.
+6. **Only one film lights up at a time.** The poster glow (below) appears where a single film is the subject. Lists
+   (Diary, Watchlist) stay neutral.
+
+## The poster glow (`Glow.kt`)
+- Colours: up to two per poster from AndroidX Palette (`Glow.of`), worked out once per phone and stored on the title
+  (`Title.glow`, `glowOf` = the poster they came from; never bumps `updatedAt`). `Glow.sweep` fills them in at app start,
+  so a page opens already lit, with no flicker or shift.
+- Look: a soft gradient from the film's colour (toned by `Glow.tone`: never neon, bright enough to read as light) at the
+  top into the page, its second colour from the top right. Strength `GLOW_DARK` 0.26 on ink, `GLOW_LIGHT` 0.12 on paper
+  (a faint wash). The reference is the Diary card slot's veiled poster. Never a full colour wash; text always sits on
+  the page or on a card.
+- Where: the title page (the whole page, faintly), its log and recording view (the same glow), Tonight (the spotlight's
+  poster, blending into the next one's as you swipe), and a Rewind insight about one film (hot take, grew on you,
+  changed your mind; `Insight.film`). Nowhere else.
+- Cost: only gradients, drawn behind (`Modifier.filmGlow`, `drawGlow`); Tonight reads the pager while drawing, so a
+  swipe recomposes nothing. Smooth at 120 Hz.
+
+## Type
+- Page titles: the big serif (Newsreader), left-aligned, collapsing to a smaller serif (`Page(serif = true)`): Diary,
+  Watchlist, Rewind, Tonight, Lines, the year page. Utility pages (Settings, Log, Scores) keep the sans.
+- Body text, labels, buttons: the sans.
+
+## Navigation
+- The tab bar is Rivedi's own (`TabBar` in MainActivity.kt): Diary · Watchlist · Rewind as plain labels on the page's
+  colour, a thin line above, a small coral dot under the open tab. No Material pill.
+- Poster to page: the poster you tap grows into its title page's header and Back shrinks it home (`Shared.kt`), from
+  the Diary, Watchlist, Tonight and Rewind.
 
 ## Colours
 
 ### Brand (`Brand` in Waves.kt)
 | Name | Hex | Use |
 |---|---|---|
-| Ink | `#0F0F11` | Dark mode's page and bars. Light mode's primary: Log, Add, Save, selected chips/segments/tabs. Text on coral. |
+| Ink | `#0F0F11` | Dark mode's page, bars and tab bar. Light mode's primary: Log, Add, Save, selected chips/segments/tabs. Text on coral. |
 | Cream | `#EEE7DC` | Dark mode's primary: Log, Add, Save, selected chips/segments/tabs (never pure white). Story-card paper. Text in the recording view. |
-| Coral | `#E2957A` | The accent: fills (badges, the mic, the score slider, insight bars), icons, large text, and any coral text on dark. |
+| Coral | `#E2957A` | The accent: fills (badges, the mic, the score slider, insight bars, the tab bar's dot), icons, large text, and any coral text on dark. |
 | CoralDeep | `#C8664A` | Small coral text on light backgrounds (scores, highlights, errors), for contrast. |
 
 ### Light (`RivediLight` in Theme.kt)
 | Role | Hex | Use |
 |---|---|---|
 | Paper (background, surface) | `#FAF9F6` | The page. Warm, very subtle: much nearer white than cream. |
-| White (surfaceContainer, lowest, bright) | `#FFFFFF` | Cards, list rows, the tab bar, menus, log fields. |
+| White (surfaceContainer, lowest, bright) | `#FFFFFF` | Cards, list rows, menus, log fields. |
 | surfaceContainerLow | `#FCFBF9` | Rarely used; near white. |
 | surfaceContainerHigh | `#EDECEA` | The search bar, unselected sort pills, "Tap to rate", mood tiles. |
 | surfaceContainerHighest | `#E5E4E2` | Poster placeholders, unselected round actions. |
@@ -49,7 +78,7 @@ against them. If a change needs to break one, ask the owner first.
 |---|---|---|
 | Ink (background, surface) | `#0F0F11` | The page. Pure black (`#000000`) when the Pure black setting is on. |
 | surfaceContainerLowest / Low | `#0A0A0B` / `#151517` | Rarely used. |
-| surfaceContainer | `#1B1B1E` | Cards, list rows, the tab bar, menus, log fields. |
+| surfaceContainer | `#1B1B1E` | Cards, list rows, menus, log fields. |
 | surfaceContainerHigh | `#252528` | The search bar, unselected pills, "Tap to rate", mood tiles. |
 | secondaryContainer, surfaceVariant | `#2C2C2F` | Action cards, tonal buttons, neutral badges. |
 | primaryContainer | `#2E2E31` | The update card. |
@@ -67,8 +96,7 @@ Secondary and tertiary are the same neutral grey: there are no secondary or tert
   fills (badges, the slider), `Accent.selected` / `Accent.onSelected` for what's selected (`chipColors()`,
   `segmentColors()`), `Accent.action` for the FAB.
 - `Brand.*` directly for the signature moments (recording, waveforms, insights, story cards).
-- **Match wallpaper colours** (Settings → Look, off by default) swaps only the frame (surfaces, bars, buttons,
-  selection) for the wallpaper's. Coral stays coral, and title pages keep their poster tint.
+- Poster colour only through `rememberGlow` / `Modifier.filmGlow` (or a poster backdrop).
 
 ## Shapes and surfaces
 - Material 3 Expressive components, shapes and motion. Pages, not bottom sheets, for browsing.

@@ -1049,5 +1049,35 @@ class ModelTest {
         assertTrue(lastWatched(Watch(titleId = "x", day = java.time.LocalDate.of(2026, 12, 3).toEpochDay())).endsWith("2026"))
         assertEquals("2019", lastWatched(Watch(titleId = "x", day = java.time.LocalDate.of(2019, 1, 1).toEpochDay(), precision = Precision.YEAR)))
     }
+
+    /** 0.50: a poster's colours ride on the title, survive a round trip and a details refresh, and never bump updatedAt. */
+    @Test fun glowIsStoredQuietly() {
+        val t = Title("wd:Q1", Kind.MOVIE, "Glow", poster = "https://example/p.jpg", updatedAt = 5)
+        Store.seed(listOf(t), emptyList())
+        Store.setGlow(t.id, listOf(0xFF336699.toInt(), 0xFFCC8844.toInt()), t.poster)
+        val lit = Store.title(t.id)!!
+        assertEquals(5, lit.updatedAt)
+        assertEquals(listOf(0xFF336699.toInt(), 0xFFCC8844.toInt()), Glow.stored(lit))
+        val back = Title.fromJson(lit.toJson())
+        assertEquals(lit.glow, back.glow)
+        assertEquals(lit.glowOf, back.glowOf)
+        // A refresh with the same poster keeps them; a new poster drops them (they no longer belong to it).
+        Store.putTitle(t.copy(name = "Glow!"))
+        assertEquals(lit.glow, Store.title(t.id)!!.glow)
+        Store.putTitle(t.copy(poster = "https://example/other.jpg"))
+        assertEquals(emptyList<Int>(), Glow.stored(Store.title(t.id)))
+        // A stale call for the old poster is ignored.
+        Store.setGlow(t.id, listOf(1), "https://example/p.jpg")
+        assertEquals(emptyList<Int>(), Glow.stored(Store.title(t.id)))
+        // Without colours, JSON stays as before.
+        assertEquals(false, Title("wd:Q2", Kind.MOVIE, "Plain").toJson().has("glow"))
+    }
+
+    @Test fun glowMixesBetweenFilms() {
+        val a = listOf(androidx.compose.ui.graphics.Color.Red)
+        val b = listOf(androidx.compose.ui.graphics.Color.Blue)
+        assertEquals(androidx.compose.ui.graphics.Color.Red, mixGlow(a, b, 0f).first)
+        assertEquals(androidx.compose.ui.graphics.Color.Blue, mixGlow(a, b, 1f).first)
+    }
 }
 
