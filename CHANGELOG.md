@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.56.0] - 2026-12-11
+**Tab bar: the real ripple, with soft edges.**
+- The tab press is Material's own ripple again, exactly as stock in colour, strength and timing, but feathered: it
+  fades out before the tab's edges, so no rectangle or boundary ever shows. The faint custom glow from 0.54 is gone.
+- The coral line now starts moving the instant you touch, together with the label turning bold, and the screen
+  switches a frame later so loading the new tab can't hold the line back. It settles in about 200 ms.
+
 ## [0.55.0] - 2026-12-11
 - A brighter icon: the cream ticket now sits on a warm glow, coral at the top fading to magenta-red at the bottom,
   instead of the flat deep coral that looked muted and brownish beside other apps. The ticket's notches are deeper,
