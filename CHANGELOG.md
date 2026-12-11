@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.53.0] - 2026-12-11
+- New icon: a cream ticket on deep coral, Rivedi's own mark. The ticket is now solid, with a notch in each long
+  edge, and the play button is gone (Rivedi is for remembering films, not playing them). It sits on a deep coral
+  tile instead of the dark one it shared with its sibling apps, so it's easy to find on a home screen and
+  stays clear at small sizes. Themed icons and the launch screen follow.
+
 ## [0.52.0] - 2026-12-11
 **Settings, the tab bar's feel, and a steady scrollbar.**
 - **Settings, refreshed and trimmed:** a big serif title, grouped pills, small grey-caps section headers, no coral

@@ -1,41 +1,49 @@
 """
-Rivedi's switchable launcher icons. Each mark is drawn in the 108-unit adaptive-icon canvas with the family
-palette (#1C1C1E tile, cream #EEE7DC, coral #E2957A, 8.2 strokes), then scaled to ~80 px on an OxygenOS home
-screen and optically centred (half-way between its outline's centre and its centre of mass).
+Rivedi's launcher icon (0.53): a solid cream (#EEE7DC) ticket on a deep coral (#C8664A, Brand.CoralDeep) tile.
+Soft corners, a semicircle notch cut from each long edge where the stub starts, tilted -12 like a stub tucked into
+a journal. No play button, no perforation. Drawn in the 108-unit adaptive-icon canvas, fitted to ~80 px on an
+OxygenOS home screen, then scaled up 10% (a solid shape needs more presence than an outline), optically centred
+(half-way between its outline's centre and its centre of mass), and checked against the 66-unit safe circle.
 
-  python3 docs/icon/make.py          # previews: icons.png (family + all choices)
-  python3 docs/icon/make.py --write  # regenerate app/src/main/res drawables and mipmaps
+  python3 docs/icon/make.py          # preview sheet: icons.png, plus rivedi-512.png (Play Store / README)
+  python3 docs/icon/make.py --write  # also regenerate the drawables and the mipmap in app/src/main/res
 
-Needs rsvg-convert, ImageMagick and Pillow. Only the ticket ships (the icon picker was removed in 0.10.2).
+Needs rsvg-convert, ImageMagick and Pillow. One icon only (the icon picker was removed in 0.10.2).
 """
 import os, sys, re, xml.etree.ElementTree as ET
 sys.path.insert(0, os.path.dirname(__file__))
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 
-def sq(d, col=C, w=W):  # sharp (mitred) corners, round ends
-    return f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="miter"/>'
-def dot(x, y, r, col=A): return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{col}"/>'
-def tri(x, y, col=A):  # small filled play, rounded corners; left edge at x, centred on y
-    return f'<path d="M{x},{y - 7} L{x},{y + 7} L{x + 12},{y} Z" fill="{col}" stroke="{col}" stroke-width="4" stroke-linejoin="round"/>'
+TILE = "#C8664A"   # Brand.CoralDeep; also icon_bg in res/values/colors.xml
+FIT = 90           # outline fit on the measuring render (a solid shape looks smaller than an outline with the same bounds)
+GROW = 1.10        # then 10% more presence, especially at 48 px
+SAFE_R = 33        # adaptive-icon safe zone: 66-unit circle in the 108-unit canvas
+
 def rot(svg, a, cx=54, cy=54): return f'<g transform="rotate({a} {cx} {cy})">{svg}</g>'
 
-# Ticket with soft corners and side notches, open at the top-left corner (marks stay open, like Hiatus's ring).
-TICKET = ("M42,36 L74,36 Q80,36 80,42 L80,47 A7,7 0 0 0 80,61 L80,66 Q80,72 74,72 "
-          "L34,72 Q28,72 28,66 L28,61 A7,7 0 0 0 28,47 L28,44")
+def solid_ticket(x0=24, y0=34, w=60, h=40, r=6.5, nx=65, nr=6.4, col=C):
+    """Solid ticket: soft corners and a semicircle notch cut from each long edge where the stub starts."""
+    x1, y1 = x0 + w, y0 + h
+    d = (f"M{x0 + r},{y0} L{nx - nr},{y0} A{nr},{nr} 0 0 0 {nx + nr},{y0} L{x1 - r},{y0} A{r},{r} 0 0 1 {x1},{y0 + r} "
+         f"L{x1},{y1 - r} A{r},{r} 0 0 1 {x1 - r},{y1} L{nx + nr},{y1} A{nr},{nr} 0 0 0 {nx - nr},{y1} "
+         f"L{x0 + r},{y1} A{r},{r} 0 0 1 {x0},{y1 - r} L{x0},{y0 + r} A{r},{r} 0 0 1 {x0 + r},{y0} Z")
+    return f'<path d="{d}" fill="{col}"/>'
 
-# key -> (label, svg)   Order = order in the picker. "ticket" is the default.
-ICONS = {
-    # A kept ticket stub, tilted like one tucked into a journal, with a play in it.
-    "ticket": ("Ticket", rot(stroke(TICKET) + tri(49, 54), -12)),
-}
-FIT_TARGET = {}
+# key -> (label, svg). One icon; the key names the resources (ic_launcher_ticket, ic_fg_ticket, ic_mono_ticket).
+ICONS = {"ticket": ("Ticket", rot(solid_ticket(), -12))}
 
 def placed(key):
     inner = ICONS[key][1]
-    s = fit(inner, FIT_TARGET.get(key, 79))
+    s = fit(inner, FIT) * GROW
     g = optical(inner, s)
     return s, g
+
+def safe_radius(inner, s):
+    """Farthest cream pixel from the canvas centre, in canvas units (must stay under SAFE_R)."""
+    _f, _m, pts = render(inner, "tmp_safe", s, px=700)
+    k = 700 / 70
+    return max(((x + .5) / k - 35) ** 2 + ((y + .5) / k - 35) ** 2 for x, y in pts) ** .5
 
 def status_placement(inner):
     # fill ~84% of a 24dp status icon, centred by outline
@@ -80,6 +88,7 @@ def to_android(svg_inner, mono=False, indent="        "):
             attrs = [f'android:pathData="{d}"']
             fill = el.get("fill")
             if fill and fill != "none": attrs.append(f'android:fillColor="{colour(fill)}"')
+            if el.get("fill-rule") == "evenodd": attrs.append('android:fillType="evenOdd"')
             if el.get("stroke"):
                 attrs += [f'android:strokeColor="{colour(el.get("stroke"))}"', f'android:strokeWidth="{el.get("stroke-width")}"']
                 if el.get("stroke-linecap"): attrs.append(f'android:strokeLineCap="{el.get("stroke-linecap")}"')
@@ -110,7 +119,15 @@ def vector(key, inner, scale, mono, size=108, comment=""):
 
 if __name__ == "__main__":
     placed_all = {k: placed(k) for k in ICONS}
-    sheet({ICONS[k][0]: (g, s) for k, (s, g) in placed_all.items()}, "icons.png")
+    s0, g0 = placed_all["ticket"]
+    far = safe_radius(g0, s0)
+    print(f"scale {s0:.4f}, farthest point {far:.1f} of {SAFE_R} units from centre")
+    assert far < SAFE_R, "mark leaves the safe zone"
+    from preview import final_sheet, export_png
+    final_sheet(TILE, g0, s0, "icons.png")
+    export_png(TILE, g0, s0, "rivedi-512.png", 512)
+    for f in os.listdir("."):  # the measuring helpers leave scratch files here
+        if f.startswith("tmp_") and f.endswith((".png", ".svg")): os.remove(f)
     if "--write" in sys.argv:
         res = os.path.join("..", "..", "app", "src", "main", "res")
         for k, (s, g) in placed_all.items():

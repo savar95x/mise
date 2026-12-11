@@ -19,8 +19,8 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 4. **Blur only from posters.** Only where a poster is behind it: the title page header, the recording view, the
    Diary's card slot. (Tonight's backdrop is the glow, not a blur, since 0.50.) No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
    (`PosterBackdrop(blur = …)`, `Images.blurred`), never a live `Modifier.blur`, so nothing costs frames at 120 Hz.
-5. **Ticket and paper details, sparingly.** Story cards (Poster, Ticket, Placard), the year card, the launcher's
-   ticket, the odd perforation. Not on everyday screens.
+5. **Ticket and paper details, sparingly.** Story cards (Poster, Ticket, Placard), the year card, the launcher
+   icon's solid cream ticket (see **App icon**), the odd perforation. Not on everyday screens.
 6. **Only one film lights up at a time.** The poster glow (below) appears where a single film is the subject. Lists
    (Diary, Watchlist) stay neutral.
 
@@ -64,7 +64,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 | Ink | `#0F0F11` | Dark mode's page, bars and tab bar. Light mode's primary: Log, Add, Save, selected chips/segments/tabs. Text on coral. |
 | Cream | `#EEE7DC` | Dark mode's primary: Log, Add, Save, selected chips/segments/tabs (never pure white). Story-card paper. Text in the recording view. |
 | Coral | `#E2957A` | The accent: fills (badges, the mic, the score slider, insight bars, the tab bar's dot), icons, large text, and any coral text on dark. |
-| CoralDeep | `#C8664A` | Small coral text on light backgrounds (scores, highlights, errors), for contrast. |
+| CoralDeep | `#C8664A` | Small coral text on light backgrounds (scores, highlights, errors), for contrast. The launcher icon's tile. |
 
 ### Light (`RivediLight` in Theme.kt)
 | Role | Hex | Use |
@@ -105,6 +105,24 @@ Secondary and tertiary are the same neutral grey: there are no secondary or tert
   `segmentColors()`), `Accent.action` for the FAB.
 - `Brand.*` directly for the signature moments (recording, waveforms, insights, story cards).
 - Poster colour only through `rememberGlow` / `Modifier.filmGlow` (or a poster backdrop).
+
+## App icon
+Rivedi's own mark since 0.53 (until then it shared the family palette of Regista, Hiatus, Minutia and Aria: a dark
+tile, a cream outline ticket, a coral play). The coral tile is the brand: on a home screen of dark, white and green
+icons it's instantly findable. It's the one place coral fills a large area, and it's outside the app.
+- **Tile:** deep coral `#C8664A` (`Brand.CoralDeep`; `icon_bg` in `res/values/colors.xml`). Cream on it is 3.1:1;
+  the light Coral `#E2957A` was too washed out (1.9:1).
+- **Mark:** a solid cream `#EEE7DC` ticket, soft corners, a semicircle notch cut from each long edge where the stub
+  starts, tilted −12° like a stub tucked into a journal: the story card's ADMIT ONE ticket in miniature.
+  **No play button** (Rivedi is about remembering films, not playing them) and **no perforation** (the owner chose
+  the plain one). Nothing inside the ticket.
+- **Size:** fitted like the old mark (~80 px on OxygenOS), then 10% larger, optically centred, well inside the 66-unit
+  safe circle, so it holds in circle, squircle and rounded-square masks.
+- **Themed icon:** the same silhouette and notches as the monochrome layer.
+- **Splash** (Android 12+): the icon in a circle on `splash_bg` `#F7F7F2`; no separate splash art.
+- **Source:** `docs/icon/make.py` generates `ic_fg_ticket`, `ic_mono_ticket` and `ic_launcher_ticket` (never edit
+  them by hand), the preview sheet `docs/icon/icons.png` and `docs/icon/rivedi-512.png` (512×512, full-bleed square,
+  for the Play Store listing and the README). One icon only; no icon picker.
 
 ## Shapes and surfaces
 - Material 3 Expressive components, shapes and motion. Pages, not bottom sheets, for browsing.
