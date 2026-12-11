@@ -562,7 +562,7 @@ object Story {
         y += 34f
         val figures = listOf(
             r.films.toString() to if (r.films == 1) "FILM" else "FILMS",
-            r.shows.toString() to if (r.shows == 1) "SHOW" else "SHOWS",
+            r.seasons.toString() to if (r.seasons == 1) "SEASON" else "SEASONS",
             r.hours.toString() to if (r.hours == 1) "HOUR OF FILM" else "HOURS OF FILM",
         )
         val cw = lw / 3f

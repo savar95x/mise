@@ -95,6 +95,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -341,6 +342,18 @@ private fun TitleActions(t: Title, watches: List<Watch>, modifier: Modifier = Mo
                     Spacer(Modifier.width(8.dp))
                     Text("Story")
                 }
+            }
+        }
+        // Shows (0.76): start watching puts it on the Diary's Watching shelf; once it's there, this opens its progress.
+        if (t.kind == Kind.TV) {
+            val on = watches.firstOrNull { Shows.onShelf(it) }
+            FilledTonalButton(
+                onClick = { nav.open(Route.Progress((on ?: Shows.start(t)).id)) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).offset(y = -(gap / 2)),
+            ) {
+                Icon(Icons.Rounded.Tv, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (on != null) "Watching · " + Shows.progress(on).label else "Start watching")
             }
         }
         Row(Modifier.fillMaxWidth()) {
@@ -722,6 +735,7 @@ fun WatchCard(
                     }
                     // When, small and muted ("Tue 24 Nov 2026"), with what part of a show and whether it was a rewatch.
                     val date = when {
+                        w.watching && w.stoppedAt != null -> "Stopped at " + Shows.progress(w).label
                         w.watching -> "Watching since " + (if (w.dated) Fmt.day(w.date) else Fmt.watched(w, long = false))
                         w.dated -> CARD_DAY.format(w.date)
                         else -> Fmt.watched(w, long = false)

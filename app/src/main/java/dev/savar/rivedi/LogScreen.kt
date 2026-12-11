@@ -1436,11 +1436,11 @@ fun ClosingScreen(watchId: String) {
         if (headline == null || score == null) null
         else placing(Ladder.of(headline.id, Store.watches, Store.titles, except = w.id), score)
     }
-    val kind = if (t.kind == Kind.TV) "show" else "film"
+    val kind = if (t.kind == Kind.TV) "season" else "film"
     val dayLine = remember(watchId) {
         val day = if (w.dated) java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale.getDefault()).format(w.date) else Fmt.watched(w)
         // The same count as the Diary's year line, this watch included.
-        val n = w.year?.let { Store.countThisYear(t.kind, it) } ?: 0
+        val n = w.year?.let { if (t.kind == Kind.TV) Store.seasonsThisYear(it) else Store.countThisYear(t.kind, it) } ?: 0
         listOfNotNull(day, if (n > 0) "your ${ordinal(n)} $kind of ${w.year}" else null).joinToString("  ·  ")
     }
     val quote = remember(watchId) {

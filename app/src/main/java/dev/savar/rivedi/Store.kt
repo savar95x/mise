@@ -135,6 +135,9 @@ object Store {
     /** Shows in progress, most recently started first. */
     fun watching(): List<Watch> = diary().filter { it.watching }
 
+    /** The Watching shelf (0.76): shows in progress you haven't stopped, most recently touched first. */
+    fun shelf(): List<Watch> = diary().filter { Shows.onShelf(it) }.sortedByDescending { it.updatedAt }
+
     /**
      * 3 for "Film #3 of 2026": this watch's place among the year's finished, exactly dated watches of the same
      * kind. 0 when it has no place (undated, or still watching).
@@ -236,6 +239,18 @@ object Store {
         titles = titles + (id to t.copy(glow = colors, glowOf = of))
         changed()
     }
+
+    /** A show's episodes per season (0.76, from TVmaze). Not an edit: updatedAt stays, like the glow. */
+    fun setEpisodes(id: String, counts: List<Int>) {
+        val t = titles[id] ?: return
+        if (t.seasonEpisodes == counts) return
+        titles = titles + (id to t.copy(seasonEpisodes = counts))
+        changed()
+    }
+
+    /** Seasons of shows finished in [year] (0.76: shows count by season; a whole show counts its seasons). */
+    fun seasonsThisYear(year: Int = LocalDate.now().year): Int =
+        diary().filter { !it.watching && it.year == year }.sumOf { w -> titles[w.titleId]?.takeIf { it.kind == Kind.TV }?.let { Shows.seasonCount(w, it) } ?: 0 }
 
     fun setWatchlist(id: String, on: Boolean) {
         val t = titles[id] ?: return

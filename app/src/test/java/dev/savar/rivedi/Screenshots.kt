@@ -178,7 +178,7 @@ class Screenshots {
         Fixtures.seedBig()
         Images.fake = { url -> posters.getOrPut(url) { fakePoster(url) } }
         DiaryPrefs.reset(); SpotPrefs.reset()
-        WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
+        WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap(); WatchlistPrefs.segment = Kind.MOVIE
         ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).edit().clear().commit()
     }
     private fun done() { Images.fake = null; DiaryPrefs.reset() }
@@ -222,6 +222,41 @@ class Screenshots {
         ExplorePrefs.genres = setOf("Crime", "Sci-fi"); ExplorePrefs.time = TimeFit.TWO_TO_3H
         shot("big_explore_picked_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.Tonight) }
         ExplorePrefs.reset(); done()
+    }
+
+    /** Tonight with Shows (0.76): what you're watching first, at its next episode, then unstarted shows. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigTonightShows() {
+        big(); ExplorePrefs.reset(); ExplorePrefs.kind = Kind.TV
+        shot("big_tonight_shows_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.Tonight) }
+        ExplorePrefs.reset(); done()
+    }
+
+    /** The Watchlist's Shows segment (0.76); Films is the default in the other watchlist shots. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigWatchlistShows() {
+        big(); WatchlistPrefs.segment = Kind.TV; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        shot("big_watchlist_shows_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        WatchlistPrefs.segment = Kind.MOVIE; done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigWatchlistFilms() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        shot("big_watchlist_films_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        done()
+    }
+
+    /** A show in progress (0.76): +1 episode, season and episode, Finished season, Stop watching. */
+    @Test fun progressPage() {
+        big()
+        val w = Store.shelf().first()
+        Store.setEpisodes(w.titleId, listOf(12, 12))
+        shot("progress_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.Progress(w.id)) }
+        done()
     }
 
     /** Tonight with seen titles (0.47): by your score, coral badges, "Seen · 9.4 · last watched …", Log a rewatch. */

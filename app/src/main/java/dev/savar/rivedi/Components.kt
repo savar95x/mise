@@ -513,6 +513,13 @@ private fun ScrollThumb(scrolling: Boolean, total: Int, visible: Int, first: Int
     }
 }
 
+/**
+ * Where every section heading and inline line starts, measured from the card or grid's left edge (0.76/0.77):
+ * Diary month headings, the year line, Watchlist groups, Tonight's "Mood", Rewind's titles, Lines, the year page,
+ * and the Watchlist's row posters. One value, so headings never jump between tabs or views.
+ */
+internal val CONTENT_INSET = 20.dp
+
 /** Room the quick-return bar takes at the top of a list: its 44 dp field with 8 dp above and below. */
 internal val QuickBarSpace = 60.dp
 

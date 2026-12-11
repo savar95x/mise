@@ -168,6 +168,8 @@ sealed interface Route {
     data class InsightDetail(val id: String, val span: Span) : Route
     /** Your year in film, the shareable card (0.46). */
     data class YearCard(val year: Int) : Route
+    /** A show in progress (0.76): +1 episode, set season and episode, Finished season, Stop watching. */
+    data class Progress(val watchId: String) : Route
     /** The ending after logging a new watch (0.62): over its title page; Done or Back returns there. */
     data class Closing(val watchId: String) : Route
 }
@@ -351,6 +353,7 @@ fun RivediRoot(
                                 is Route.InsightDetail -> InsightPage(r.id, r.span)
                                 is Route.YearCard -> YearCardPage(r.year)
                                 is Route.Closing -> ClosingScreen(r.watchId)
+                                is Route.Progress -> ProgressPage(r.watchId)
                                 Route.FontPage -> FontPage()
                                 Route.LanguagePage -> LanguagePage()
                             }

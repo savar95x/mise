@@ -114,31 +114,39 @@ enum class ListView(val label: String, val columns: Int, val icon: ImageVector) 
     LARGE("Posters", 2, Icons.Rounded.GridView),
 }
 
-/** The watchlist's search and filters (kept while the app is open), sort and view (kept across launches). */
+/**
+ * The watchlist's search and filters (kept while the app is open), and per segment (0.76: Films | Shows) its sort and
+ * view (kept across launches). The segment opens on Films each launch; the films' prefs keep their old keys.
+ */
 object WatchlistPrefs {
     var query by mutableStateOf("")
     var picks by mutableStateOf<Picks>(emptyMap())
-    var sort by mutableStateOf(ListSort.ADDED_NEW)
-        private set
-    var view by mutableStateOf(ListView.LIST)
-        private set
+    /** Which list you're looking at (0.76): films (the default) or shows. Not a view or a sort. */
+    var segment by mutableStateOf(Kind.MOVIE)
+    private var sorts by mutableStateOf(mapOf(Kind.MOVIE to ListSort.ADDED_NEW, Kind.TV to ListSort.ADDED_NEW))
+    private var views by mutableStateOf(mapOf(Kind.MOVIE to ListView.LIST, Kind.TV to ListView.LIST))
+    val sort: ListSort get() = sorts.getValue(segment)
+    val view: ListView get() = views.getValue(segment)
     private var loaded = false
+
+    private fun suffix(k: Kind) = if (k == Kind.TV) "_tv" else ""
 
     fun load(ctx: Context) {
         if (loaded) return
         loaded = true
         val p = ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
-        sort = ListSort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: ListSort.ADDED_NEW
-        // Posters by default (0.24): on a watchlist you need them to remember what a film is. "layout" since 0.23.
-        view = ListView.entries.firstOrNull { it.name == p.getString("layout", null) } ?: ListView.LIST
+        sorts = Kind.entries.associateWith { k -> ListSort.entries.firstOrNull { it.name == p.getString("sort" + suffix(k), null) } ?: ListSort.ADDED_NEW }
+        // A row with a poster by default: on a watchlist you need it to remember what a film is. "layout" since 0.23.
+        views = Kind.entries.associateWith { k -> ListView.entries.firstOrNull { it.name == p.getString("layout" + suffix(k), null) } ?: ListView.LIST }
     }
 
-
+    /** Sets the current segment's sort and view. */
     fun set(ctx: Context, sort: ListSort = this.sort, view: ListView = this.view) {
         loaded = true
-        this.sort = sort
-        this.view = view
-        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("sort", sort.name).putString("layout", view.name).apply()
+        sorts = sorts + (segment to sort)
+        views = views + (segment to view)
+        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit()
+            .putString("sort" + suffix(segment), sort.name).putString("layout" + suffix(segment), view.name).apply()
     }
 }
 
@@ -219,8 +227,11 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     val view = WatchlistPrefs.view
     val sort = WatchlistPrefs.sort
     val query = WatchlistPrefs.query
-    val (all, shown) = rememberWatchlistSearch()
+    val segment = WatchlistPrefs.segment
+    val (all, shown, any) = rememberWatchlistSearch()
     val groups = remember(shown, sort) { sections(shown, sort) }
+    // Each segment keeps its own scroll position (and its list manners) while you flip between them.
+    val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val searching = query.isNotBlank()
     // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73).
     val fab = rememberQuickBarState()
@@ -228,8 +239,8 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
         val nav = LocalNav.current
         // Tonight opens as its own page (0.42: the List | Tonight switch is gone); back returns here.
         Page("Watchlist", serif = true, actions = {
-            if (all.isNotEmpty()) {
-                FilledTonalButton(onClick = { ExplorePrefs.pool = Pool.UNSEEN; nav.open(Route.Tonight) }, contentPadding = PaddingValues(start = 12.dp, end = 16.dp), modifier = Modifier.height(36.dp)) {
+            if (any) {
+                FilledTonalButton(onClick = { ExplorePrefs.opened(); nav.open(Route.Tonight) }, contentPadding = PaddingValues(start = 12.dp, end = 16.dp), modifier = Modifier.height(36.dp)) {
                     Icon(Icons.Rounded.Theaters, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Tonight")
@@ -237,18 +248,18 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
             }
             TabMenu(onPast)
         }) { pad ->
-            Box(Modifier.fillMaxSize().padding(pad)) {
+            Box(Modifier.fillMaxSize().padding(pad)) { holder.SaveableStateProvider(segment.name) {
                 val list = rememberLazyListState()
                 val marks = remember { MarksRef() }
                 ListManners(list, "${sort.name}/${view.name}", query) { WatchlistPrefs.query = "" }
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = list,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp, top = if (all.isEmpty()) 0.dp else QuickBarSpace),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp, top = if (!any) 0.dp else QuickBarSpace),
                 ) {
                     val ix = Indexer(this)
                     marks.marks = ix.marks
-                    if (all.isEmpty()) {
+                    if (!any) {
                         ix.item("empty") {
                             Empty(
                                 Icons.Rounded.BookmarkAdd,
@@ -256,6 +267,23 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                                 "Keep the films and shows you mean to get to. Logging one takes it off the list.",
                                 "Add a title",
                                 onAdd,
+                            )
+                        }
+                        return@LazyColumn
+                    }
+                    // Films | Shows (0.76): which list you're looking at, not a view or a sort.
+                    ix.item("segments") {
+                        Segmented(listOf(Kind.MOVIE, Kind.TV), segment, { if (it == Kind.TV) "Shows" else "Films" }, Modifier.padding(top = 4.dp, bottom = 4.dp)) {
+                            WatchlistPrefs.segment = it
+                        }
+                    }
+                    if (all.isEmpty()) {
+                        ix.item("none") {
+                            Text(
+                                if (segment == Kind.TV) "No shows on your watchlist" else "No films on your watchlist",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = CONTENT_INSET, top = 24.dp),
                             )
                         }
                         return@LazyColumn
@@ -285,19 +313,19 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                 }
                 FastScroller(list, { marks.marks.at(it) })
                 // The search bar rides over the list, moving with it 1:1 (0.73; 0.42 slid it in and out on a trigger).
-                if (all.isNotEmpty()) {
+                if (any) {
                     val atTop by remember { derivedStateOf { !list.canScrollBackward } }
                     QuickReturnBar(fab, pinned = atTop || searching) {
                         SearchField(
-                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} titles",
+                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} " + if (segment == Kind.TV) (if (all.size == 1) "show" else "shows") else (if (all.size == 1) "film" else "films"),
                             options = { close -> WatchlistOptions(close) },
                             optionsLabel = sort.short,
                         )
                     }
                 }
-            }
+            } }
         }
-        if (all.isNotEmpty()) {
+        if (any) {
             FoldingFab(
                 expanded = fab.fabExpanded,
                 icon = Icons.Rounded.Add,
@@ -309,20 +337,22 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     }
 }
 
-/** What the Watchlist shows: the whole list, and what passes the search. */
-internal data class WatchlistShown(val all: List<Title>, val shown: List<Title>)
+/** What the Watchlist shows: the segment's list, what passes the search, and whether the watchlist has anything. */
+internal data class WatchlistShown(val all: List<Title>, val shown: List<Title>, val any: Boolean = all.isNotEmpty())
 
 /** The Watchlist's search. Filters moved to Explore in 0.25; ones saved by older versions are never applied. */
 @Composable
 internal fun rememberWatchlistSearch(): WatchlistShown {
-    val all = Store.watchlist()
+    val whole = Store.watchlist()
+    val segment = WatchlistPrefs.segment
+    val all = remember(whole, segment) { whole.filter { it.kind == segment } }
     val query = WatchlistPrefs.query
     val hay = remember(all) { all.associate { it.id to haystack(titleText(it)) } }
     val shown = remember(all, query) {
         val q = Query(query)
         if (q.blank) all else all.filter { q.hits(hay[it.id].orEmpty()) }
     }
-    return WatchlistShown(all, shown)
+    return WatchlistShown(all, shown, whole.isNotEmpty())
 }
 
 /** The Watchlist's sort and view, in the menu at the end of its search bar. */

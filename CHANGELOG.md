@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.76.0] - 2026-12-12
+**Films first, series with their own rhythm.**
+- A show is logged a season at a time, with one score, memos, thoughts and story card, just like a film.
+- Watching shelf at the top of the Diary: the shows you're in the middle of, with where you are ("S2 · E5"). Tap one
+  for a progress page: +1 episode, set the season and episode, Finished season (opens the log for it) or Stop
+  watching. It's only there while something's in progress.
+- "Start watching" on a show's page puts it on the shelf.
+- The Diary is what you finished: shows read "Arcane · Season 2" with a small TV mark.
+- Watchlist: Films | Shows at the top, each with its own sort, view and scroll position.
+- Tonight is films by default; switch to Shows to see the next episode of what you're watching first, then shows you
+  haven't started. Nothing that isn't out yet.
+- Your year counts films and seasons separately, with hours for each where the episode counts are known. The year
+  card says seasons.
+
 ## [0.75.0] - 2026-12-12
 - Diary and Watchlist: the Log and Add buttons open by speed, like Gmail's Compose. A quick swipe or fling up opens
   them; a slow scroll up brings the search bar back but leaves the button small. Scrolling down still folds it, and

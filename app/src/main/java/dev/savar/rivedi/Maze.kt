@@ -50,6 +50,25 @@ object Maze {
     fun byImdb(imdb: String): Show? =
         if (imdb.isBlank()) null else runCatching { parseShow(JSONObject(Http.get("$API/lookup/shows?imdb=${enc(imdb)}"))) }.getOrNull()
 
+    /**
+     * Episodes in each season of [t], season 1 first (0.76, for the Watching shelf's progress). Finds the TVmaze show
+     * by its id (TVmaze-only titles), else its IMDb id, else by name and year. Empty when TVmaze doesn't know it.
+     */
+    fun episodes(t: Title): List<Int> {
+        val id = t.id.removePrefix("custom:tvmaze-").takeIf { t.id.startsWith("custom:tvmaze-") }?.toIntOrNull()
+            ?: byImdb(t.imdb)?.id
+            ?: runCatching { search(t.name).firstOrNull { t.year == null || it.year == t.year }?.id }.getOrNull()
+            ?: return emptyList()
+        return parseSeasons(JSONArray(Http.get("$API/shows/$id/seasons")))
+    }
+
+    /** TVmaze's seasons list → episodes per season, in order; a season it hasn't counted yet is 0. */
+    internal fun parseSeasons(a: JSONArray): List<Int> =
+        (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+            .filter { it.optInt("number", 0) > 0 }
+            .sortedBy { it.optInt("number") }
+            .map { if (it.isNull("episodeOrder")) 0 else it.optInt("episodeOrder", 0).coerceAtLeast(0) }
+
     internal fun parseSearch(a: JSONArray): List<Show> =
         (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.optJSONObject("show")?.let(::parseShow) }
 

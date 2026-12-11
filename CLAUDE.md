@@ -47,7 +47,9 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 ## Architecture (`app/src/main/java/dev/savar/rivedi`)
 | File | What it does |
 |---|---|
-| `Model.kt` | `Title` (id `wd:<QID>` / `custom:<uuid>`, `qid`, `imdb`, poster = image URL; `countries`/`languages`/`people` QIDs stored for analysis, never shown), `Watch` (one sitting; rewatches are new watches; `precision` DAY/YEAR/UNKNOWN, shows: `seasons`/`whole`/`episodes`/`watching`; `scores` axis id → **Int tenths 0–100** (77 = 7.7, missing = unrated, never 0 as a stand-in), `scoredAt` axis id → time set (stamped in `Store.saveWatch`), `why` (0.37: why the score is what it is; private, shown as its own Part on the watch card, exported), `backfill` ("From memory"), `scaleVersion`, `context` dimension id → option **key**, `wanted`/`energy`/`effort`/`bestWith` keys), `Opts` (frozen option keys ↔ labels: never change a key), `Memo`, `Line` (`watchId` since 0.40), `AxisDef`/`Axes`, `Watching`, `Preset`, JSON. `Title.endYear`/`ongoing`: a show's run (TVmaze status/ended, else Wikidata P582), shown by `Fmt.years` ("2022 – Present", "2008 – 2013", always in full: spaced en dash with no-break spaces, `Fmt.RANGE`; the owner found the unspaced dash shabby and "now"/"13" clipped). Rating starts at 1.0 (slider 10..100 tenths). `Title.pinnedAt`: pinned to the top of the watchlist (long-press a tile, or ⋮ on the title page); cleared whenever the title leaves the watchlist. **Format v2 (0.16):** writes `scores10` (tenths) *and* legacy decimal `scores` (for 0.15 readers, drop after 0.18); reads every older format (pre-0.6 enum keys, halves, decimals, labels); `ModelTest` pins each. Reading never bumps `updatedAt`, so a format change doesn't re-upload Drive. |
+| `Model.kt` | `Title` (id `wd:<QID>` / `custom:<uuid>`, `qid`, `imdb`, poster = image URL; `countries`/`languages`/`people` QIDs stored for analysis, never shown), `Watch` (one sitting; rewatches are new watches; `precision` DAY/YEAR/UNKNOWN, shows: `seasons`/`whole`/`episodes`/`watching`, and since 0.76 `progressSeason`/`progressEpisode` (where you are,
+for the shelf; null in older files: `Shows.progress` falls back to the last season and an episode the `episodes` note
+names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` axis id → **Int tenths 0–100** (77 = 7.7, missing = unrated, never 0 as a stand-in), `scoredAt` axis id → time set (stamped in `Store.saveWatch`), `why` (0.37: why the score is what it is; private, shown as its own Part on the watch card, exported), `backfill` ("From memory"), `scaleVersion`, `context` dimension id → option **key**, `wanted`/`energy`/`effort`/`bestWith` keys), `Opts` (frozen option keys ↔ labels: never change a key), `Memo`, `Line` (`watchId` since 0.40), `AxisDef`/`Axes`, `Watching`, `Preset`, JSON. `Title.seasonEpisodes` (0.76): episodes per season from TVmaze (`Maze.episodes`, set by `Store.setEpisodes` without bumping updatedAt, like the glow). `Title.endYear`/`ongoing`: a show's run (TVmaze status/ended, else Wikidata P582), shown by `Fmt.years` ("2022 – Present", "2008 – 2013", always in full: spaced en dash with no-break spaces, `Fmt.RANGE`; the owner found the unspaced dash shabby and "now"/"13" clipped). Rating starts at 1.0 (slider 10..100 tenths). `Title.pinnedAt`: pinned to the top of the watchlist (long-press a tile, or ⋮ on the title page); cleared whenever the title leaves the watchlist. **Format v2 (0.16):** writes `scores10` (tenths) *and* legacy decimal `scores` (for 0.15 readers, drop after 0.18); reads every older format (pre-0.6 enum keys, halves, decimals, labels); `ModelTest` pins each. Reading never bumps `updatedAt`, so a format change doesn't re-upload Drive. |
 | `Store.kt` | All state as Compose state in `files/journal.json`; tombstones (`deleted`) so deletes sync. `merge()` = last write wins per item, memos unioned. Settings (speech language, axes order/switches, extra dimension options, presets) in prefs, not synced. `changed()` → `Drive.soon` (3 s debounce). |
 | `Wiki.kt` | Film/show data, no key. **Search** (`Wiki.search`, suspend) asks in parallel and merges: full-text search limited by `hastemplate:"Infobox film"` / `"Infobox television"`, the completion suggester (`prefixsearch`, profile `fuzzy-subphrases`: typos, mid-title words), a re-spaced query for one long word ("spiderverse" → "spider verse"), and TVmaze; a typo (`~`) round if under 3 hits. Ranked by `matchScore` (exact / starts with / contains on `squash`ed titles, leading article ignored), then source position. Short description decides film vs show. Details from Wikidata claims (P57 director, P170 creator, P577/P580 year, P2047 runtime, P136 genre, P2437 seasons, P495 country, P364 language) + article intro. Owner rejected TMDB (licence terms, blocked on Indian ISPs): don't bring it back. |
 | `Maze.kt` | TVmaze (CC BY-SA, no key, ~20 calls/10 s; credited with a link in Settings → About): show search and IMDb lookup. Shows take TVmaze's portrait poster (Wikipedia's lead image for a series is usually a wide title card); shows only TVmaze has become `custom:tvmaze-<id>` titles. Shows only, never films. |
@@ -62,6 +64,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
 | `Glow.kt`, `Shared.kt` | The poster glow (0.50) and the poster-to-page transition (0.50); see **Shared look**. |
+| `Shows.kt` | Series with their own rhythm (0.76): `object Shows` (pure, tested: progress, next episode, start season, season counts, minutes), `WatchingShelf`, `ProgressPage` (`Route.Progress`), `Title.isOut`. |
 | `Tidy.kt` | Transcripts tidied for reading (0.74): `Tidy.tidy` (display only, rules, on the phone) and `Tidy.covered` (is a memo's transcript already in Thoughts). Pure, tested. |
 | `Waves.kt` | `Brand` palette, `Waves` (bars, wave from audio, cached), `LiveWave`, `WaveBars`, `MemoPlayer(s)`, `MemoChip` (0.44). |
 | `Insights.kt`, `InsightsUi.kt` | Rewind's insights (0.45): pure engine with thresholds, cards and charts, `InsightPage`. |
@@ -72,7 +75,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.75)
+## Screens today (0.76)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -132,8 +135,19 @@ default + `Fonts.picks` (sans only); the full Google Fonts browser was removed i
 
 **Tabs: Diary · Watchlist · Rewind** (0.40; Lines was the third tab in 0.38–0.39, Explore a tab until 0.38).
 
-**Diary** (`DiaryScreen.kt`) = the watches you spent hours on. Top of the list, in order: the update card, the
-year line (`yearLine`: "12 films · 1 show in 2026 ›" → `Route.YearPage`; it replaced the "2026 so far" card in 0.41
+**Films first, series with their own rhythm (0.76, after friends found films and shows mixed everywhere).** A show is
+logged a season at a time (or "whole show"): one score, memos, thoughts, lines and story card per season, like a film;
+episodes are progress only, never reviewed. While in progress it sits on the Diary's **Watching shelf**
+(`WatchingShelf`: a compact row of posters with "S2 · E5", only when something's in progress, no empty state, hidden
+while searching) → **`ProgressPage`** (a page, not a sheet: big "+1 episode" that becomes "Finished season N" at a
+known last episode, Season/Episode steppers, Finished season → `Route.Log(finish = true)` prefilled, Stop watching
+with Undo). "Start watching" / "Watching · S2 · E5" on a show's title page (`Shows.start`: resumes a stopped watch,
+else the season after the last finished, E1). `Spot.StillWatching` is gone from the card slot: the shelf replaces it.
+
+**Diary** (`DiaryScreen.kt`) = the watches you finished (in-progress shows are on the shelf, not in the timeline;
+the old "Watching" group is gone). Show rows read "Arcane · Season 2" with the TV mark. Top of the list, in order: the
+update card, the year line (`yearLine`: "12 films · 2 seasons in 2026 ›" → `Route.YearPage`; shows count by season
+since 0.76; it replaced the "2026 so far" card in 0.41
 and left the title bar in 0.42 so it scrolls away), then **one card slot** (`SpotlightCard`, hidden while
 searching): an action first (`StillWithYou` = Memorable 2–14 days on, only with Advanced; `Unrated` = finished in the
 last 14 days without a headline score; `StillWatching` → "Finished it" opens `Route.Log(finish = true)`), else a
@@ -150,13 +164,17 @@ the rendered screenshots: 20.3 / 20.0 dp by date, 20.7 / 21.0 by rating) and **P
 a "Watching" group first) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated; Compact rows lead with the
 score and put "Apr 2025" quietly right). Search covers your notes too (index built off the main thread).
 
-**Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (films, shows, hours of film), facts
+**Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (0.76: films and hours of film, then
+seasons and hours of shows, the latter only where TVmaze counted the episodes), facts
 (rated 8.5+, most watched genres, busiest month, rewatches), your best five. **Share your year** (top bar, 0.46) →
 `Route.YearCard` (`YearCardPage` in StorySheet.kt, a page, not a sheet): `Insights.recap` (tested; same thresholds as
 the insights) → `Story.yearCard`, a 1080×1920 placard-style card in bundled Newsreader (`R.font.quote_*`): counts,
 hours, top rated with poster, hot take, grew on me, most-used word. No review text.
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: pin/unpin, remove).
+**Films | Shows** (0.76): a two-segment switch at the top of the list, Films each launch; each segment has its own
+sort and view (prefs `sort`/`layout` for films, `sort_tv`/`layout_tv` for shows) and keeps its scroll position
+(`rememberSaveableStateHolder`); the search searches the segment. Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Posters**
 (`ListView.LARGE`, two across). Sorts: **Recently added** (month headings; tapping it again flips to Oldest added, 0.51), **Top rated** (IMDb only;
 Metascore and Tomatoes fill in late and sort badly), **Release year** (decade headings; tapping it again flips
@@ -172,7 +190,9 @@ revolver cylinder (neighbours rotated/scaled), the faintest tick per step (`Tick
 per 90 ms; stronger ticks were rejected), fast scrubbing by a sideways slide on the title (one title per 6 dp; no
 visible scrubber: capsule, dots and rolling dots were all rejected), flings up to 12 titles, two titles don't loop.
 **Shuffle** spins it. Choices: a **Time** chip (`TimeFit`: Under 2h, 2–3h, Over 3h; hidden for Shows, shows always
-fit), a **Films & shows** chip, the **Mood** tiles (multi-select, animated), Reset. **No search** (removed in 0.51:
+fit), a **Films | Shows** chip (0.76: Films every time Tonight opens, `ExplorePrefs.opened()`; with Shows, what you're
+watching comes first at its next episode, "Up next · S2 E6", tapping it opens the progress page; then unstarted shows;
+nothing that isn't out yet, films or shows, `Title.isOut`), the **Mood** tiles (multi-select, animated), Reset. **No search** (removed in 0.51:
 the Watchlist's job). The backdrop glow (`TonightGlow`) reads page and offset apart (`glowSpot`, tested): the looping
 pager sits near Int.MAX_VALUE / 2, where "page + offset" as a Float rounds to 128s. No grid, sorts, filters
 page, seen filter, decades or sliders (all removed in 0.41; the owner rejected sliders as not subtle). **Mood covers

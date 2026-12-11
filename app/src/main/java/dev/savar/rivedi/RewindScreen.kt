@@ -60,9 +60,12 @@ object Rewind {
 
     data class Numbers(
         val films: Int,
-        val shows: Int,
-        /** Hours of film (runtime × film watches; shows have no reliable episode count, so they're left out). */
+        /** Seasons of shows finished (0.76: shows count by season; a whole show counts its seasons). */
+        val seasons: Int,
+        /** Hours of film (runtime × film watches). */
         val filmHours: Int,
+        /** Hours of shows (0.76): only seasons whose episodes TVmaze counted and whose runtime is known. */
+        val showHours: Int = 0,
         val rewatches: Int,
         /** Year → finished watches that year, newest first; undated watches aren't in it. */
         val byYear: List<Pair<Int, Int>>,
@@ -78,8 +81,9 @@ object Rewind {
         val films = done.filter { kindOf(it) == Kind.MOVIE }
         return Numbers(
             films = films.map { it.titleId }.distinct().size,
-            shows = done.filter { kindOf(it) == Kind.TV }.map { it.titleId }.distinct().size,
+            seasons = done.filter { kindOf(it) == Kind.TV }.sumOf { Shows.seasonCount(it, titles.getValue(it.titleId)) },
             filmHours = films.sumOf { titles.getValue(it.titleId).runtime ?: 0 } / 60,
+            showHours = done.filter { kindOf(it) == Kind.TV }.sumOf { Shows.minutes(it, titles.getValue(it.titleId)) ?: 0 } / 60,
             rewatches = done.count { it.id in rewatchIds },
             byYear = done.mapNotNull { it.year }.groupingBy { it }.eachCount().toList().sortedByDescending { it.first },
             topGenres = done.flatMap { Genres.of(titles.getValue(it.titleId)) }.groupingBy { it }.eachCount()

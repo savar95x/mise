@@ -201,6 +201,8 @@ data class Title(
     val credit: String = "", // director(s) for films, creator(s) for shows
     val runtime: Int? = null, // minutes; for shows, per episode
     val seasons: Int? = null,
+    /** Shows: episodes in each season, season 1 first (0.76, from TVmaze; 0 = unknown). Empty until fetched. */
+    val seasonEpisodes: List<Int> = emptyList(),
     val genres: List<String> = emptyList(),
     val overview: String = "",
     val watchlistAt: Long? = null, // on the watchlist since
@@ -233,6 +235,7 @@ data class Title(
         .put("id", id).put("kind", kind.name).put("name", name).putOpt("year", year).put("qid", qid).put("wiki", wiki)
         .put("poster", poster).put("credit", credit).putOpt("runtime", runtime)
         .putOpt("seasons", seasons).put("genres", JSONArray(genres)).put("overview", overview)
+        .apply { if (seasonEpisodes.isNotEmpty()) put("seasonEpisodes", JSONArray(seasonEpisodes)) }
         .putOpt("watchlistAt", watchlistAt).putOpt("pinnedAt", pinnedAt).putOpt("endYear", endYear).put("ongoing", ongoing).put("note", note)
         .put("scores", JSONArray(scores.map { JSONObject().put("source", it.source).put("value", it.value) }))
         .put("trailer", trailer).put("imdb", imdb).put("released", released).put("detailsAt", detailsAt).put("detailsV", detailsV)
@@ -253,6 +256,7 @@ data class Title(
             credit = o.optString("credit"),
             runtime = o.optIntOrNull("runtime"),
             seasons = o.optIntOrNull("seasons"),
+            seasonEpisodes = o.optJSONArray("seasonEpisodes")?.let { a -> (0 until a.length()).map { a.optInt(it).coerceAtLeast(0) } } ?: emptyList(),
             genres = o.optJSONArray("genres")?.strings() ?: emptyList(),
             overview = o.optString("overview"),
             watchlistAt = if (o.has("watchlistAt") && !o.isNull("watchlistAt")) o.getLong("watchlistAt") else null,
@@ -326,6 +330,12 @@ data class Watch(
     val whole: Boolean = false, // shows: the whole thing
     val episodes: String = "", // shows: optional note, "Ep 1–4", "finale"
     val watching: Boolean = false, // shows: still in progress
+    // Shows in progress (0.76): where you are, for the Watching shelf. Null in older files: then the season comes
+    // from [seasons] and the episode from the [episodes] note when it names one (`Shows.progress`).
+    val progressSeason: Int? = null,
+    val progressEpisode: Int? = null,
+    /** Shows (0.76): "Stop watching" off the shelf. The watch and everything in it stay; it's just not on the shelf. */
+    val stoppedAt: Long? = null,
     val scores: Map<String, Int> = emptyMap(), // AxisDef id → tenths, 0..100 (77 = 7.7); missing = not rated
     val scoredAt: Map<String, Long> = emptyMap(), // AxisDef id → when that score was last set; missing for pre-0.16 scores
     val context: Map<String, String> = emptyMap(), // Dimension id → option key ("light" → "dark"), see [Opts]
@@ -354,6 +364,7 @@ data class Watch(
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("titleId", titleId).put("day", day).put("precision", precision.name)
         .put("seasons", JSONArray(seasons)).put("whole", whole).put("episodes", episodes).put("watching", watching)
+        .putOpt("progressSeason", progressSeason).putOpt("progressEpisode", progressEpisode).putOpt("stoppedAt", stoppedAt)
         .put("scores10", JSONObject().apply { scores.forEach { (k, v) -> put(k, v) } })
         // Decimals too, for a while (until 0.18): a phone still on 0.15 reads only these, and would take 77 for 10.
         .put("scores", JSONObject().apply { scores.forEach { (k, v) -> put(k, v / 10.0) } })
@@ -375,6 +386,9 @@ data class Watch(
             whole = o.optBoolean("whole"),
             episodes = o.optString("episodes").ifBlank { o.optString("season") }, // 0.1–0.2 called it "season"
             watching = o.optBoolean("watching"),
+            progressSeason = o.optIntOrNull("progressSeason"),
+            progressEpisode = o.optIntOrNull("progressEpisode"),
+            stoppedAt = if (o.has("stoppedAt") && !o.isNull("stoppedAt")) o.getLong("stoppedAt") else null,
             // "tier" (verdicts, retired in 0.22, deleted in 0.40) is ignored if an old file still has it.
             // Since 0.16, whole tenths in "scores10". Before: decimals in "scores", 1–10 (halves until 0.13, tenths
             // since), and before 0.6 the keys were enum names.

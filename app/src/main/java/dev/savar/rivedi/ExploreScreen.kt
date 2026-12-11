@@ -145,18 +145,28 @@ object ExplorePrefs {
     var query by mutableStateOf("")
     /** Not remembered: Tonight opens on Unseen every time, because finding something new is still the main job. */
     var pool by mutableStateOf(Pool.UNSEEN)
-    /** Films or shows; null is both. */
-    var kind by mutableStateOf<Kind?>(null)
+    /** Films or shows (0.76: no "both"; Tonight is one sitting, so films each time it opens). */
+    var kind by mutableStateOf(Kind.MOVIE)
     var genres by mutableStateOf<Set<String>>(emptySet())
     var time by mutableStateOf(TimeFit.ANY)
-    fun reset() { query = ""; kind = null; genres = emptySet(); time = TimeFit.ANY; pool = Pool.UNSEEN }
+    fun reset() { query = ""; kind = Kind.MOVIE; genres = emptySet(); time = TimeFit.ANY; pool = Pool.UNSEEN }
+    /** Tonight opening: unseen films, every time. */
+    fun opened() { pool = Pool.UNSEEN; kind = Kind.MOVIE }
 }
 
 /**
  * One title in Tonight: whether it's seen, its headline score from the latest watch that has one, and its latest
  * finished watch (for "last watched").
  */
-internal data class Found(val title: Title, val seen: Boolean, val score: Int?, val last: Watch? = null)
+internal data class Found(
+    val title: Title,
+    val seen: Boolean,
+    val score: Int?,
+    val last: Watch? = null,
+    /** A show you're watching (0.76): the episode up next, and its watch (for the progress page). */
+    val next: Shows.Progress? = null,
+    val watchId: String? = null,
+)
 
 /**
  * Your library: everything on the watchlist and everything you've logged, nothing from the internet. A title counts
@@ -168,7 +178,12 @@ internal fun library(titles: Collection<Title>, diary: List<Watch>, headline: St
     return titles.asSequence().filter { !it.deleted && (it.onWatchlist || byTitle.containsKey(it.id)) }.map { t ->
         val ws = byTitle[t.id].orEmpty()
         val score = headline?.let { h -> ws.firstNotNullOfOrNull { it.scores[h] } } // the diary comes newest first
-        Found(t, ws.any { !it.watching }, score, ws.firstOrNull { !it.watching })
+        // A show on the Watching shelf (0.76) is up next, not seen, even with earlier seasons finished.
+        val on = if (t.kind == Kind.TV) ws.firstOrNull { Shows.onShelf(it) } else null
+        Found(
+            t, on == null && ws.any { !it.watching }, score, ws.firstOrNull { !it.watching },
+            next = on?.let { Shows.next(t, Shows.progress(it)) }, watchId = on?.id,
+        )
     }.sortedWith(
         compareBy<Found> { it.seen }
             .thenByDescending { if (it.seen) -1L else it.title.pinnedAt ?: -1L }
@@ -191,22 +206,29 @@ internal fun pooled(all: List<Found>, pool: Pool): List<Found> = when (pool) {
     Pool.BOTH -> all.filter { it.seen }.sortedByDescending { it.score ?: -1 } + all.filter { !it.seen }
 }
 
-/** Tonight's narrowing: films or shows, any of the picked moods, what fits the time, and the search. */
+/**
+ * Tonight's narrowing: films or shows (null: both), any of the picked moods, what fits the time, and the search.
+ * What isn't out yet stays out (0.76), films and shows alike. With shows, the ones you're watching come first, at
+ * their next episode, then the rest.
+ */
 internal fun explore(
     all: List<Found>,
     genres: Set<String>,
     time: TimeFit = TimeFit.ANY,
     query: String = "",
     kind: Kind? = null,
+    today: java.time.LocalDate = java.time.LocalDate.now(),
 ): List<Found> {
     val q = Query(query)
-    return all.filter { f ->
+    val out = all.filter { f ->
         val t = f.title
         (kind == null || t.kind == kind) &&
+            (f.seen || f.next != null || t.isOut(today)) &&
             (genres.isEmpty() || Genres.of(t).any { it in genres }) &&
             (t.kind == Kind.TV || time.fits(t.runtime)) &&
             (q.blank || q.hits(haystack(titleText(t))))
     }
+    return if (kind == Kind.TV) out.filter { it.next != null } + out.filter { it.next == null } else out
 }
 
 /**
@@ -387,14 +409,15 @@ private fun Choices() {
                 p.time.ordinal,
             )
         }
-        val kinds = listOf<Kind?>(null, Kind.MOVIE, Kind.TV)
+        // Films | Shows (0.76): films each time Tonight opens; shows bring what you're watching first.
+        val kinds = listOf(Kind.MOVIE, Kind.TV)
         MenuChip(
-            when (p.kind) { null -> "Films & shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" },
-            p.kind != null,
-            kinds.map { k -> (when (k) { null -> "Films & shows"; Kind.MOVIE -> "Films"; Kind.TV -> "Shows" }) to { p.kind = k } },
+            if (p.kind == Kind.TV) "Shows" else "Films",
+            p.kind == Kind.TV,
+            kinds.map { k -> (if (k == Kind.TV) "Shows" else "Films") to { p.kind = k } },
             kinds.indexOf(p.kind),
         )
-        val narrowing = p.kind != null || p.genres.isNotEmpty() || p.time != TimeFit.ANY || p.query.isNotBlank() || p.pool != Pool.UNSEEN
+        val narrowing = p.kind != Kind.MOVIE || p.genres.isNotEmpty() || p.time != TimeFit.ANY || p.query.isNotBlank() || p.pool != Pool.UNSEEN
         AnimatedVisibility(narrowing, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             TextButton(onClick = { p.reset() }) { Text("Reset") }
         }
@@ -514,7 +537,9 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                         Poster(
                             f.title, w, corner = 20.dp, shared = "t:$page",
                             modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable {
-                                if (page == pager.currentPage) nav.open(Route.TitlePage(f.title.id, from = "t:$page")) else scope.launch { pager.animateScrollToPage(page) }
+                                if (page != pager.currentPage) scope.launch { pager.animateScrollToPage(page) }
+                                else if (f.watchId != null) nav.open(Route.Progress(f.watchId))
+                                else nav.open(Route.TitlePage(f.title.id, from = "t:$page"))
                             },
                         )
                         // Seen titles wear your score, in coral (0.47).
@@ -532,7 +557,7 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                 Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(f.title.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        if (sliding) "${pager.currentPage % n + 1} / $n" else listOfNotNull(
+                        if (sliding) "${pager.currentPage % n + 1} / $n" else if (f.next != null) "Up next · " + f.next.short else listOfNotNull(
                             Fmt.years(f.title, short = true),
                             if (f.title.kind == Kind.MOVIE) Fmt.runtime(f.title.runtime) else f.title.seasons?.let { "$it season" + if (it == 1) "" else "s" },
                         ).joinToString(" · "),
@@ -671,7 +696,7 @@ private fun MoodTile(m: Mood, selected: Boolean, dimmed: Boolean, modifier: Modi
 }
 
 /** Reaches [by] past the list's side padding on both ends, so a row of tiles scrolls from edge to edge. */
-private fun Modifier.bleed(by: androidx.compose.ui.unit.Dp) = layout { m, c ->
+internal fun Modifier.bleed(by: androidx.compose.ui.unit.Dp) = layout { m, c ->
     val extra = (by * 2).roundToPx()
     val p = m.measure(c.copy(minWidth = c.maxWidth + extra, maxWidth = c.maxWidth + extra))
     layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }

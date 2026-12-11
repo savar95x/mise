@@ -58,6 +58,15 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   text (Thoughts, Why this score, memo transcripts) is upright serif at a comfortable size: on the watch card, Why at
   20/28 sp, Thoughts and transcripts at 17/26 sp.
 
+## Shows (0.76)
+- **Watching shelf:** at the top of the Diary, between the search bar and the card slot, only while a show is in
+  progress (no empty state). A "Watching" heading at the content inset, then a row of posters (84 dp wide, 12 dp
+  corners, 12 dp apart) bleeding to the screen edges, each with its title (labelLarge) and "S2 · E5" (labelMedium,
+  muted). Neutral: no coral, no glow.
+- **Progress page:** a page with the small serif bar; the poster and "Season 2" in the serif, a big filled
+  "+1 episode" (64 dp tall), the steppers as one Group, Finished season tonal, Stop watching a quiet text button.
+- Show rows in the Diary: "Arcane · Season 2" (the season muted) with the small TV mark, same Compact geometry.
+
 ## Settings
 - Same rules as every page: serif title, grouped pills, grey-caps headers, no coral; switches on are cream (dark) or
   ink (light). Pickers open as pages, never sheets.

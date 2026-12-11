@@ -819,8 +819,9 @@ class ModelTest {
             Watch(id = "5", titleId = "s", day = day, watching = true),
         )
         val n = Rewind.numbers(ws, listOf(f, g, s).associateBy { it.id }, setOf("2"))
-        assertEquals(2, n.films); assertEquals(1, n.shows)
-        assertEquals((150 * 2 + 90) / 60, n.filmHours) // shows left out
+        assertEquals(2, n.films); assertEquals(1, n.seasons) // a show counts by season (0.76)
+        assertEquals((150 * 2 + 90) / 60, n.filmHours)
+        assertEquals(0, n.showHours) // no episode counts known
         assertEquals(1, n.rewatches)
         assertEquals(listOf(2026 to 3, 2025 to 1), n.byYear)
         assertEquals(listOf("Drama", "War"), n.topGenres)
@@ -870,10 +871,10 @@ class ModelTest {
         assertEquals(null, Spotlight.pick(listOf(w("fresh", 1, mapOf("overall" to 80))), adv, today, emptySet())) // too soon for Memorable
         // Old ones aren't pending.
         assertEquals(null, Spotlight.pick(listOf(w("old", 30)), basic, today, emptySet()))
-        // A show still on.
+        // A show still on lives on the Watching shelf (0.76), never in the card slot.
         val on = w("s", 20, watching = true)
-        assertEquals("watching:s", Spotlight.pick(listOf(on), basic, today, emptySet())?.key)
-        // Dismissed: falls through to the next thing, then a memory (one with a memo first), then a line, then nothing.
+        assertEquals(null, Spotlight.pick(listOf(on), basic, today, emptySet()))
+        // Then a memory (one with a memo first), then a line, then nothing.
         val memo = w("m", 365 * 2L + 0, memos = listOf(Memo("a.ogg", 42_000, 0)), scores = mapOf("overall" to 90))
         val plain = w("p", 365L, scores = mapOf("overall" to 70))
         val both = listOf(on, plain.copy(day = today.minusYears(1).toEpochDay()), memo.copy(day = today.minusYears(2).toEpochDay()))
@@ -888,7 +889,8 @@ class ModelTest {
 
     @Test fun diaryYearLine() {
         assertEquals("14 films in 2026", yearLine(14, 0, 2026))
-        assertEquals("1 film · 3 shows in 2026", yearLine(1, 3, 2026))
+        assertEquals("1 film · 3 seasons in 2026", yearLine(1, 3, 2026))
+        assertEquals("1 season in 2026", yearLine(0, 1, 2026))
         assertEquals(null, yearLine(0, 0, 2026))
     }
 
@@ -1020,7 +1022,7 @@ class ModelTest {
         val all = ts + film("old")
         val imdb = mapOf("r1" to 7.0, "r2" to 7.1, "r3" to 7.2, "r4" to 7.3, "r5" to 8.4, "r6" to 7.9)
         val r = Insights.recap(ws.sortedByDescending { it.day }, all.associateBy { it.id }, "overall", { imdb[it.id] }, 2026)
-        assertEquals(6, r.films); assertEquals(0, r.shows); assertEquals(12, r.hours)
+        assertEquals(6, r.films); assertEquals(0, r.seasons); assertEquals(12, r.hours)
         assertEquals("r6", r.top?.first?.id); assertEquals(9.2, r.top!!.second, 0.001) // last year's 9.9 isn't this year's
         assertEquals("R5", r.hotTake?.label)
         assertEquals("haunting", r.word)
@@ -1114,6 +1116,71 @@ class ModelTest {
         assertTrue(Tidy.covered("third time and the docking scene still wrecks me the organ does half of the work", thoughts))
         assertFalse(Tidy.covered("the tesseract is the one part I'd cut and the ending drags", thoughts))
         assertTrue(Tidy.covered("", thoughts))
+    }
+
+    // ---------- 0.76: shows ----------
+
+    @Test fun oldShowWatchesLoadUnchanged() {
+        // A 0.75 file: no progress fields. It reads as before, and the shelf works it out from the season and note.
+        val old = JSONObject("""{"id":"w","titleId":"t","day":20400,"precision":"DAY","seasons":[2],"whole":false,
+            "episodes":"Ep 1–6","watching":true,"scores10":{},"memos":[]}""")
+        val w = Watch.fromJson(old)
+        assertEquals(null, w.progressSeason); assertEquals(null, w.progressEpisode); assertEquals(null, w.stoppedAt)
+        assertEquals(listOf(2), w.seasons); assertEquals("Ep 1–6", w.episodes); assertTrue(w.watching)
+        assertEquals(Shows.Progress(2, 6), Shows.progress(w))
+        assertEquals("S2 · E6", Shows.progress(w).label)
+        assertTrue(Shows.onShelf(w))
+        // New fields round-trip; an old title reads with no episode counts.
+        val n = w.copy(progressSeason = 3, progressEpisode = 4, stoppedAt = 9L)
+        assertEquals(n, Watch.fromJson(JSONObject(n.toJson().toString())))
+        assertFalse(Shows.onShelf(n))
+        val t = Title(id = "t", kind = Kind.TV, name = "T", seasons = 3, seasonEpisodes = listOf(8, 9, 0))
+        assertEquals(t, Title.fromJson(JSONObject(t.toJson().toString())))
+        assertEquals(emptyList<Int>(), Title.fromJson(JSONObject("""{"id":"x","kind":"TV","name":"X"}""")).seasonEpisodes)
+    }
+
+    @Test fun showProgress() {
+        assertEquals(null, Shows.episodeIn("finale")); assertEquals(3, Shows.episodeIn("episode 3")); assertEquals(4, Shows.episodeIn("E4"))
+        assertEquals(Shows.Progress(1, null), Shows.progress(Watch(titleId = "t", watching = true)))
+        assertEquals("S1", Shows.Progress(1, null).label)
+        val t = Title(id = "t", kind = Kind.TV, name = "T", seasons = 2, seasonEpisodes = listOf(8, 10), runtime = 50)
+        // +1 stops at a known last episode; unknown counts just count up.
+        assertEquals(Shows.Progress(1, 8), Shows.bump(t, Shows.Progress(1, 8)))
+        assertTrue(Shows.atEnd(t, Shows.Progress(1, 8))); assertFalse(Shows.atEnd(t, Shows.Progress(1, 7)))
+        assertEquals(Shows.Progress(3, 41), Shows.bump(t, Shows.Progress(3, 40)))
+        // Next episode rolls into the next season.
+        assertEquals(Shows.Progress(2, 1), Shows.next(t, Shows.Progress(1, 8)))
+        assertEquals(Shows.Progress(2, 6), Shows.next(t, Shows.Progress(2, 5)))
+        assertEquals(Shows.Progress(2, null), Shows.next(t, Shows.Progress(2, null))) // unknown episode: just the season
+        // Start after the last finished season; never past the last.
+        assertEquals(1, Shows.startSeason(t, emptyList()))
+        assertEquals(2, Shows.startSeason(t, listOf(Watch(titleId = "t", seasons = listOf(1)))))
+        assertEquals(2, Shows.startSeason(t, listOf(Watch(titleId = "t", whole = true))))
+        // Seasons and minutes for Rewind.
+        assertEquals(2, Shows.seasonCount(Watch(titleId = "t", whole = true), t))
+        assertEquals(1, Shows.seasonCount(Watch(titleId = "t"), t))
+        assertEquals(8 * 50, Shows.minutes(Watch(titleId = "t", seasons = listOf(1)), t))
+        assertEquals(null, Shows.minutes(Watch(titleId = "t", seasons = listOf(1)), t.copy(seasonEpisodes = emptyList())))
+    }
+
+    @Test fun tonightShowsLeadWithNextEpisode() {
+        val today = java.time.LocalDate.of(2026, 12, 12)
+        val on = Title(id = "a", kind = Kind.TV, name = "Arcane", seasons = 2, seasonEpisodes = listOf(9, 9))
+        val fresh = Title(id = "b", kind = Kind.TV, name = "Fresh", watchlistAt = 9)
+        val soon = Title(id = "c", kind = Kind.MOVIE, name = "Soon", watchlistAt = 8, released = "2027-03-01", year = 2027)
+        val film = Title(id = "d", kind = Kind.MOVIE, name = "Film", watchlistAt = 7)
+        val diary = listOf(
+            Watch(id = "a1", titleId = "a", seasons = listOf(1)), // season 1 finished
+            Watch(id = "a2", titleId = "a", watching = true, progressSeason = 2, progressEpisode = 5),
+        )
+        val lib = library(listOf(on, fresh, soon, film), diary, "overall")
+        val shows = explore(pooled(lib, Pool.UNSEEN), emptySet(), kind = Kind.TV, today = today)
+        assertEquals(listOf("a", "b"), shows.map { it.title.id })
+        assertEquals("S2 E6", shows.first().next?.short); assertEquals("a2", shows.first().watchId)
+        // Films only by default; what isn't out yet stays out.
+        assertEquals(listOf("d"), explore(pooled(lib, Pool.UNSEEN), emptySet(), kind = Kind.MOVIE, today = today).map { it.title.id })
+        assertFalse(soon.isOut(today)); assertTrue(soon.isOut(java.time.LocalDate.of(2027, 3, 1)))
+        assertTrue(film.isOut(today))
     }
 }
 

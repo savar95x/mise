@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewHeadline
 import androidx.compose.material3.Button
@@ -157,14 +158,15 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val (diary, shown) = rememberDiarySearch()
     val searching = DiaryPrefs.query.isNotBlank()
     val headline = Store.settings.headline
-    val watching = shown.filter { it.watching }
+    // The Diary is what you finished (0.76): shows in progress are on the Watching shelf, not in the timeline.
+    val shelf = Store.shelf()
     val done = shown.filter { !it.watching }
     val groups = remember(done, sort, headline) {
         if (sort == DiarySort.DATE) groupDiary(done) else groupByRating(done, headline?.id)
     }
     // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73).
     val fab = rememberQuickBarState()
-    DiaryBody(onLog, onPast, diary, shown, searching, sort, view, watching, groups, fab)
+    DiaryBody(onLog, onPast, diary, done, searching, sort, view, shelf, groups, fab)
 }
 
 /** What the Diary shows: the whole diary, and what passes the search. */
@@ -215,7 +217,7 @@ private fun DiaryBody(
     searching: Boolean,
     sort: DiarySort,
     view: DiaryView,
-    watching: List<Watch>,
+    shelf: List<Watch>,
     groups: List<Pair<String, List<Watch>>>,
     fab: QuickBarState,
 ) {
@@ -224,7 +226,7 @@ private fun DiaryBody(
     // The year in one line at the top of the list (0.41: the big card never changed what the owner did; 0.42: out
     // of the title bar so it scrolls away); it opens the year.
     val films = Store.countThisYear(Kind.MOVIE, year)
-    val shows = Store.countThisYear(Kind.TV, year)
+    val shows = Store.seasonsThisYear(year)
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page("Diary", serif = true, actions = { TabMenu(onPast) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
@@ -265,6 +267,8 @@ private fun DiaryBody(
                                 )
                             }
                         }
+                        // The shows you're in the middle of (0.76), only when there are some.
+                        if (shelf.isNotEmpty()) ix.item("shelf") { WatchingShelf(shelf, Modifier.padding(top = 12.dp)) }
                         // One card slot: something pending, else a memory, else nothing (0.41).
                         ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 12.dp, bottom = 8.dp)) }
                     }
@@ -277,7 +281,6 @@ private fun DiaryBody(
                         if (diaryGroup(ix, label, mark, ws, view, byDate, first)) first = false
                     }
                     if (sort == DiarySort.DATE) {
-                        if (watching.isNotEmpty()) group("Watching", "Watching", watching)
                         groups.forEach { (label, ws) -> group(label, shortMark(label, ws), ws) }
                     } else {
                         groups.forEach { (label, ws) -> group(label, label, ws, byDate = false) }
@@ -458,13 +461,24 @@ private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit)
             }
         }
         Spacer(Modifier.width(16.dp))
-        Text(
-            t.name + if ((w.id in Store.rewatchIds())) " ↺" else "",
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        // A show reads "Arcane · Season 2" with the TV mark (0.76): the season is the entry, like a film.
+        val season = if (t.kind == Kind.TV) Fmt.scope(w, withEpisodes = false) else ""
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                t.name + if ((w.id in Store.rewatchIds())) " ↺" else "",
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (t.kind == Kind.TV) {
+                if (season.isNotBlank()) {
+                    Text(" · $season", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                }
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.Rounded.Tv, "Show", tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+            }
+        }
         Spacer(Modifier.width(12.dp))
         if (byRating) {
             // The month it was watched, quiet, right-aligned to the inset.
@@ -508,7 +522,8 @@ private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, 
             if (v.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { Badge(v, accent = true) }
         }
         Text(
-            t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
+            t.name + (if (t.kind == Kind.TV) Fmt.scope(w, withEpisodes = false).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty() else "") +
+                if (w.id in Store.rewatchIds()) " ↺" else "",
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

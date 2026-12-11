@@ -196,7 +196,11 @@ object Insights {
 
     // ---------- you vs the crowd ----------
 
-    private fun pairs(i: InputView) = i.rated.mapNotNull { r -> i.imdbOf(r.first)?.let { Triple(r.first, r.third, it) } }
+    private fun pairs(i: InputView) = i.rated.mapNotNull { r -> i.imdbOf(r.first)?.let { Triple(named(r.first, r.second), r.third, it) } }
+
+    /** Shows are named by season where an insight names a title (0.76): "Arcane · Season 2". Same id, so links hold. */
+    internal fun named(t: Title, w: Watch): Title =
+        if (t.kind == Kind.TV) Fmt.scope(w, withEpisodes = false).takeIf { it.isNotBlank() }?.let { t.copy(name = "${t.name} · $it") } ?: t else t
 
     fun crowd(src: InsightInput): Insight? {
         val i = view(src)
@@ -242,7 +246,7 @@ object Insights {
         val i = view(src)
         val h = i.headline ?: return null
         val both = i.done.filter { h in it.scores && "memorable" in it.scores && h != "memorable" }
-            .distinctBy { it.titleId }.map { Triple(i.titles.getValue(it.titleId), it.scores.getValue(h) / 10.0, it.scores.getValue("memorable") / 10.0) }
+            .distinctBy { it.titleId }.map { Triple(named(i.titles.getValue(it.titleId), it), it.scores.getValue(h) / 10.0, it.scores.getValue("memorable") / 10.0) }
         if (both.size < MIN_GROUP) return null
         val moved = both.sortedByDescending { abs(it.third - it.second) }
         val (t, from, to) = moved.first()
@@ -268,7 +272,7 @@ object Insights {
             if (ws.size < 2 || !inSpan(i, ws.first())) return@mapNotNull null
             val first = ws.last().scores.getValue(h) / 10.0
             val last = ws.first().scores.getValue(h) / 10.0
-            Triple(src.titles.getValue(id), first, last)
+            Triple(named(src.titles.getValue(id), ws.first()), first, last)
         }.sortedByDescending { abs(it.third - it.second) }
         if (changes.size < 2) return null
         val (t, a, b) = changes.first()
@@ -565,7 +569,8 @@ object Insights {
     data class YearRecap(
         val year: Int,
         val films: Int,
-        val shows: Int,
+        /** Seasons finished (0.76). */
+        val seasons: Int,
         val hours: Int,
         val top: Pair<Title, Double>?,
         val hotTake: VsRow?,
@@ -584,7 +589,8 @@ object Insights {
         val hot = (hotTakes(input)?.chart as? Chart.Versus)?.rows?.maxByOrNull { abs(it.me - it.crowd) }
         val grew = (grewOnYou(input)?.chart as? Chart.Change)?.rows?.filter { it.to > it.from }?.maxByOrNull { it.to - it.from }
         val word = (words(input)?.chart as? Chart.Words)?.words?.firstOrNull()?.first
-        return YearRecap(year, films.size, ids.size - films.size, hours, top, hot, grew, word)
+        val seasons = i.done.filter { titles[it.titleId]?.kind == Kind.TV }.sumOf { Shows.seasonCount(it, titles.getValue(it.titleId)) }
+        return YearRecap(year, films.size, seasons, hours, top, hot, grew, word)
     }
 }
 

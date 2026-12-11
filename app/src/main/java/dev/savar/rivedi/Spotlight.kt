@@ -47,7 +47,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /**
- * The Diary's one card slot (0.41, the owner's spec): something pending first (a score to give, a show still on),
+ * The Diary's one card slot (0.41, the owner's spec): something pending first (a score to give),
  * else a memory (on this day, or a line you kept), else nothing at all. Pure logic here, tested in ModelTest.
  */
 sealed interface Spot {
@@ -58,7 +58,6 @@ sealed interface Spot {
     data class StillWithYou(val w: Watch, val days: Long) : Spot { override val key get() = "memorable:" + w.id }
     /** Finished recently, no headline score yet. */
     data class Unrated(val w: Watch, val days: Long) : Spot { override val key get() = "rate:" + w.id }
-    data class StillWatching(val w: Watch) : Spot { override val key get() = "watching:" + w.id }
     data class Memory(val w: Watch, val exact: Boolean, val day: Long) : Spot { override val key get() = "memory:${w.id}:$day" }
     data class KeptLine(val t: Title, val l: Line, val day: Long) : Spot { override val key get() = "line:${l.id}:$day" }
 }
@@ -84,7 +83,7 @@ object Spotlight {
                 .forEach { yield(Spot.StillWithYou(it, ChronoUnit.DAYS.between(it.date, today))) }
             val head = settings.headline?.id
             if (head != null) recent.filter { head !in it.scores }.forEach { yield(Spot.Unrated(it, ChronoUnit.DAYS.between(it.date, today))) }
-            diary.filter { it.watching }.sortedByDescending { it.day }.forEach { yield(Spot.StillWatching(it)) }
+            // Shows in progress live on the Watching shelf above (0.76), never here: nothing shows twice.
         }
         actions.firstOrNull(::ok)?.let { return it }
 
@@ -140,13 +139,12 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
     val w = when (spot) {
         is Spot.StillWithYou -> spot.w
         is Spot.Unrated -> spot.w
-        is Spot.StillWatching -> spot.w
         is Spot.Memory -> spot.w
         is Spot.KeptLine -> null
     }
     val t = (if (spot is Spot.KeptLine) spot.t else w?.let { Store.title(it.titleId) }) ?: return
     val scheme = MaterialTheme.colorScheme
-    val action = spot is Spot.StillWithYou || spot is Spot.Unrated || spot is Spot.StillWatching
+    val action = spot is Spot.StillWithYou || spot is Spot.Unrated
     val container = if (action) scheme.secondaryContainer else scheme.surfaceContainer
     Surface(
         onClick = { nav.open(if (spot is Spot.KeptLine) Route.FilmLines(t.id) else Route.TitlePage(t.id)) },
@@ -176,12 +174,6 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
                         Text("${t.name}, ${Spotlight.ago(spot.days)}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("No score yet", style = MaterialTheme.typography.bodyMedium, color = quiet)
                         ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
-                    }
-                    is Spot.StillWatching -> {
-                        val s = Spotlight.season(spot.w)
-                        Text(listOf(t.name, s).filter { it.isNotBlank() }.joinToString(" "), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Still watching", style = MaterialTheme.typography.bodyMedium, color = quiet)
-                        ActionButton("Finished it") { nav.open(Route.Log(t.id, spot.w.id, finish = true)) }
                     }
                     is Spot.Memory -> {
                         val ago = Rewind.yearsAgo(spot.w, LocalDate.now())
@@ -294,10 +286,17 @@ fun YearPage(start: Int) {
             }
             item("card") {
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
-                        YearStat(n.films, if (n.films == 1) "film" else "films", Modifier.weight(1f))
-                        YearStat(n.shows, if (n.shows == 1) "show" else "shows", Modifier.weight(1f))
-                        YearStat(n.filmHours, if (n.filmHours == 1) "hour of film" else "hours of film", Modifier.weight(1f))
+                    // Films and shows counted apart (0.76): films and their hours, then seasons and theirs.
+                    Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row {
+                            YearStat(n.films, if (n.films == 1) "film" else "films", Modifier.weight(1f))
+                            YearStat(n.filmHours, if (n.filmHours == 1) "hour of film" else "hours of film", Modifier.weight(1f))
+                        }
+                        if (n.seasons > 0) Row {
+                            YearStat(n.seasons, if (n.seasons == 1) "season" else "seasons", Modifier.weight(1f))
+                            if (n.showHours > 0) YearStat(n.showHours, if (n.showHours == 1) "hour of shows" else "hours of shows", Modifier.weight(1f))
+                            else Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -350,12 +349,12 @@ private fun YearStat(n: Int, label: String, modifier: Modifier) {
     }
 }
 
-/** "14 films in 2026", "12 films · 1 show in 2026", or null with nothing finished this year. */
-internal fun yearLine(films: Int, shows: Int, year: Int): String? {
-    if (films == 0 && shows == 0) return null
+/** "14 films in 2026", "12 films · 2 seasons in 2026" (0.76: shows count by season), or null with nothing finished. */
+internal fun yearLine(films: Int, seasons: Int, year: Int): String? {
+    if (films == 0 && seasons == 0) return null
     val parts = listOfNotNull(
         films.takeIf { it > 0 }?.let { "$it " + if (it == 1) "film" else "films" },
-        shows.takeIf { it > 0 }?.let { "$it " + if (it == 1) "show" else "shows" },
+        seasons.takeIf { it > 0 }?.let { "$it " + if (it == 1) "season" else "seasons" },
     )
     return parts.joinToString(" · ") + " in $year"
 }
