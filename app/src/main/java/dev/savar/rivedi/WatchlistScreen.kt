@@ -127,6 +127,8 @@ object WatchlistPrefs {
     private var views by mutableStateOf(mapOf(Kind.MOVIE to ListView.LIST, Kind.TV to ListView.LIST))
     val sort: ListSort get() = sorts.getValue(segment)
     val view: ListView get() = views.getValue(segment)
+    fun sortOf(k: Kind): ListSort = sorts.getValue(k)
+    fun viewOf(k: Kind): ListView = views.getValue(k)
     private var loaded = false
 
     private fun suffix(k: Kind) = if (k == Kind.TV) "_tv" else ""
@@ -224,12 +226,11 @@ internal fun monthHeading(at: Long?, today: LocalDate): String {
 fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     val ctx = LocalContext.current
     remember { WatchlistPrefs.load(ctx) }
-    val view = WatchlistPrefs.view
-    val sort = WatchlistPrefs.sort
     val query = WatchlistPrefs.query
     val segment = WatchlistPrefs.segment
-    val (all, shown, any) = rememberWatchlistSearch()
-    val groups = remember(shown, sort) { sections(shown, sort) }
+    val any = Store.watchlist().isNotEmpty()
+    // The pill's thumb lives out here, above both segments' lists, so it slides across instead of jumping (0.79).
+    val pill = rememberSlidePillState()
     // Each segment keeps its own scroll position (and its list manners) while you flip between them.
     val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val searching = query.isNotBlank()
@@ -248,7 +249,12 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
             }
             TabMenu(onPast)
         }) { pad ->
-            Box(Modifier.fillMaxSize().padding(pad)) { holder.SaveableStateProvider(segment.name) {
+            // Switching Films | Shows crossfades the lists (0.79, 150 ms); each keeps its own scroll position.
+            Box(Modifier.fillMaxSize().padding(pad)) { androidx.compose.animation.Crossfade(segment, animationSpec = androidx.compose.animation.core.tween(150), label = "segment") { seg -> holder.SaveableStateProvider(seg.name) {
+                val view = WatchlistPrefs.viewOf(seg)
+                val sort = WatchlistPrefs.sortOf(seg)
+                val (all, shown) = rememberWatchlistSearch(seg)
+                val groups = remember(shown, sort) { sections(shown, sort) }
                 val list = rememberLazyListState()
                 val marks = remember { MarksRef() }
                 ListManners(list, "${sort.name}/${view.name}", query) { WatchlistPrefs.query = "" }
@@ -277,7 +283,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         val whole = Store.watchlist()
                         val counts = remember(whole) { whole.groupingBy { it.kind }.eachCount() }
                         SlidePill(
-                            listOf(Kind.MOVIE, Kind.TV), segment,
+                            pill, listOf(Kind.MOVIE, Kind.TV), segment,
                             { (if (it == Kind.TV) "Shows" else "Films") to (counts[it] ?: 0).toString() },
                             Modifier.padding(start = CONTENT_INSET, top = 4.dp, bottom = 4.dp),
                         ) { WatchlistPrefs.segment = it }
@@ -285,7 +291,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     if (all.isEmpty()) {
                         ix.item("none") {
                             Text(
-                                if (segment == Kind.TV) "No shows on your watchlist" else "No films on your watchlist",
+                                if (seg == Kind.TV) "No shows on your watchlist" else "No films on your watchlist",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = CONTENT_INSET, top = 24.dp),
@@ -323,13 +329,13 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     val atTop by remember { derivedStateOf { !list.canScrollBackward } }
                     QuickReturnBar(fab, pinned = atTop || searching) {
                         SearchField(
-                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} " + if (segment == Kind.TV) (if (all.size == 1) "show" else "shows") else (if (all.size == 1) "film" else "films"),
+                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} " + if (seg == Kind.TV) (if (all.size == 1) "show" else "shows") else (if (all.size == 1) "film" else "films"),
                             options = { close -> WatchlistOptions(close) },
                             optionsLabel = sort.short,
                         )
                     }
                 }
-            } }
+            } } }
         }
         if (any) {
             FoldingFab(
@@ -348,9 +354,8 @@ internal data class WatchlistShown(val all: List<Title>, val shown: List<Title>,
 
 /** The Watchlist's search. Filters moved to Explore in 0.25; ones saved by older versions are never applied. */
 @Composable
-internal fun rememberWatchlistSearch(): WatchlistShown {
+internal fun rememberWatchlistSearch(segment: Kind = WatchlistPrefs.segment): WatchlistShown {
     val whole = Store.watchlist()
-    val segment = WatchlistPrefs.segment
     val all = remember(whole, segment) { whole.filter { it.kind == segment } }
     val query = WatchlistPrefs.query
     val hay = remember(all) { all.associate { it.id to haystack(titleText(it)) } }

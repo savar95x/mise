@@ -195,6 +195,27 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
     fun bigDiaryCompact() { big(); DiaryPrefs.set(ctx, view = DiaryView.COMPACT); shot("big_diary_compact_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
+    /** The top of the Diary with the card slot and Watching (0.79): even gaps from the search bar down. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
+    fun bigDiaryCardCompact() {
+        big(); pending(); DiaryPrefs.set(ctx, view = DiaryView.COMPACT)
+        shot("big_diary_card_compact_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
+    fun bigDiaryCardPosters() {
+        big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.POSTERS)
+        shot("big_diary_card_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
+    }
+
+    /** A film finished two days ago without a score, for the card slot. */
+    private fun pending() {
+        val t = Store.titles.values.first { it.kind == Kind.MOVIE && !it.deleted }
+        Store.saveWatch(Watch(id = "pending", titleId = t.id, day = java.time.LocalDate.now().minusDays(2).toEpochDay()))
+    }
+
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
     fun bigDiaryCompactRating() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.COMPACT); shot("big_diary_compact_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }

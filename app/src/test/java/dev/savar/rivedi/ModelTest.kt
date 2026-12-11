@@ -203,7 +203,7 @@ class ModelTest {
         // 0 was below the old 1–10 scale: not a score.
         assertEquals(mapOf("screenplay" to 85, "score" to 100), w.scores)
         assertEquals("8.5", Scores.text(85))
-        assertEquals("8.0", Scores.text(80)); assertEquals("0.5", Scores.text(5)); assertEquals("10.0", Scores.text(100))
+        assertEquals("8.0", Scores.text(80)); assertEquals("0.5", Scores.text(5)); assertEquals("10", Scores.text(100))
         assertEquals(72, Scores.fromDecimal(7.24)); assertEquals(78, Scores.fromDecimal(7.8000001))
         assertEquals(mapOf("screen" to "4k_oled_tv", "sound" to "surround", "light" to "dark", "company" to "alone"), w.context)
         // And the new shape round-trips as is.
@@ -884,6 +884,10 @@ class ModelTest {
         assertTrue(Spotlight.pick(emptyList(), basic, today, emptySet(), listOf(line)) is Spot.KeptLine)
         assertEquals(null, Spotlight.pick(emptyList(), basic, today, emptySet()))
         assertEquals("yesterday", Spotlight.ago(1)); assertEquals("3 days ago", Spotlight.ago(3))
+        val d = java.time.LocalDate.of(2026, 12, 12)
+        assertEquals("Today", Spotlight.since(d, d)); assertEquals("Yesterday", Spotlight.since(d.minusDays(1), d))
+        assertEquals("3d", Spotlight.since(d.minusDays(3), d)); assertEquals("2w", Spotlight.since(d.minusDays(15), d))
+        assertEquals("3mo", Spotlight.since(d.minusMonths(3), d)); assertEquals("2y", Spotlight.since(d.minusYears(2), d))
         assertEquals("S2", Spotlight.season(Watch(titleId = "x", seasons = listOf(2))))
     }
 

@@ -151,7 +151,7 @@ fun WatchingShelf(shelf: List<Watch>, modifier: Modifier = Modifier) {
             items(shelf, key = { it.id }) { w ->
                 val t = Store.title(w.titleId) ?: return@items
                 Column(
-                    Modifier.width(SHELF_POSTER).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.Progress(w.id)) }.padding(bottom = 6.dp),
+                    Modifier.width(SHELF_POSTER).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.Progress(w.id)) },
                 ) {
                     // The progress sits on the poster, padded clear of its rounded corner (0.78: it was clipped by it).
                     androidx.compose.foundation.layout.Box {

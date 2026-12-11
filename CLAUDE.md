@@ -21,8 +21,8 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    removed it in 0.10.0 so there is one sign-in and nothing to host: don't bring it back.)
 5. **The headline score is the rating; verdict tiers were deleted (0.40, the owner's call; hidden since 0.22).** The
    *first* score in Settings → Scores is the **headline** (Overall since 0.15, rated by hand). It's what the Diary
-   sorts and filters by, in `Band`s (8.5+, 7.5–8.4, 6.5–7.4, below 6.5, unrated). Scores are 0.0–10.0, always shown
-   with one decimal ("8.0"); the slider snaps to halves, − / + move a tenth. Keep it small beside the title: the owner
+   sorts and filters by, in `Band`s (8.5+, 7.5–8.4, 6.5–7.4, below 6.5, unrated). Scores are 0.0–10.0, shown
+   with one decimal ("8.0"), except a perfect score, which reads "10" (0.79, the owner's ask; `Scores.text`, `Insights.f1`); the slider snaps to halves, − / + move a tenth. Keep it small beside the title: the owner
    rejected a big standalone number; there is no computed average (Rewind shows counts, never an averaged score).
    `Tier`/`Watch.tier` no longer exist; an old file's `"tier"` is ignored on read. Don't bring verdicts back.
    **Advanced logging (0.40, `Settings.advanced`, off by default):** off, the log asks for the headline only
@@ -75,7 +75,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.78)
+## Screens today (0.79)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -130,7 +130,7 @@ even 8 dp margins above and below). Keep it plain: a fade under it (0.43) was re
 Settings and "Add past watches" live in the ⋮ (`TabMenu`) on each tab.
 
 **Settings** (`SettingsScreen.kt`, 0.52): serif title, grey-caps `Group` headers (all groups app-wide), no coral. Look
-(Theme, Pure black, Font → `Route.FontPage`) · Journal (Advanced logging, Transcription language →
+(Theme: Auto · Light · Dark (0.79: "System" read as jargon), Pure black, Font → `Route.FontPage`) · Journal (Advanced logging, Transcription language →
 `Route.LanguagePage`) · Sync and backup (Drive, **Use mobile data for sync** = `Net.mobileData` in Http.kt, governing
 Drive sync and the IMDb file; Back up, Restore, Export) · About (version/updates, source, the privacy line, data
 credits; TVmaze's CC BY-SA needs the credit and link, keep it). No sheets in Settings. **Font** (`Fonts.kt`): System
@@ -143,7 +143,8 @@ default + `Fonts.picks` (sans only); the full Google Fonts browser was removed i
 logged a season at a time (or "whole show"): one score, memos, thoughts, lines and story card per season, like a film;
 episodes are progress only, never reviewed. While in progress it sits on the Diary's **Watching shelf**
 (0.78: after the card slot, before the months, following the Diary's view: Compact = a "Watching" group of
-`CompactRow(progress = "S2 · E5")`; Posters = `WatchingShelf`, a row of posters with the progress as a `Badge` inside
+`CompactRow(progress = "S2 · E5", since = …)`: the left column says when you last moved it on (`Spotlight.since`
+on `updatedAt`: "Today", "Yesterday", "3d", "2w", "3mo"), no TV mark; Posters = `WatchingShelf`, a row of posters with the progress as a `Badge` inside
 each; only when something's in progress, no empty state, hidden while searching) → **`ProgressPage`** (a page, not a sheet: big "+1 episode" that becomes "Finished season N" at a
 known last episode, Season/Episode steppers, Finished season → `Route.Log(finish = true)` prefilled, Stop watching
 with Undo). "Start watching" / "Watching · S2 · E5" on a show's title page (`Shows.start`: resumes a stopped watch,
@@ -178,7 +179,9 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: pin/unpin, remove).
 **Films | Shows** (0.76): a compact `SlidePill` (0.78, Components.kt: as wide as its labels, at `CONTENT_INSET`,
-sliding thumb, muted counts) at the top of the list, Films each launch; each segment has its own
+sliding thumb on the spatial spring with its `SlidePillState` hoisted above both lists (0.79: inside the list it was a
+new pill on every switch and jumped), label colours crossing with the thumb, a segment tick; the lists crossfade
+150 ms; muted counts) at the top of the list, Films each launch; each segment has its own
 sort and view (prefs `sort`/`layout` for films, `sort_tv`/`layout_tv` for shows) and keeps its scroll position
 (`rememberSaveableStateHolder`); the search searches the segment. Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Posters**

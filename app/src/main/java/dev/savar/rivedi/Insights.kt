@@ -74,7 +74,7 @@ object Insights {
 
     // ---------- shared ----------
 
-    fun f1(d: Double): String = String.format(Locale.US, "%.1f", d)
+    fun f1(d: Double): String = String.format(Locale.US, "%.1f", d).let { if (it == "10.0") "10" else it }
     private fun signed(d: Double) = (if (d >= 0) "+" else "−") + f1(abs(d))
     private fun mean(xs: Collection<Double>) = xs.sum() / xs.size
     private fun sd(xs: Collection<Double>): Double { val m = mean(xs); return sqrt(xs.sumOf { (it - m) * (it - m) } / xs.size) }

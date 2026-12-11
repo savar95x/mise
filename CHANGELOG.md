@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.79.0] - 2026-12-12
+- Watchlist: the Films | Shows pill now slides when you switch, the labels change colour as it passes, the list
+  fades across to the other one, and there's a light tick.
+- Diary, Watching: each row says when you last moved it on ("Today", "Yesterday", "3d", "2w", "3mo") instead of a
+  date, and drops the TV mark, since every row there is a show.
+- The card at the top keeps the title on its own line, with "2 days ago · Still with you?" under it, so the question
+  never gets cut off.
+- Even gaps from the search bar through the card and Watching to the first month.
+- A perfect score reads "10", not "10.0".
+- Settings: the theme choice says Auto instead of System.
+
 ## [0.78.0] - 2026-12-12
 - Back after logging goes where you started: the Watchlist, the Diary, Tonight, or the title page if you logged from
   there. Saving no longer opens a second copy of the title page, and the story card opens over the screen you're on,

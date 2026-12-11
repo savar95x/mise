@@ -240,45 +240,82 @@ internal fun <T> Segmented(
 }
 
 /**
+ * Where a [SlidePill]'s thumb is, kept above whatever list holds the pill (0.79): the Watchlist keeps one list per
+ * segment, so a pill inside a list is a new pill after every switch and its thumb would jump, not slide.
+ */
+@androidx.compose.runtime.Stable
+internal class SlidePillState {
+    val x = androidx.compose.animation.core.Animatable(0f)
+    val w = androidx.compose.animation.core.Animatable(0f)
+}
+
+@Composable
+internal fun rememberSlidePillState() = remember { SlidePillState() }
+
+/**
  * A compact two-way choice (0.78, the Watchlist's Films | Shows): a quiet track as wide as its labels, the selected
- * one on a thumb in the selected colour (cream on dark, ink on light) that slides across on the spatial spring; the
- * other label muted. [label] gives each option's name and an optional muted count. Small-chip height.
+ * one on a thumb in the selected colour (cream on dark, ink on light) that slides and resizes on the Expressive spatial
+ * spring (0.79); each label's colour follows how much of it the thumb covers, so the two cross over as it moves; a
+ * light segment tick on change. [label] gives each option's name and an optional muted count. Small-chip height.
  */
 @Composable
-internal fun <T> SlidePill(options: List<T>, selected: T, label: (T) -> Pair<String, String?>, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
+internal fun <T> SlidePill(
+    state: SlidePillState,
+    options: List<T>,
+    selected: T,
+    label: (T) -> Pair<String, String?>,
+    modifier: Modifier = Modifier,
+    onSelect: (T) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val widths = remember(options) { androidx.compose.runtime.mutableStateListOf<Int>().apply { repeat(options.size) { add(0) } } }
     val i = options.indexOf(selected).coerceAtLeast(0)
+    val measured = widths.all { it > 0 }
     val x = widths.take(i).sum().toFloat()
     val w = widths.getOrElse(i) { 0 }.toFloat()
-    val ax = remember { androidx.compose.animation.core.Animatable(x) }
-    val aw = remember { androidx.compose.animation.core.Animatable(w) }
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    androidx.compose.runtime.LaunchedEffect(x, w) {
-        // The first measure snaps; a change of choice slides.
-        if (aw.value == 0f) { ax.snapTo(x); aw.snapTo(w) } else {
+    androidx.compose.runtime.LaunchedEffect(x, w, measured) {
+        if (!measured) return@LaunchedEffect
+        // The first time it's placed it snaps; after that a change of choice slides. Two pills on screen at once (the
+        // lists crossfading) share the state and the target, so neither restarts the other's spring.
+        if (state.w.value == 0f) { state.x.snapTo(x); state.w.snapTo(w) } else {
             kotlinx.coroutines.coroutineScope {
-                launch { ax.animateTo(x, spec) }
-                launch { aw.animateTo(w, spec) }
+                if (state.x.targetValue != x) launch { state.x.animateTo(x, spec) }
+                if (state.w.targetValue != w) launch { state.w.animateTo(w, spec) }
             }
         }
     }
+    val muted = scheme.onSurfaceVariant
+    val on = Accent.onSelected
     Box(modifier.height(32.dp).clip(CircleShape).background(scheme.surfaceContainerHighest).padding(2.dp)) {
-        if (aw.value > 0f) {
+        if (measured && state.w.value > 0f) {
             Box(
-                Modifier.fillMaxHeight().width(with(density) { aw.value.toDp() })
-                    .graphicsLayer { translationX = ax.value }.clip(CircleShape).background(Accent.selected),
+                Modifier.fillMaxHeight().width(with(density) { state.w.value.toDp() })
+                    .graphicsLayer { translationX = state.x.value }.clip(CircleShape).background(Accent.selected),
             )
         }
         Row(Modifier.fillMaxHeight()) {
             options.forEachIndexed { k, o ->
-                val on = k == i
-                val c by androidx.compose.animation.animateColorAsState(if (on) Accent.onSelected else scheme.onSurfaceVariant, label = "pill")
+                // How much of this label the thumb covers right now, 0..1: its colour goes muted → selected with it.
+                val cover = if (!measured || state.w.value <= 0f) (if (k == i) 1f else 0f) else {
+                    val left = widths.take(k).sum().toFloat()
+                    val right = left + widths[k]
+                    val tl = state.x.value
+                    val tr = tl + state.w.value
+                    ((minOf(right, tr) - maxOf(left, tl)) / widths[k]).coerceIn(0f, 1f)
+                }
+                val c = androidx.compose.ui.graphics.lerp(muted, on, cover)
                 val (name, count) = label(o)
                 Box(
                     Modifier.fillMaxHeight().onSizeChanged { if (widths[k] != it.width) widths[k] = it.width }
-                        .clip(CircleShape).clickable { onSelect(o) }.padding(horizontal = 14.dp),
+                        .clip(CircleShape)
+                        .clickable {
+                            if (k != i) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
+                            onSelect(o)
+                        }
+                        .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

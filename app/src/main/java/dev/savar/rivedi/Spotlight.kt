@@ -100,6 +100,21 @@ object Spotlight {
 
     fun ago(days: Long): String = when (days) { 0L -> "today"; 1L -> "yesterday"; else -> "$days days ago" }
 
+    /**
+     * How long since you last moved a show on (the Watching rows, 0.79): "Today", "Yesterday", "3d", "2w", "3mo", "2y".
+     */
+    fun since(then: LocalDate, today: LocalDate): String {
+        val d = java.time.temporal.ChronoUnit.DAYS.between(then, today).coerceAtLeast(0)
+        return when {
+            d == 0L -> "Today"
+            d == 1L -> "Yesterday"
+            d < 7 -> "${d}d"
+            d < 30 -> "${d / 7}w"
+            d < 365 -> "${java.time.temporal.ChronoUnit.MONTHS.between(then, today).coerceAtLeast(1)}mo"
+            else -> "${java.time.temporal.ChronoUnit.YEARS.between(then, today).coerceAtLeast(1)}y"
+        }
+    }
+
     /** "S2" for one season, otherwise the scope as written ("Seasons 1–3"), or nothing. */
     fun season(w: Watch): String = if (w.seasons.size == 1 && !w.whole) "S${w.seasons[0]}" else Fmt.scope(w, withEpisodes = false)
 }
@@ -166,13 +181,14 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
                 val quiet = if (action) scheme.onSecondaryContainer.copy(alpha = 0.75f) else scheme.onSurfaceVariant
                 when (spot) {
                     is Spot.StillWithYou -> {
-                        Text("${t.name}, ${Spotlight.ago(spot.days)}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Still with you?", style = MaterialTheme.typography.bodyMedium, color = quiet)
+                        // The title alone, then when and the question (0.79): the meaning never gets cut off.
+                        Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(Spotlight.ago(spot.days).replaceFirstChar { it.uppercase() } + " · Still with you?", style = MaterialTheme.typography.bodyMedium, color = quiet)
                         ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
                     }
                     is Spot.Unrated -> {
-                        Text("${t.name}, ${Spotlight.ago(spot.days)}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("No score yet", style = MaterialTheme.typography.bodyMedium, color = quiet)
+                        Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(Spotlight.ago(spot.days).replaceFirstChar { it.uppercase() } + " · No score yet", style = MaterialTheme.typography.bodyMedium, color = quiet)
                         ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
                     }
                     is Spot.Memory -> {

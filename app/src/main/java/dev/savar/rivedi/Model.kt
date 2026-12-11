@@ -68,8 +68,8 @@ object Scores {
     fun clamp(t: Int): Int = t.coerceIn(0, 100)
     /** 7.7 (or 7.700001) → 77. Pre-0.16 data stored floats. */
     fun fromDecimal(v: Double): Int = clamp(Math.round(v * 10).toInt())
-    /** Always one decimal: 80 → "8.0", 77 → "7.7" (no locale commas). */
-    fun text(t: Int): String = "${t / 10}.${t % 10}"
+    /** One decimal: 80 → "8.0", 77 → "7.7" (no locale commas); a perfect score is just "10" (0.79, the owner's ask). */
+    fun text(t: Int): String = if (t >= 100) "10" else "${t / 10}.${t % 10}"
 }
 
 /**
