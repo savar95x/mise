@@ -17,7 +17,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
    (`QuoteFont`): page titles, the film's name on its title page and in the recording view, lines and quotes, memo transcripts, Rewind insight sentences, "Talk
    about it". Everything else is the app's sans (system or the chosen Google font).
 4. **Blur only from posters.** Only where a poster is behind it: the title page header, the recording view, the
-   Diary's card slot. (Tonight's backdrop is the glow, not a blur, since 0.50.) No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
+   Diary's card slot, the log's film card. (Tonight's backdrop is the glow, not a blur, since 0.50.) No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
    (`PosterBackdrop(blur = …)`, `Images.blurred`), never a live `Modifier.blur`, so nothing costs frames at 120 Hz.
 5. **Ticket and paper details, sparingly.** Story cards (Poster, Ticket, Placard), the year card, the launcher
    icon's solid cream ticket (see **App icon**), the odd perforation. Not on everyday screens.
@@ -32,18 +32,26 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   top into the page, its second colour from the top right. Strength `GLOW_DARK` 0.26 on ink, `GLOW_LIGHT` 0.12 on paper
   (a faint wash). The reference is the Diary card slot's veiled poster. Never a full colour wash; text always sits on
   the page or on a card.
-- It scrolls with the page wherever the page scrolls (title page, log, Tonight) and fades fully to ink or paper within
+- It scrolls with the page wherever the page scrolls (title page, Tonight) and fades fully to ink or paper within
   about a screen, so the content below sits on the plain page; it stays put only where nothing scrolls (recording,
-  the unwatched title page). Cards over it near the top are slightly translucent (78 %) so they sit in it.
-- Where: the title page (on the header, scrolling with it), its log and recording view (the same glow), Tonight (the spotlight's
-  poster, blending into the next one's as you swipe), and a Rewind insight about one film (hot take, grew on you,
-  changed your mind; `Insight.film`). Nowhere else.
+  the unwatched title page).
+- **Page glow:** the title page (on the header, scrolling with it) and the recording view (full screen: that's the
+  moment). Also Tonight (the spotlight's poster, blending into the next one's as you swipe) and the ending page after
+  a log (0.62), and inside a Rewind insight card about one film (hot take, grew on you, changed your mind;
+  `Insight.film`). Nowhere else.
+- **Log and edit screens: no page glow (0.64).** The page is plain ink / paper like the Diary, under a small serif top
+  bar. The film's colour lives only in the film card at the top, styled exactly like the Diary's card slot: the
+  poster blurred (24 dp) under the card's own surface at 84 %, poster thumbnail, title, and year · director · runtime.
+  Every other card on the screen is neutral. (0.59's page glow put a warm tint behind cool grey cards and left an
+  empty tinted band under the large title.)
 - Cost: only gradients, drawn behind (`Modifier.filmGlow`, `drawGlow`); Tonight reads the pager while drawing, so a
   swipe recomposes nothing. Smooth at 120 Hz.
 
 ## Type
 - Page titles: the big serif (Newsreader), left-aligned, collapsing to a smaller serif (`Page(serif = true)`): Diary,
-  Watchlist, Rewind, Tonight, Lines, the year page. Utility pages (Settings, Log, Scores) keep the sans.
+  Watchlist, Rewind, Tonight, Lines, the year page. Log and Edit (0.64): a small fixed bar with the serif at title size
+  (`Page(serif = true, small = true)`), no large title, since they're task screens. Other utility pages (Settings,
+  Scores) keep the sans.
 - Body text, labels, buttons: the sans, which the user may switch (System default or a short list of sans fonts in
   Settings → Font). The serif never changes.
 

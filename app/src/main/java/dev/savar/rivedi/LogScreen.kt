@@ -334,38 +334,27 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     BackHandler { if (dirty) discard = true else close(false) }
 
-    val glow = rememberGlow(t)
     val scroll = rememberScrollState()
-    // The top rows let the glow through a little, so they sit in it instead of on it (0.59).
-    val veil = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f)
     Box(Modifier.fillMaxSize()) {
+    // A task screen (0.64): a small bar, the plain page (no page glow), content right below. The film's colour lives
+    // in the film card at the top, as in the Diary's card slot.
     Page(
         if (existing == null) "Log" else "Edit",
         onBack = { if (dirty) discard = true else close(false) },
-        // The film's glow at the top, scrolling away with the page and gone within a screen (0.59; static before).
-        backdrop = { Box(Modifier.fillMaxSize().scrollingGlow(glow, scroll)) },
+        serif = true,
+        small = true,
         actions = { TextButton(onClick = { close(true) }, enabled = !recording) { Text("Save") } },
     ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 32.dp),
+            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            // Tonight's film, logged tonight (0.62): no form at the top, just the film and the day, so the first thing
-            // is your voice. A date that isn't today (or From memory, Still watching, Edit) brings the full group back.
+            // Tonight's film, logged tonight (0.62): no date row or From memory, just the film and "Today", so the next
+            // thing is your voice. A date that isn't today (or From memory, Still watching, Edit) brings the rows back.
             val quiet = existing == null && draft.dated && draft.day == LocalDate.now().toEpochDay() && !draft.backfill && !draft.watching
-            if (quiet) QuietHeader(t) { datePicker = true }
-            // What and when.
-            Group(color = veil) {
-                if (!quiet) item {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Poster(t, 44.dp, corner = 8.dp, showName = false)
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(Fmt.meta(t, short = true), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+            FilmCard(t, onToday = if (quiet) ({ datePicker = true }) else null)
+            // When.
+            Group {
                 if (!quiet) item { NavRow(Icons.Rounded.CalendarMonth, if (draft.watching) "Started" else "Watched", Fmt.watched(draft)) { datePicker = true } }
                 if (!draft.watching && !quiet) {
                     item {
@@ -422,7 +411,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // Talk about it (0.44): the signature moment, so it looks like one. Above the score since 0.49: talk
             // first, rate after. The mic opens a full-screen
             // recording view; back here, each memo is a waveform chip.
-            Surface(color = veil, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp).animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         if (draft.memos.isEmpty()) "Talk about it" else "Say more",
@@ -1361,27 +1350,36 @@ private fun FadeInText(text: String, color: Color) {
 
 
 /**
- * The top of a fresh log for tonight's film (0.62): the title large in the serif, and one muted line, the year and
- * "Today", which opens the date page. No poster row, no date row, no From memory: the film, then your voice.
+ * The film at the top of the log (0.64), styled as the Diary's card slot: the poster blurred and mostly veiled inside
+ * the card (its colour, nothing more), the poster, title, and year · director · runtime. The only glow on this screen.
+ * [onToday]: a fresh log for tonight (0.62) shows "Today" under it, which opens the date page.
  */
 @Composable
-private fun QuietHeader(t: Title, onDate: () -> Unit) {
+private fun FilmCard(t: Title, onToday: (() -> Unit)?) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        Text(
-            t.name,
-            style = MaterialTheme.typography.displaySmall.copy(fontFamily = QuoteFont),
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Fmt.years(t)?.let { Text("$it  ·  ", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant) }
-            Text(
-                "Today",
-                style = MaterialTheme.typography.bodyLarge.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
-                color = scheme.onSurface,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onDate).padding(vertical = 6.dp, horizontal = 2.dp),
-            )
+    val container = scheme.surfaceContainer
+    Surface(color = container, contentColor = scheme.onSurface, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+        Box {
+            if (t.poster.isNotBlank()) {
+                PosterBackdrop(t, Modifier.matchParentSize(), blur = 24.dp, placeholder = false)
+                Box(Modifier.matchParentSize().background(container.copy(alpha = 0.84f)))
+            }
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Poster(t, 48.dp, corner = 10.dp, showName = false)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(Fmt.meta(t, short = true), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (onToday != null) {
+                        Text(
+                            "Today",
+                            style = MaterialTheme.typography.bodyMedium.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+                            color = scheme.onSurface,
+                            modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onToday).padding(vertical = 4.dp, horizontal = 2.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }

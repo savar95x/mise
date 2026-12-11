@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.64.0] - 2026-12-11
+- Log and edit: no more tint behind the page. The background is plain, like the Diary, and the film's colour now
+  glows only inside the film card at the top, the same way as the Diary's card (poster, title, year, director,
+  runtime).
+- A small top bar ("Log" or "Edit", back, Save) instead of the big title, so the log starts right under it.
+- Logging tonight's film: the film card with "Today" under it (tap to change the date), then Talk about it.
+
 ## [0.63.0] - 2026-12-11
 - Tab bar back to its first, minimal version: plain labels, the open one in bold, a small coral dot under it that
   slides when you switch, and the normal tap ripple. 0.60's icons and pill are gone.

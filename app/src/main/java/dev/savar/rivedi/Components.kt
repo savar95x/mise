@@ -289,9 +289,11 @@ internal fun Page(
     serif: Boolean = false,
     /** Drawn behind the whole page, under the bar (a film's glow); the bar goes clear over it. */
     backdrop: (@Composable () -> Unit)? = null,
+    /** A small, fixed bar instead of the large collapsing title (0.64): task screens (Log, Edit) start right below it. */
+    small: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scroll = if (small) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scheme = MaterialTheme.colorScheme
     val black = isAppDark() && ThemePrefs.pureBlack
     val type = MaterialTheme.typography
@@ -323,7 +325,16 @@ internal fun Page(
             val nav: @Composable () -> Unit = {
                 if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             }
-            if (subtitle != null) {
+            if (small) {
+                androidx.compose.material3.TopAppBar(
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = nav,
+                    actions = actions,
+                    scrollBehavior = scroll,
+                    windowInsets = TopAppBarDefaults.windowInsets,
+                    colors = colors,
+                )
+            } else if (subtitle != null) {
                 LargeFlexibleTopAppBar(
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     subtitle = {
