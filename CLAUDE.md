@@ -61,7 +61,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | `LogScreen.kt` (layers) | **Three layers (0.40, the owner's spec):** quick (title/date group, Talk about it, the score(s)), "If you like" (Thoughts, State of mind, lines, Why this score, story line), then Advanced (Going in, How you watched, What it asks of you) only when `settings.advanced` or the watch has data there. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
-| `Glow.kt`, `Shared.kt` | The poster glow (0.50) and the poster-to-page transition (0.50); see **Shared look**. |
+| `Glow.kt`, `Shared.kt`, `TabGlow.kt` | The poster glow (0.50), the poster-to-page transition (0.50) and the tab bar's press glow (0.54); see **Shared look**. |
 | `Waves.kt` | `Brand` palette, `Waves` (bars, wave from audio, cached), `LiveWave`, `WaveBars`, `MemoPlayer(s)`, `MemoChip` (0.44). |
 | `Insights.kt`, `InsightsUi.kt` | Rewind's insights (0.45): pure engine with thresholds, cards and charts, `InsightPage`. |
 | `Spotlight.kt` | The Diary's card slot (`Spotlight.pick`, pure and tested; `SpotlightCard`; `SpotPrefs`) and `YearPage`. See **Screens today**. |
@@ -71,7 +71,7 @@ for it via git and prints compile errors / failing tests. Merge to `main` to rel
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with notches on a deep coral `#C8664A` tile (`icon_bg`), no play, no perforation; see **App icon** in `DESIGN.md`. Drawables from `docs/icon/make.py --write` (~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.52)
+## Screens today (0.54)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -89,7 +89,7 @@ title page (whole page), log, recording, Tonight (follows the pager while drawin
 …)` → `Images.blurred`, `Blur.of`), never a live `Modifier.blur`: title header (faded out by a DstIn mask so the glow
 shows through), recording view, the Diary's card slot. **Serif** (`QuoteFont`) for page titles (`Page(serif = true)`:
 Diary, Watchlist, Rewind, Tonight, Lines, year page), the film's name on title pages and in recording, lines,
-transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (labels, inactive at 50%, a label-wide coral line that slides on a spring; no Material pill, no ripple: a press dips the label to 0.94 and ticks; never hides).
+transcripts, insight sentences, "Talk about it". **Tab bar** = `TabBar` (labels, inactive at 50%, a label-wide coral line on a stiff spring; no Material pill; switches on press-down with a tick; press feedback = `SoftGlow` (TabGlow.kt, 0.54), a soft radial glow at the touch point with no visible rectangle; the 0.52 label dip was rejected as sluggish; tabs cross-fade ≤ 120 ms; never hides; timings in DESIGN.md).
 **Poster to page** (`Shared.kt`): `SharedTransitionLayout` around the route stack; posters carry a key
 (`Poster(shared = …)`) and open `Route.TitlePage(id, from = key)`, whose header/poster take the same key. Title pages take their look from
 the blurred poster in both modes. **Lists are

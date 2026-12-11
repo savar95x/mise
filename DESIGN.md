@@ -51,8 +51,15 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 ## Navigation
 - The tab bar is Rivedi's own (`TabBar` in MainActivity.kt): Diary · Watchlist · Rewind as plain labels on the page's
   colour, a thin line above; the open label full strength, the others at 50%, and a short coral line (label-wide,
-  2.5 dp, rounded) under the open one that slides on a soft spring. No Material pill, no ripple: a press dips the
-  label (0.94) and springs back with a light haptic tick. Always shown.
+  2.5 dp, rounded) under the open one. No Material pill. Always shown.
+  - **Press feedback (0.54): a soft glow** (`SoftGlow` in TabGlow.kt), a radial gradient centred on the touch point,
+    strongest under the finger (peak alpha 0.12 of cream on dark, ink on light) and fading to fully transparent at its
+    edge. Radius 50 dp, no hard edge and no clip, so the tab's rectangle never shows. Grows from the touch in 120 ms,
+    holds while pressed, fades in 200 ms on release; a quick tap still plays the full grow, then fades. No label dip
+    (tried in 0.52, felt sluggish).
+  - **Snappy:** a tab switches on press-down, not release: the haptic tick (CLOCK_TICK), the label's colour (120 ms)
+    and weight, and the line's move all start then. The line settles on a stiff spring (damping 0.86, stiffness 1500,
+    about 200 ms, a hint of overshoot at most) and never trails the label. The screens cross-fade in 120 ms at most.
 - Poster to page: the poster you tap grows into its title page's header and Back shrinks it home (`Shared.kt`), from
   the Diary, Watchlist, Tonight and Rewind.
 

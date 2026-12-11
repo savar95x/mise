@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.54.0] - 2026-12-11
+**Tab bar: a soft glow under your finger, and snappier.**
+- The press feedback is a soft glow centred where you touch: brightest under the finger, fading to nothing at its
+  edge, so no rectangle ever shows. It grows in 120 ms, holds while you press, and fades in 200 ms; a quick tap still
+  shows the whole glow. The label dip from 0.52 is gone.
+- Tabs switch on press-down instead of on release: the tick, the label and the coral line all move at once. The line
+  settles on a stiff spring in about 200 ms, so it no longer trails the label. Screens cross-fade in 120 ms.
+
 ## [0.53.0] - 2026-12-11
 - New icon: a cream ticket on deep coral, Rivedi's own mark. The ticket is now solid, with a notch in each long
   edge, and the play button is gone (Rivedi is for remembering films, not playing them). It sits on a deep coral

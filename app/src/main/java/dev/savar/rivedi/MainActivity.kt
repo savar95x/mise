@@ -42,7 +42,15 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
@@ -101,16 +109,21 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 }
 
 /**
- * The tab bar (0.50, 0.51): Rivedi's own, not Material's pill. Three plain labels on the page's ink (paper in light),
- * a thin line above. The open tab's label is full strength, the others half; under the open one a short coral line,
- * as wide as its label, slides to the next tab on a soft spring. Always shown (it never hides on scroll). No ripple:
- * a press dips the label and ticks; each tab still reads as a selectable tab to TalkBack.
+ * The tab bar (0.50–0.54): Rivedi's own, not Material's pill. Three plain labels on the page's ink (paper in light), a
+ * thin line above. The open tab's label is full strength, the others half; under the open one a short coral line, as
+ * wide as its label. Always shown (it never hides on scroll).
+ *
+ * Snappy (0.54): a tab switches on press-down, not on release: the haptic tick, the label's change and the line's
+ * move all start then. The line settles on a stiff spring in about 200 ms with only a hint of overshoot, so it never
+ * trails the label. Press feedback is [SoftGlow], a soft glow under the finger with no visible rectangle. TalkBack
+ * still sees selectable tabs.
  */
 @Composable
 internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val view = androidx.compose.ui.platform.LocalView.current
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val glow = remember(scheme.onSurface) { SoftGlow(scheme.onSurface, 50.dp, peak = 0.12f) }
     // Where each label sits, measured, so the line matches the label's own width.
     val spots = remember { androidx.compose.runtime.mutableStateMapOf<Tab, Pair<Float, Float>>() }
     val at = spots[tab]
@@ -120,9 +133,9 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
     LaunchedEffect(at) {
         val (x, w) = at ?: return@LaunchedEffect
         if (!placed) { lineX.snapTo(x); lineW.snapTo(w); placed = true; return@LaunchedEffect }
-        val soft = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.78f, stiffness = 380f)
-        launch { lineX.animateTo(x, soft) }
-        lineW.animateTo(w, soft)
+        val stiff = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.86f, stiffness = 1500f)
+        launch { lineX.animateTo(x, stiff) }
+        lineW.animateTo(w, stiff)
     }
     Column(Modifier.fillMaxWidth().background(scheme.surface).navigationBarsPadding()) {
         androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
@@ -130,28 +143,32 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
             Row(Modifier.fillMaxSize().selectableGroup()) {
                 Tab.entries.forEach { t ->
                     val on = t == tab
-                    val fade by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.5f, tween(220), label = "tab")
-                    // No ripple and no boxes (0.52): pressing dips the label a little and it springs back, with a
-                    // light tick.
+                    val fade by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.5f, tween(120), label = "tab")
                     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    val pressed by press.collectIsPressedAsState()
-                    val dip by androidx.compose.animation.core.animateFloatAsState(
-                        if (pressed) 0.94f else 1f,
-                        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f),
-                        label = "dip",
-                    )
+                    val latestTab = androidx.compose.runtime.rememberUpdatedState(onTab)
                     Box(
                         Modifier.weight(1f).fillMaxHeight()
-                            .selectable(
-                                selected = on,
-                                interactionSource = press,
-                                indication = null,
-                                role = androidx.compose.ui.semantics.Role.Tab,
-                                onClick = {
+                            .indication(press, glow)
+                            // On press-down: tick, switch, and tell the glow where the finger is; release ends the glow.
+                            .pointerInput(t) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown()
                                     view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                                    onTab(t)
-                                },
-                            ),
+                                    latestTab.value(t)
+                                    val p = androidx.compose.foundation.interaction.PressInteraction.Press(down.position)
+                                    press.tryEmit(p)
+                                    val up = waitForUpOrCancellation()
+                                    press.tryEmit(
+                                        if (up != null) androidx.compose.foundation.interaction.PressInteraction.Release(p)
+                                        else androidx.compose.foundation.interaction.PressInteraction.Cancel(p),
+                                    )
+                                }
+                            }
+                            .semantics {
+                                role = androidx.compose.ui.semantics.Role.Tab
+                                selected = on
+                                onClick { latestTab.value(t); true }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -159,7 +176,7 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                             color = scheme.onSurface.copy(alpha = fade),
-                            modifier = Modifier.graphicsLayer { scaleX = dip; scaleY = dip }.onGloballyPositioned { c ->
+                            modifier = Modifier.onGloballyPositioned { c ->
                                 val x = c.positionInParent().x + (c.parentLayoutCoordinates?.positionInParent()?.x ?: 0f)
                                 spots[t] = x to c.size.width.toFloat()
                             },
@@ -330,7 +347,8 @@ fun RivediRoot(
                         Box(Modifier.fillMaxSize().padding(padding)) {
                             // Each tab keeps its own saved state (0.51), so switching tabs and back lands where you were.
                             val tabSaved = rememberSaveableStateHolder()
-                            AnimatedContent(tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
+                            // Tabs cross-fade in 120 ms at most (0.54): the switch should feel instant.
+                            AnimatedContent(tab, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) }, label = "tab") { t ->
                                 tabSaved.SaveableStateProvider(t.name) {
                                     when (t) {
                                         Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })
