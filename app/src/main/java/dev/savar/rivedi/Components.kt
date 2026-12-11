@@ -69,6 +69,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -513,20 +517,75 @@ private fun ScrollThumb(scrolling: Boolean, total: Int, visible: Int, first: Int
 internal val QuickBarSpace = 60.dp
 
 /**
- * A bar (the search field) over the top of a list that slides away while you scroll down and comes back as soon as
- * you scroll up (0.42, the owner's ask), like the folding Log / Add button. The list pads its top by [QuickBarSpace].
+ * The search bar over a list and the Log / Add button, moving the way Gmail's do (0.73, the owner's ask): the bar
+ * follows the list pixel for pixel (scroll 20 dp, it moves 20 dp; no fade), and when you let go halfway it settles
+ * to fully shown or fully hidden, whichever is nearer. The button folds to its icon as soon as the bar starts to
+ * leave, and opens again only once the bar is fully back. Put [connection] on a container around the list: it only
+ * watches what the list actually scrolled (so the large title collapsing doesn't move it), never consumes.
+ */
+@Stable
+internal class QuickBarState(private val foldPx: Float) {
+    /** 0 = fully shown, −[height] = fully hidden. */
+    var offset by mutableFloatStateOf(0f)
+        private set
+    var height by mutableFloatStateOf(0f)
+    /** At the top of the list or searching: the bar stays fully shown. Set by [QuickReturnBar]. */
+    var pinned by mutableStateOf(false)
+    private var open by mutableStateOf(true)
+    /** The Log / Add button's label. */
+    val fabExpanded: Boolean get() = pinned || open
+
+    fun moveTo(v: Float) {
+        offset = v.coerceIn(-height, 0f)
+        if (offset >= 0f) open = true else if (offset < -foldPx) open = false
+    }
+
+    suspend fun settle(target: Float) {
+        if (offset == target) return
+        androidx.compose.animation.core.animate(offset, target, animationSpec = androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)) { v, _ -> moveTo(v) }
+    }
+
+    val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPostScroll(
+            consumed: androidx.compose.ui.geometry.Offset,
+            available: androidx.compose.ui.geometry.Offset,
+            source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+        ): androidx.compose.ui.geometry.Offset {
+            if (!pinned && consumed.y != 0f) moveTo(offset + consumed.y)
+            return androidx.compose.ui.geometry.Offset.Zero
+        }
+
+        override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            // Let go halfway: settle to the nearer end, never left hanging.
+            if (!pinned && offset < 0f && offset > -height) settle(if (offset > -height / 2) 0f else -height)
+            return androidx.compose.ui.unit.Velocity.Zero
+        }
+    }
+}
+
+@Composable
+internal fun rememberQuickBarState(): QuickBarState {
+    // The button folds once the bar has left by a few dp, so a tiny jitter doesn't flicker it.
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
+    return remember { QuickBarState(px) }
+}
+
+/**
+ * A bar (the search field) over the top of a list, following [state] (see [QuickBarState]): it moves 1:1 with the
+ * list, fully shown while [pinned] (at the top of the list, or searching). The list pads its top by [QuickBarSpace].
  * Even margins above and below (0.43.1: the top one used to be half the bottom).
  */
 @Composable
-internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(visible: Boolean, content: @Composable () -> Unit) {
-    androidx.compose.animation.AnimatedVisibility(
-        visible,
-        Modifier.align(Alignment.TopCenter),
-        enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
-        exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut(),
-    ) {
-        androidx.compose.foundation.layout.Box(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 8.dp),
-        ) { content() }
-    }
+internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: QuickBarState, pinned: Boolean, content: @Composable () -> Unit) {
+    androidx.compose.runtime.SideEffect { state.pinned = pinned }
+    LaunchedEffect(pinned) { if (pinned) state.settle(0f) }
+    androidx.compose.foundation.layout.Box(
+        Modifier
+            .align(Alignment.TopCenter)
+            .onSizeChanged { state.height = it.height.toFloat() }
+            .graphicsLayer { translationY = state.offset }
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) { content() }
 }

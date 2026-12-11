@@ -162,8 +162,8 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val groups = remember(done, sort, headline) {
         if (sort == DiarySort.DATE) groupDiary(done) else groupByRating(done, headline?.id)
     }
-    // The button folds to its icon while you scroll down, like Gmail's Compose.
-    val fab = rememberFabState()
+    // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73).
+    val fab = rememberQuickBarState()
     DiaryBody(onLog, onPast, diary, shown, searching, sort, view, watching, groups, fab)
 }
 
@@ -217,7 +217,7 @@ private fun DiaryBody(
     view: DiaryView,
     watching: List<Watch>,
     groups: List<Pair<String, List<Watch>>>,
-    fab: FabState,
+    fab: QuickBarState,
 ) {
     val nav = LocalNav.current
     val year = LocalDate.now().year
@@ -284,10 +284,10 @@ private fun DiaryBody(
                     }
                 }
                 FastScroller(list, { marks.marks.at(it) })
-                // The search bar rides over the list: gone while you scroll down, back as you scroll up (0.42).
+                // The search bar rides over the list, moving with it 1:1 (0.73; 0.42 slid it in and out on a trigger).
                 if (diary.isNotEmpty()) {
                     val atTop by remember { derivedStateOf { !list.canScrollBackward } }
-                    QuickReturnBar(fab.expanded || atTop || searching) {
+                    QuickReturnBar(fab, pinned = atTop || searching) {
                         val titles = remember(diary) { diary.mapTo(HashSet()) { it.titleId }.size }
                         SearchField(
                             DiaryPrefs.query, { DiaryPrefs.query = it }, "Search $titles " + if (titles == 1) "title" else "titles",
@@ -300,7 +300,7 @@ private fun DiaryBody(
         }
         if (diary.isNotEmpty()) {
             FoldingFab(
-                expanded = fab.expanded,
+                expanded = fab.fabExpanded,
                 icon = Icons.Rounded.Edit,
                 text = "Log",
                 onClick = onLog,

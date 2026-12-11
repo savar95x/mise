@@ -222,8 +222,8 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     val (all, shown) = rememberWatchlistSearch()
     val groups = remember(shown, sort) { sections(shown, sort) }
     val searching = query.isNotBlank()
-    // The button folds to its icon while you scroll down, like Gmail's Compose.
-    val fab = rememberFabState()
+    // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73).
+    val fab = rememberQuickBarState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         val nav = LocalNav.current
         // Tonight opens as its own page (0.42: the List | Tonight switch is gone); back returns here.
@@ -284,10 +284,10 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     }
                 }
                 FastScroller(list, { marks.marks.at(it) })
-                // The search bar rides over the list: gone while you scroll down, back as you scroll up (0.42).
+                // The search bar rides over the list, moving with it 1:1 (0.73; 0.42 slid it in and out on a trigger).
                 if (all.isNotEmpty()) {
                     val atTop by remember { derivedStateOf { !list.canScrollBackward } }
-                    QuickReturnBar(fab.expanded || atTop || searching) {
+                    QuickReturnBar(fab, pinned = atTop || searching) {
                         SearchField(
                             WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search ${all.size} titles",
                             options = { close -> WatchlistOptions(close) },
@@ -299,7 +299,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
         }
         if (all.isNotEmpty()) {
             FoldingFab(
-                expanded = fab.expanded,
+                expanded = fab.fabExpanded,
                 icon = Icons.Rounded.Add,
                 text = "Add",
                 onClick = onAdd,

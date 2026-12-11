@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.73.0] - 2026-12-11
+- Diary and Watchlist: the search bar now moves with your finger, like Gmail's. Scroll down and it slides away at
+  the same pace as the list; scroll up and it comes back the same way. No fade. Let go halfway and it settles fully
+  in or fully out.
+- The Log and Add buttons fold as the search bar starts to leave, and open again only once it's fully back.
+
 ## [0.72.0] - 2026-12-11
 - Tab bar: the open tab in semibold, between 0.71's medium and the earlier bold.
 
