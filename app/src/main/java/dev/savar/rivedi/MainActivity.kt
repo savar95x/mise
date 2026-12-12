@@ -273,7 +273,7 @@ fun RivediRoot(
             Wiki.refreshStaleShows(Store.titles.values.toList()) { t -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { Store.putTitle(t) } }
         }
         // Every poster's colours, worked out once and kept, so a film's page opens already lit (0.50).
-        Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) { Glow.sweep(ctx) }
+        Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { Store.sharpenPosters() }; Glow.sweep(ctx) }
     }
 
     BackHandler(enabled = stack.isEmpty() && tab != Tab.DIARY) { tab = Tab.DIARY }

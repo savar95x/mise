@@ -49,7 +49,7 @@ object Wiki {
     // ---------- search ----------
 
     private const val PAGE_PROPS = "&prop=pageimages%7Cpageprops%7Cdescription&ppprop=wikibase_item" +
-        "&piprop=thumbnail&pithumbsize=500&pilicense=any&pilimit=20"
+        "&piprop=thumbnail&pithumbsize=1000&pilicense=any&pilimit=20"
 
     /**
      * Films and shows for what you typed, best first. Asks in parallel and merges:
@@ -179,7 +179,7 @@ object Wiki {
                     wiki = wiki,
                     name = cleanName(wiki),
                     year = yearOf(desc),
-                    poster = p.optJSONObject("thumbnail")?.optString("source").orEmpty(),
+                    poster = original(p.optJSONObject("thumbnail")?.optString("source").orEmpty()),
                     description = desc,
                 )
             }
@@ -391,10 +391,23 @@ object Wiki {
             Http.get(
                 "$WP?action=query&format=json&formatversion=2&redirects=1&titles=${enc(title)}" +
                     "&prop=extracts%7Cpageimages&exintro=1&explaintext=1" +
-                    "&piprop=thumbnail&pithumbsize=600&pilicense=any",
+                    "&piprop=thumbnail&pithumbsize=1000&pilicense=any",
             ),
         )
         val p = o.optJSONObject("query")?.optJSONArray("pages")?.optJSONObject(0) ?: return "" to ""
-        return p.optString("extract").trim() to (p.optJSONObject("thumbnail")?.optString("source").orEmpty())
+        return p.optString("extract").trim() to original(p.optJSONObject("thumbnail")?.optString("source").orEmpty())
+    }
+
+    private val EN_THUMB = Regex("""^(https?://upload\.wikimedia\.org/wikipedia/en/)thumb/([0-9a-f]/[0-9a-f]{2}/)([^/]+)/\d+px-\3$""")
+
+    /**
+     * The sharpest poster (0.90): a film's poster is usually a non-free file on English Wikipedia, kept small by
+     * policy (about 220–300 px wide), so ask for the file itself rather than a scaled thumbnail of it. Commons files
+     * (free, sometimes thousands of pixels) and thumbnails in another format (an SVG's PNG) stay as given: their
+     * thumbnail is asked for at 1000 px. Pure, tested.
+     */
+    fun original(url: String): String {
+        val m = EN_THUMB.find(url) ?: return url
+        return m.groupValues[1] + m.groupValues[2] + m.groupValues[3]
     }
 }

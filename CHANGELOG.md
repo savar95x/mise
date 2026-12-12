@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.90.0] - 2026-12-12
+- Posters views are three across in the Diary and the Watchlist, so posters show at about their real size and stay
+  sharp.
+- Diary posters show the title again, with the date and your score under it. Nothing sits on the artwork.
+- The Diary's Posters view groups by year (2026, Sometime in 2026, 2025, …, Earlier) instead of by month, with the
+  date as "11 Dec"; the List keeps its months. Sorted by rating, the posters are one grid, best first.
+- Sharper film posters: Rivedi now fetches Wikipedia's poster file itself instead of a scaled copy, and moves the
+  posters already in your journal over once (they download again the first time you see them).
+
 ## [0.89.0] - 2026-12-12
 - Diary rows show the day again, muted under the title: "Fri 11" (or "11 Dec 2026" when sorted by rating). No review
   text on rows.

@@ -107,9 +107,13 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   inline after it and "· S3" muted for part of a show) over the day in muted bodyMedium (`whenOf`: "Fri 11" under
   its month; "11 Dec 2026" when sorted by rating, "2019" for a year-only date; nothing for an unknown one, title
   centred). The score pill in the fixed 44 dp slot. No review text on rows (0.88 tried your verdict; reverted).
-- **Diary Posters view (0.89):** two across like the Watchlist's (16 dp between rows, 12 dp between columns), 12 dp
-  corners, **nothing on the artwork**; under each poster a slim 24 dp caption, the day muted on the left and the tonal
-  score pill on the right (the List's pill), no title. A poster without artwork shows its title inside the tile.
+- **Poster grids (0.90, Diary and Watchlist):** three across in both tabs (two across stretched Wikipedia's ~250 px
+  posters to twice their size), 8 dp between columns, 16 dp between rows (`POSTER_HGAP`/`POSTER_VGAP`), 12 dp
+  corners, headings flush with the first column.
+- **Diary Posters captions (0.90):** **nothing on the artwork**; under each poster the title (titleSmall, one line,
+  " · S3" for part of a show), then a 26 dp line: the date muted on the left ("11 Dec" under a year heading, "11 Dec
+  2026" in the rating grid), the tonal score pill on the right (the List's). A poster without artwork shows its title
+  inside the tile. The Watchlist's captions stay title + year.
 - **The hero (0.89, `HeroCard`):** the Diary's card slot (every kind) and Rewind's on-this-day, one shell of a fixed
   152 dp (a row and a half) so the Diary never jumps between days. The card's own surface (`surfaceContainer`) with a
   soft gradient in the poster's glow colour from behind the poster fading across the card (`heroGlow`; in the dark
