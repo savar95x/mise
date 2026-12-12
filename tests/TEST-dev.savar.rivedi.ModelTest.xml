@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.rivedi.ModelTest" tests="90" skipped="0" failures="0" errors="0" timestamp="2026-12-12T09:13:15.144Z" hostname="runnervm5g69j" time="11.568">
+  <properties/>
+  <testcase name="exportShape" classname="dev.savar.rivedi.ModelTest" time="4.0"/>
+  <testcase name="wikiSearchParsing" classname="dev.savar.rivedi.ModelTest" time="0.043"/>
+  <testcase name="exploreNarrowsYourLibrary" classname="dev.savar.rivedi.ModelTest" time="0.073"/>
+  <testcase name="ladderFindsNearest" classname="dev.savar.rivedi.ModelTest" time="0.039"/>
+  <testcase name="showProgress" classname="dev.savar.rivedi.ModelTest" time="0.038"/>
+  <testcase name="searchMatching" classname="dev.savar.rivedi.ModelTest" time="0.035"/>
+  <testcase name="yearNumberAndRewatch" classname="dev.savar.rivedi.ModelTest" time="0.036"/>
+  <testcase name="grewOnYou" classname="dev.savar.rivedi.ModelTest" time="0.047"/>
+  <testcase name="oldSeasonKeyStillReads" classname="dev.savar.rivedi.ModelTest" time="0.03"/>
+  <testcase name="spotlightPicksPendingThenMemory" classname="dev.savar.rivedi.ModelTest" time="0.057"/>
+  <testcase name="storyHowLine" classname="dev.savar.rivedi.ModelTest" time="0.033"/>
+  <testcase name="optionKeysAreStable" classname="dev.savar.rivedi.ModelTest" time="0.03"/>
+  <testcase name="lengthsAndDecades" classname="dev.savar.rivedi.ModelTest" time="0.031"/>
+  <testcase name="presetsRoundTrip" classname="dev.savar.rivedi.ModelTest" time="0.031"/>
+  <testcase name="loveWords" classname="dev.savar.rivedi.ModelTest" time="0.039"/>
+  <testcase name="interstellarRoundTrips" classname="dev.savar.rivedi.ModelTest" time="0.033"/>
+  <testcase name="heroGlowNeverDarkerThanPage" classname="dev.savar.rivedi.ModelTest" time="0.055"/>
+  <testcase name="halvesFrom013Migrate" classname="dev.savar.rivedi.ModelTest" time="0.027"/>
+  <testcase name="linesRoundTripAndSurviveRefresh" classname="dev.savar.rivedi.ModelTest" time="0.073"/>
+  <testcase name="transcriptInThoughts" classname="dev.savar.rivedi.ModelTest" time="0.031"/>
+  <testcase name="scalesToThousands" classname="dev.savar.rivedi.ModelTest" time="0.792"/>
+  <testcase name="diaryYearGroups" classname="dev.savar.rivedi.ModelTest" time="0.033"/>
+  <testcase name="releaseDatePrefersIndia" classname="dev.savar.rivedi.ModelTest" time="0.048"/>
+  <testcase name="backfillInferredForOldWatches" classname="dev.savar.rivedi.ModelTest" time="0.028"/>
+  <testcase name="searchQueryVariants" classname="dev.savar.rivedi.ModelTest" time="0.025"/>
+  <testcase name="lineKeepsItsWatch" classname="dev.savar.rivedi.ModelTest" time="0.027"/>
+  <testcase name="oldShowWatchesLoadUnchanged" classname="dev.savar.rivedi.ModelTest" time="0.025"/>
+  <testcase name="genresFoldIntoAShortList" classname="dev.savar.rivedi.ModelTest" time="0.024"/>
+  <testcase name="whyRoundTrips" classname="dev.savar.rivedi.ModelTest" time="0.026"/>
+  <testcase name="imdbScan" classname="dev.savar.rivedi.ModelTest" time="0.033"/>
+  <testcase name="titleRoundTrips" classname="dev.savar.rivedi.ModelTest" time="0.028"/>
+  <testcase name="rewindNumbers" classname="dev.savar.rivedi.ModelTest" time="0.031"/>
+  <testcase name="searchMerge" classname="dev.savar.rivedi.ModelTest" time="0.031"/>
+  <testcase name="criticsSortTheList" classname="dev.savar.rivedi.ModelTest" time="0.026"/>
+  <testcase name="keepsRealYouKnow" classname="dev.savar.rivedi.ModelTest" time="0.025"/>
+  <testcase name="yearRecap" classname="dev.savar.rivedi.ModelTest" time="0.032"/>
+  <testcase name="tonightPools" classname="dev.savar.rivedi.ModelTest" time="0.03"/>
+  <testcase name="titleKeepsIdsAndAnalysisFields" classname="dev.savar.rivedi.ModelTest" time="0.034"/>
+  <testcase name="showRuns" classname="dev.savar.rivedi.ModelTest" time="0.022"/>
+  <testcase name="loggingKeepsWhenItWasListed" classname="dev.savar.rivedi.ModelTest" time="0.02"/>
+  <testcase name="wordsSkipFillerAndTitles" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="watchlistWaiting" classname="dev.savar.rivedi.ModelTest" time="0.024"/>
+  <testcase name="advancedOffAsksForTheHeadlineOnly" classname="dev.savar.rivedi.ModelTest" time="0.025"/>
+  <testcase name="memoKeepsWaveAndTranscript" classname="dev.savar.rivedi.ModelTest" time="0.018"/>
+  <testcase name="genresByScoreNotCount" classname="dev.savar.rivedi.ModelTest" time="0.023"/>
+  <testcase name="pinnedComeFirst" classname="dev.savar.rivedi.ModelTest" time="0.02"/>
+  <testcase name="directorsNeedTwoFilms" classname="dev.savar.rivedi.ModelTest" time="0.023"/>
+  <testcase name="wikiNamesAndYears" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="extrasParsing" classname="dev.savar.rivedi.ModelTest" time="0.02"/>
+  <testcase name="rewindOnThisDay" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="compactFacts" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="newFormatRoundTripsAndOldReadersStaySafe" classname="dev.savar.rivedi.ModelTest" time="0.024"/>
+  <testcase name="rankingByScoreBands" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="moodsGetThePurestPoster" classname="dev.savar.rivedi.ModelTest" time="0.017"/>
+  <testcase name="showSeasonsAreNotRewatches" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="axesKeepOrderAndPickUpNewOnes" classname="dev.savar.rivedi.ModelTest" time="0.022"/>
+  <testcase name="spokenLines" classname="dev.savar.rivedi.ModelTest" time="0.042"/>
+  <testcase name="insightsWaitForEnoughData" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="mergeKeepsNewerAndUnionsMemos" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="tonightShowsLeadWithNextEpisode" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="postersAskForTheOriginalFile" classname="dev.savar.rivedi.ModelTest" time="0.018"/>
+  <testcase name="spokenSentences" classname="dev.savar.rivedi.ModelTest" time="0.018"/>
+  <testcase name="hotTakesAndCrowd" classname="dev.savar.rivedi.ModelTest" time="0.022"/>
+  <testcase name="waveBars" classname="dev.savar.rivedi.ModelTest" time="0.026"/>
+  <testcase name="rewatchesInOnePassMatchOneByOne" classname="dev.savar.rivedi.ModelTest" time="0.022"/>
+  <testcase name="resamplesTo16kMono" classname="dev.savar.rivedi.ModelTest" time="0.018"/>
+  <testcase name="linesGroupByFilmAndDealOnce" classname="dev.savar.rivedi.ModelTest" time="0.028"/>
+  <testcase name="scoreTimesFollowChanges" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="filtersCombine" classname="dev.savar.rivedi.ModelTest" time="0.021"/>
+  <testcase name="undatedAndWatchingHaveNoYearNumber" classname="dev.savar.rivedi.ModelTest" time="0.018"/>
+  <testcase name="scrubberMarks" classname="dev.savar.rivedi.ModelTest" time="0.02"/>
+  <testcase name="diaryYearLine" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="searchIsForgiving" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="tidiesTranscripts" classname="dev.savar.rivedi.ModelTest" time="0.02"/>
+  <testcase name="diaryGroups" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="watchRoundTrips" classname="dev.savar.rivedi.ModelTest" time="0.019"/>
+  <testcase name="glowSpotKeepsPrecision" classname="dev.savar.rivedi.ModelTest" time="0.02"/>
+  <testcase name="diaryWhen" classname="dev.savar.rivedi.ModelTest" time="0.026"/>
+  <testcase name="wikiKinds" classname="dev.savar.rivedi.ModelTest" time="0.023"/>
+  <testcase name="wikidataFacts" classname="dev.savar.rivedi.ModelTest" time="0.044"/>
+  <testcase name="glowIsStoredQuietly" classname="dev.savar.rivedi.ModelTest" time="0.045"/>
+  <testcase name="watchFrom015Migrates" classname="dev.savar.rivedi.ModelTest" time="0.026"/>
+  <testcase name="mazeParse" classname="dev.savar.rivedi.ModelTest" time="0.025"/>
+  <testcase name="watchlistSections" classname="dev.savar.rivedi.ModelTest" time="0.031"/>
+  <testcase name="premiseIsSetUpNotPlot" classname="dev.savar.rivedi.ModelTest" time="0.027"/>
+  <testcase name="glowMixesBetweenFilms" classname="dev.savar.rivedi.ModelTest" time="0.036"/>
+  <testcase name="oldScoresAndSetupMigrate" classname="dev.savar.rivedi.ModelTest" time="0.02"/>
+  <testcase name="spanAndWatchlist" classname="dev.savar.rivedi.ModelTest" time="0.021"/>
+  <testcase name="scopeText" classname="dev.savar.rivedi.ModelTest" time="0.021"/>
+  <testcase name="journalRoundTrips" classname="dev.savar.rivedi.ModelTest" time="0.022"/>
+  <system-out><![CDATA[scale: diary 13ms
+scale: rewatches 17ms
+scale: facet keys 29ms
+scale: search index 395ms
+scale: facets 36ms
+scale: keystroke 5ms
+scale: diary groups 193ms
+scale: ranking 11ms
+scale: watchlist sections 11ms
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
