@@ -188,13 +188,11 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
             is Spot.Memory -> {
                 val ago = Rewind.yearsAgo(spot.w, LocalDate.now())
                 Text(if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, style = MaterialTheme.typography.labelLarge, color = quiet)
-                MemoryTitle(t.name, lines = 1)
-                val memo = spot.w.memos.firstOrNull()
-                if (memo != null) {
-                    MemoPill(memo)
-                } else {
-                    Store.settings.headlineOf(spot.w)?.let { ScorePill(Scores.text(it), Modifier.padding(top = 8.dp)) }
-                }
+                MemoryTitle(t.name)
+                // Your words in the serif italic (0.88): why this score, else Thoughts, else a line you kept.
+                memoryLine(t, spot.w)?.let { MemoryVerdict(it) }
+                Store.settings.headlineOf(spot.w)?.let { ScorePill(Scores.text(it), Modifier.padding(top = 10.dp)) }
+                spot.w.memos.firstOrNull()?.let { MemoPill(it) }
             }
             is Spot.KeptLine -> {
                 Text("A line you kept", style = MaterialTheme.typography.labelLarge, color = quiet)
@@ -239,21 +237,47 @@ internal fun MemoryCard(
                     PosterBackdrop(t, Modifier.matchParentSize(), blur = 28.dp, placeholder = false)
                     Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)))
                 }
-                Row(Modifier.padding(start = 16.dp, top = 20.dp, bottom = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Poster(t, 60.dp, Modifier.shadow(8.dp, RoundedCornerShape(10.dp)), corner = 10.dp, showName = false)
-                    Spacer(Modifier.width(16.dp))
+                // A hero (0.88): about twice a row's height, the poster twice a row's thumbnail.
+                Row(Modifier.padding(start = 20.dp, top = 20.dp, bottom = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Poster(t, 104.dp, Modifier.shadow(10.dp, RoundedCornerShape(12.dp)), corner = 12.dp, showName = false)
+                    Spacer(Modifier.width(20.dp))
                     Column(Modifier.weight(1f), content = content)
-                    if (trailing != null) trailing() else Spacer(Modifier.width(12.dp))
+                    if (trailing != null) Box(Modifier.align(Alignment.Top)) { trailing() } else Spacer(Modifier.width(16.dp))
                 }
             }
         }
     }
 }
 
+/**
+ * Your verdict on a watch, in your words (0.88): why this score; else the first line of Thoughts, tidied; else null.
+ * The Diary's rows show it as their second line, the memory cards in the serif.
+ */
+internal fun verdictOf(w: Watch): String? =
+    w.why.trim().lineSequence().firstOrNull { it.isNotBlank() }?.trim()
+        ?: w.thoughts.trim().lineSequence().firstOrNull { it.isNotBlank() }?.let { Tidy.tidy(it).trim() }?.takeIf { it.isNotBlank() }
+
+/** For a memory card: the verdict, else a line you kept from this watch (or the film). */
+internal fun memoryLine(t: Title, w: Watch): String? =
+    verdictOf(w) ?: (t.lines.firstOrNull { it.watchId == w.id && it.text.isNotBlank() } ?: t.lines.firstOrNull { it.text.isNotBlank() })?.let { "“" + it.text.trim() + "”" }
+
 /** The film's name on a memory: the serif, a step larger than a row's title. */
 @Composable
 internal fun MemoryTitle(name: String, lines: Int = 2) {
-    Text(name, style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontSize = 21.sp, lineHeight = 26.sp), maxLines = lines, overflow = TextOverflow.Ellipsis)
+    Text(name, style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontSize = 26.sp, lineHeight = 32.sp), maxLines = lines, overflow = TextOverflow.Ellipsis)
+}
+
+/** Your verdict on a memory card: the serif italic, up to two lines. */
+@Composable
+internal fun MemoryVerdict(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic, fontSize = 17.sp, lineHeight = 23.sp),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
 @Composable

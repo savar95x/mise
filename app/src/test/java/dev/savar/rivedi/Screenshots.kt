@@ -238,7 +238,10 @@ class Screenshots {
         val h = Store.settings.headline?.id ?: "overall"
         films.forEachIndexed { i, t ->
             val day = today.withDayOfMonth(1).plusDays((i % 9).toLong()).coerceAtMost(today).toEpochDay()
-            Store.saveWatch(Watch(id = "busy$i", titleId = t.id, day = day, scores = if (i % 3 == 2) emptyMap() else mapOf(h to 60 + i * 4)))
+            // Some with your words (0.88's second line), some without.
+            val why = listOf("Patient, then it pays off in the last twenty minutes.", "", "Too long by half, but that ending.", "")[i % 4]
+            val thoughts = if (i == 5) "um so the score, you know, the score carried it\nand the rest" else ""
+            Store.saveWatch(Watch(id = "busy$i", titleId = t.id, day = day, why = why, thoughts = thoughts, scores = if (i % 3 == 2) emptyMap() else mapOf(h to 60 + i * 4)))
         }
         shows.getOrNull(0)?.let { Store.saveWatch(Watch(id = "busyS0", titleId = it.id, day = today.toEpochDay(), whole = true, scores = mapOf(h to 100))) }
         shows.getOrNull(1)?.let { Store.saveWatch(Watch(id = "busyS1", titleId = it.id, day = today.toEpochDay(), seasons = listOf(1), scores = mapOf(h to 85))) }

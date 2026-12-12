@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.88.0] - 2026-12-12
+- Diary rows carry your words: under the title, your "why this score" (or the first line of your thoughts). Rows
+  without either keep the title centred.
+- The Posters view is a tight wall of posters with their scores, no captions.
+- The card at the top is a proper hero: twice a row's height, a big poster, the name in the serif and your verdict
+  in serif italic under it, then the score. Rewind's "This week, years ago" uses the same card.
+
 ## [0.87.0] - 2026-12-12
 - Diary rows are poster, title and score: no date line (the month headings group them, the title page has the day).
   Shows keep the TV mark after the title, and "· S3" when an entry covers part of one. The Posters view drops its
