@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.87.0] - 2026-12-12
+- Diary rows are poster, title and score: no date line (the month headings group them, the title page has the day).
+  Shows keep the TV mark after the title, and "· S3" when an entry covers part of one. The Posters view drops its
+  date captions too.
+- The card at the top of the Diary looks like a memory, not a row: the film's poster blurred and darkened behind
+  it, a bigger poster, the name in the serif, the score under it. Rewind's "This week, years ago" uses the same card.
+
 ## [0.86.0] - 2026-12-12
 - Lighter scores: in lists and cards a soft coral pill with the number in coral, at the size of the line under the
   title. On posters a small solid coral pill with a faint shadow, no dark ring.

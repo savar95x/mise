@@ -595,16 +595,24 @@ internal fun PosterRow(
     shared: String? = null,
     title: String = t.name,
     titleLines: Int = 2,
-    line: @Composable () -> Unit,
+    /** The short muted line under the title; none (0.87: the Diary) centres the title on the poster. */
+    line: (@Composable () -> Unit)? = null,
+    /** Inline after the title (0.87: a show's TV mark and "· S3" in the Diary). */
+    titleSuffix: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Pill(onClick = onClick, shape = shape, onLongClick = onLongClick, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
         Poster(t, 52.dp, corner = 12.dp, showName = false, shared = shared)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
-            line()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = titleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                titleSuffix?.invoke()
+            }
+            if (line != null) {
+                Spacer(Modifier.height(4.dp))
+                line()
+            }
         }
         if (trailing != null) {
             Spacer(Modifier.width(8.dp))

@@ -43,6 +43,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -159,81 +161,99 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
         is Spot.KeptLine -> null
     }
     val t = (if (spot is Spot.KeptLine) spot.t else w?.let { Store.title(it.titleId) }) ?: return
-    val scheme = MaterialTheme.colorScheme
     val action = spot is Spot.StillWithYou || spot is Spot.Unrated
-    val container = if (action) scheme.secondaryContainer else scheme.surfaceContainer
-    Surface(
+    // A memory looks like one (0.87): the film's poster, blurred and darkened, fills the card; not a list row.
+    MemoryCard(
+        t,
         onClick = { nav.open(if (spot is Spot.KeptLine) Route.FilmLines(t.id) else Route.TitlePage(t.id)) },
-        color = container,
-        contentColor = if (action) scheme.onSecondaryContainer else scheme.onSurface,
-        shape = RoundedCornerShape(28.dp),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
+        // Only actions can be closed (0.42): memories aren't a task, they just change each day.
+        trailing = if (action) ({
+            IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key) }) { Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp)) }
+        }) else null,
     ) {
-      // The film's poster, blurred and mostly veiled, behind the card (0.49): a hint of its colour, nothing more.
-      Box {
-        if (t.poster.isNotBlank()) {
-            PosterBackdrop(t, Modifier.matchParentSize(), blur = 24.dp, placeholder = false)
-            Box(Modifier.matchParentSize().background(container.copy(alpha = 0.84f)))
-        }
-        Row(Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
-            Poster(t, 48.dp, corner = 10.dp, showName = false)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                val quiet = if (action) scheme.onSecondaryContainer.copy(alpha = 0.75f) else scheme.onSurfaceVariant
-                when (spot) {
-                    is Spot.StillWithYou -> {
-                        // The title alone, then when and the question (0.79): the meaning never gets cut off.
-                        Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(Spotlight.ago(spot.days).replaceFirstChar { it.uppercase() } + " · Still with you?", style = MaterialTheme.typography.bodyMedium, color = quiet)
-                        ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
-                    }
-                    is Spot.Unrated -> {
-                        Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(Spotlight.ago(spot.days).replaceFirstChar { it.uppercase() } + " · No score yet", style = MaterialTheme.typography.bodyMedium, color = quiet)
-                        ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
-                    }
-                    is Spot.Memory -> {
-                        val ago = Rewind.yearsAgo(spot.w, LocalDate.now())
-                        Text(if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, style = MaterialTheme.typography.labelLarge, color = quiet) // muted, not coral (0.81)
-                        Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val memo = spot.w.memos.firstOrNull()
-                        if (memo != null) {
-                            MemoPill(memo)
-                        } else {
-                            Store.settings.headlineOf(spot.w)?.let { ScorePill(Scores.text(it), Modifier.padding(top = 4.dp)) }
-                        }
-                    }
-                    is Spot.KeptLine -> {
-                        Text("A line you kept", style = MaterialTheme.typography.labelLarge, color = quiet)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "“" + spot.l.text + "”",
-                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            listOf(spot.l.who, t.name).filter { it.isNotBlank() }.joinToString(" · ", prefix = "— "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = quiet,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        when (spot) {
+            is Spot.StillWithYou -> {
+                // The title alone, then when and the question (0.79): the meaning never gets cut off.
+                MemoryTitle(t.name)
+                Text(Spotlight.ago(spot.days).replaceFirstChar { it.uppercase() } + " · Still with you?", style = MaterialTheme.typography.bodyMedium, color = quiet)
+                ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
+            }
+            is Spot.Unrated -> {
+                MemoryTitle(t.name)
+                Text(Spotlight.ago(spot.days).replaceFirstChar { it.uppercase() } + " · No score yet", style = MaterialTheme.typography.bodyMedium, color = quiet)
+                ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
+            }
+            is Spot.Memory -> {
+                val ago = Rewind.yearsAgo(spot.w, LocalDate.now())
+                Text(if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, style = MaterialTheme.typography.labelLarge, color = quiet)
+                MemoryTitle(t.name, lines = 1)
+                val memo = spot.w.memos.firstOrNull()
+                if (memo != null) {
+                    MemoPill(memo)
+                } else {
+                    Store.settings.headlineOf(spot.w)?.let { ScorePill(Scores.text(it), Modifier.padding(top = 8.dp)) }
                 }
             }
-            // Only actions can be closed (0.42): memories aren't a task, they just change each day.
-            if (action) {
-                IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key) }) {
-                    Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp))
-                }
-            } else {
-                Spacer(Modifier.width(12.dp))
+            is Spot.KeptLine -> {
+                Text("A line you kept", style = MaterialTheme.typography.labelLarge, color = quiet)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "“" + spot.l.text + "”",
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOf(spot.l.who, t.name).filter { it.isNotBlank() }.joinToString(" · ", prefix = "— "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = quiet,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
         }
-      }
     }
+}
+
+/**
+ * A memory (0.87: the Diary's card slot and Rewind's "This week, years ago"): the film's poster, blurred and darkened,
+ * fills the card edge to edge (pre-blurred and cached, `PosterBackdrop`), and everything on it is drawn in the dark
+ * scheme so it reads the same in light mode. A 60 dp poster with a soft shadow on the left, the content beside it,
+ * the rows' 24 dp corners, a little more air than a row.
+ */
+@Composable
+internal fun MemoryCard(
+    t: Title,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    MaterialTheme(colorScheme = RivediDark, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        Surface(onClick = onClick, color = Brand.Ink, contentColor = RivediDark.onSurface, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
+            Box {
+                if (t.poster.isNotBlank()) {
+                    PosterBackdrop(t, Modifier.matchParentSize(), blur = 28.dp, placeholder = false)
+                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)))
+                }
+                Row(Modifier.padding(start = 16.dp, top = 20.dp, bottom = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Poster(t, 60.dp, Modifier.shadow(8.dp, RoundedCornerShape(10.dp)), corner = 10.dp, showName = false)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f), content = content)
+                    if (trailing != null) trailing() else Spacer(Modifier.width(12.dp))
+                }
+            }
+        }
+    }
+}
+
+/** The film's name on a memory: the serif, a step larger than a row's title. */
+@Composable
+internal fun MemoryTitle(name: String, lines: Int = 2) {
+    Text(name, style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontSize = 21.sp, lineHeight = 26.sp), maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

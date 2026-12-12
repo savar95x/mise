@@ -386,19 +386,20 @@ private const val TNUM = "tnum"
 @androidx.compose.runtime.Composable
 private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
     val v = scoreLine(w)
-    val day = when {
-        !w.dated -> null
-        byDate -> DAY_IN_MONTH.format(w.date)
-        else -> FULL_DATE.format(w.date)
-    }
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
+    // Poster · title · score (0.87): no date line, the title centred on the poster; the date lives on the title page.
     PosterRow(
         t, shape, onClick,
         shared = "d:" + w.id,
         title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
         titleLines = 1,
-        // The TV mark on shows only (0.84): films are the default, the day says enough.
-        line = { MarkLine(t.kind, listOfNotNull(day, part).joinToString(" · "), filmMark = false) },
+        titleSuffix = if (t.kind == Kind.TV) ({
+            // A show: the TV mark inline after the title, and "· S3" muted for part of it.
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Rounded.Tv, "Show", tint = muted, modifier = Modifier.size(14.dp))
+            if (part != null) Text(" · $part", style = MaterialTheme.typography.titleMedium, color = muted, maxLines = 1, softWrap = false)
+        }) else null,
         trailing = {
             // A fixed slot, kept even when unrated, so every pill ends in the same place (0.85: the coral pill).
             Box(Modifier.width(SCORE_SLOT), contentAlignment = Alignment.CenterEnd) { if (v.isNotBlank()) ScorePill(v) }
@@ -441,15 +442,7 @@ private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp),
         )
-        val whenLine = when {
-            w.watching -> "Watching"
-            byRating -> monthOf(w)
-            w.dated -> Fmt.day(w.date)
-            else -> null
-        }
-        if (whenLine != null) {
-            Text(whenLine, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        // No date caption (0.87): the month heading groups them, the title page has the day.
     }
 }
 

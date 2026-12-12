@@ -136,9 +136,14 @@ fun RewindScreen(onPast: () -> Unit) {
                 day.watches.forEachIndexed { i, w ->
                     val t = Store.titles[w.titleId] ?: return@forEachIndexed
                     item(key = "otd:" + w.id) {
-                        Column(Modifier.padding(bottom = if (i == day.watches.lastIndex) 0.dp else ListGap)) {
-                            // The film's poster glowing behind, as in the Diary's card slot (0.81).
-                            DiaryRow(t, w, shape = groupShape(i, day.watches.size), glow = true) { nav.open(Route.TitlePage(t.id, from = "r:" + w.id)) }
+                        // A memory card, as in the Diary's card slot (0.87): the poster blurred behind, how long ago,
+                        // the name in the serif, the score.
+                        Box(Modifier.padding(bottom = if (i == day.watches.lastIndex) 0.dp else 8.dp)) {
+                            MemoryCard(t, onClick = { nav.open(Route.TitlePage(t.id)) }) {
+                                Text(Rewind.yearsAgo(w, today), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                MemoryTitle(t.name, lines = 1)
+                                Store.settings.headlineOf(w)?.let { ScorePill(Scores.text(it), Modifier.padding(top = 8.dp)) }
+                            }
                         }
                     }
                 }

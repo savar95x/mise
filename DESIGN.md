@@ -101,12 +101,16 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Title page actions (0.81):** Log again (or Log a watch) is the one full-width button; under it one row of small
   icon-and-label buttons (44 dp circles, labelMedium): Story, Start / "S2 · E5" (shows; hidden once finished unless
   you're watching it again), Watchlist, Trailer, Streaming.
-- **Diary List row (0.83, the default view):** exactly the Watchlist's List row (`PosterRow`): 52 dp poster with 12 dp
-  corners at `CONTENT_INSET`, 16 dp, the title (titleMedium, one line) over a short muted bodySmall line ("Fri 11";
-  shows add the 12 dp TV mark before it and "· S3" for part of a show; films carry no mark (0.84); by rating
-  "11 Dec 2026"), and the score as the coral `ScorePill` in a fixed 44 dp slot on the right ("10" for a perfect score; empty when unrated). Rows
-  12 dp top and bottom, grouped with `groupShape`, 2 dp apart, headings at `CONTENT_INSET`. No date column, no
-  director or runtime. Views: List and Posters only.
+- **Diary List row (0.87, the default view):** poster · title · score, the Watchlist's `PosterRow` without its second
+  line: 52 dp poster with 12 dp corners at `CONTENT_INSET`, 16 dp, the title (titleMedium, one line) centred on the
+  poster, a show's 14 dp TV mark inline after it and "· S3" muted for part of a show; the score pill in the
+  fixed 44 dp slot. No dates on rows in either sort (month headings group them; the title page has the day). Posters
+  view: the title under the poster, no date caption.
+- **Memory cards (0.87, `MemoryCard`):** the Diary's card slot and Rewind's "This week, years ago" don't look like
+  rows: the film's poster, blurred (pre-blurred, cached) and darkened (black 55 %), fills the card edge to edge, drawn
+  in the dark scheme in both themes; a 60 dp poster with a soft shadow; the label muted; the name in the serif at
+  21 sp (`MemoryTitle`); the tonal score pill under it (or the memo, or the action's button). 24 dp corners, 20 dp
+  top and bottom.
 - **Card slot text (0.79):** the title alone on line 1 (two lines before an ellipsis), then when and what on line 2:
   "2 days ago · Still with you?", "Yesterday · No score yet". The meaning is never what gets cut off.
 - **Progress page:** a page with the small serif bar; the poster and "Season 2" in the serif, a big filled
