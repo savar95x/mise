@@ -77,7 +77,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.88)
+## Screens today (0.89)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -182,16 +182,18 @@ searching): an action first (`StillWithYou` = Memorable 2–14 days on, only wit
 last 14 days without a headline score; `StillWatching` → "Finished it" opens `Route.Log(finish = true)`), else a
 memory (`Memory`: Rewind's on-this-day, one with a memo first, memo playable on the card; or `KeptLine`, the line of
 the day), else nothing (an empty diary never shows it). **Even spacing (0.67):** search bar → year line → card → first heading all 20 dp apart (0.68; 16 felt cramped; the first heading's top is 12 dp, later ones 20). Only action cards have × (`SpotPrefs.dismiss`, per watch);
-memories rotate daily. **The card slot is a `MemoryCard` hero (0.87, 0.88; Spotlight.kt; Rewind's on-this-day cards
-too):** about twice a row's height, the poster blurred and darkened edge to edge, dark scheme in both themes, 104 dp
-shadowed poster, serif name (`MemoryTitle`), your verdict in the serif italic (`MemoryVerdict`/`memoryLine`), tonal
-score pill; action cards show their line and button instead. Views: **List** (the default; 0.82 replaced Compact;
-0.83 the Watchlist's row; 0.88 poster · title + verdict · score): `ListRow` = `PosterRow` (Browse.kt), the second
-line your own words (`verdictOf`: why this score, else Thoughts' first line, tidied; none = title centred), a show's
-TV mark and "· S3" inline (`titleSuffix`), the coral `ScorePill` in a fixed 44 dp slot (no pill when unrated). **No
-dates on Diary rows, in either sort (0.87)**: month headings group them, the title page has the day. Films carry no
-kind mark; the Watchlist shows none at all (its Films | Shows switch says it). A saved `COMPACT` reads as List.
-**Posters** (0.88): a captionless wall, 8 dp gaps, score pills only. Sorts: **Date watched** (months) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
+memories rotate daily. **The card slot is a `HeroCard` (0.89, Spotlight.kt; `SpotCard` per kind, `MemoryHero` also
+for Rewind's on-this-day):** one shell, fixed `HERO_HEIGHT` 152 dp for every kind (the page never jumps), the card
+surface with `heroGlow` (poster glow colour from the left, capped by `heroAlpha` so it's never darker than the page;
+0.87–0.88's blurred, darkened artwork was reverted), 120 dp poster, muted label, serif name (`HeroTitle`), then the
+date + tonal pill (memory; a memo plays from the corner), the quote in serif italic (line you kept), or the button
+(actions, × in the corner). No review text anywhere on it. Views: **List** (the default; 0.82 replaced Compact;
+0.83 the Watchlist's row; 0.89 poster · title + day · score): `ListRow` = `PosterRow` (Browse.kt), the second line the
+day muted (`whenOf`: "Fri 11" by date, "11 Dec 2026" by rating; 0.87 dropped dates and 0.88 tried your verdict there,
+both reverted), a show's TV mark and "· S3" inline (`titleSuffix`), the coral `ScorePill` in a fixed 44 dp slot (no
+pill when unrated). Films carry no kind mark; the Watchlist shows none at all (its Films | Shows switch says it). A
+saved `COMPACT` reads as List. **Posters** (0.89): two across like the Watchlist's (16/12 dp), nothing on the artwork,
+a slim caption under each (day left, tonal pill right), no title. Sorts: **Date watched** (months) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
 
 **Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (0.76: films and hours of film, then
 seasons and hours of shows, the latter only where TVmaze counted the episodes), facts

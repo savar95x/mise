@@ -231,10 +231,10 @@ private fun DiaryBody(
         Page("Diary", serif = true, actions = { TabMenu(onPast) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberKeptListState("diary")
-                // Posters a screen ahead (0.81), at the grid's size: three across, 8 dp apart (0.88), 16 dp margins.
+                // Posters a screen ahead (0.81), at the grid's size: two across, 12 dp apart (0.89), 16 dp margins.
                 if (view == DiaryView.POSTERS) {
                     val ahead = remember(groups) { groups.flatMap { it.second }.mapNotNull { Store.title(it.titleId) } }
-                    PrefetchPosters(list, ahead, ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 48) / 3f).dp)
+                    PrefetchPosters(list, ahead, ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 44) / 2f).dp)
                 }
                 val marks = remember { MarksRef() }
                 ListManners(list, "${sort.name}/${view.name}", DiaryPrefs.query) { DiaryPrefs.query = "" }
@@ -343,7 +343,8 @@ private fun diaryGroup(
     val start = if (view == DiaryView.POSTERS) GRID_INSET else CONTENT_INSET
     ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp, start = start) }
     when (view) {
-        DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 8.dp) { (t, w), m ->
+        // Two across, spaced as the Watchlist's Posters (0.89).
+        DiaryView.POSTERS -> ix.grid(rows, 2, { "$label:" + it.second.id }, gap = 16.dp, hgap = 12.dp) { (t, w), m ->
             val nav = LocalNav.current
             PosterCell(t, w, byDate, m) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
         }
@@ -379,23 +380,23 @@ private const val TNUM = "tnum"
 
 /**
  * The Diary's List row (0.82; 0.83: as clean as the Watchlist's, the same [PosterRow]): poster, the title over a short
- * muted line, the score on the right. The line is the film/TV mark and the day the month heading doesn't already say
- * ("Fri 11"), " · S3" for part of a show; sorted by rating (no month headings) the full date, "11 Dec 2026". A year-
- * only or unknown date leaves the mark alone. No director or runtime: they're on the title page.
+ * muted line, the score on the right. The line is only the day the month heading doesn't already say ("Fri 11");
+ * sorted by rating (no month headings) the full date, "11 Dec 2026" ([whenOf]). A show's TV mark and " · S3" sit
+ * inline after the title. No director, runtime or review text: they're on the title page.
  */
 @androidx.compose.runtime.Composable
 private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
     val v = scoreLine(w)
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
-    // Poster · title + your verdict · score (0.88): the second line is your own words (why this score, else the first
-    // line of Thoughts); with neither, the title sits centred on the poster. No dates: the title page has the day.
-    val verdict = remember(w.why, w.thoughts) { verdictOf(w) }
+    // Poster · title + the day · score (0.89: the day back, muted; no review text): "Fri 11" under its month
+    // heading, "11 Dec 2026" when sorted by rating. With no date to say, the title sits centred on the poster.
+    val day = whenOf(w, byDate)
     PosterRow(
         t, shape, onClick,
         shared = "d:" + w.id,
         title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
         titleLines = 1,
-        line = verdict?.let { v2 -> { Text(v2, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        line = day?.let { d -> { Text(d, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         titleSuffix = if (t.kind == Kind.TV) ({
             // A show: the TV mark inline after the title, and "· S3" muted for part of it.
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -413,6 +414,17 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
 private val DAY_IN_MONTH = java.time.format.DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
 private val FULL_DATE = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
 
+/**
+ * When, for a Diary row or poster caption (0.89): the day the month heading doesn't say ("Fri 11") when sorted by
+ * date; the full date ("11 Dec 2026") when sorted by rating, or the year when that's all that's known. Null for an
+ * unknown date (and for a year-only one under its "Sometime in 2019" heading).
+ */
+internal fun whenOf(w: Watch, byDate: Boolean): String? = when {
+    w.dated -> (if (byDate) DAY_IN_MONTH else FULL_DATE).format(w.date)
+    !byDate && w.precision == Precision.YEAR -> w.date.year.toString()
+    else -> null
+}
+
 /** "Apr 2025" for a dated watch, "2025" when only the year is known, nothing otherwise. */
 internal fun monthOf(w: Watch): String? = when {
     w.dated -> w.date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) + " " + w.date.year
@@ -421,22 +433,23 @@ internal fun monthOf(w: Watch): String? = when {
 }
 
 /**
- * A poster on the wall (0.34: the owner found the bare wall bland, and the 12 dp clip cut the date in the corner):
- * the poster wears its score as a badge; under it, the title, and a quiet line saying when (the day when sorted by
- * date, under its month heading; the month and year when sorted by rating).
+ * A poster on the wall (0.89): nothing on the artwork; under it a slim caption, the day ("Fri 11", or the full date
+ * when sorted by rating) muted on the left and the tonal score pill on the right, the same pill as the List. No
+ * title: the poster says it (a poster without artwork shows its title inside the tile). The caption keeps its height
+ * when empty so rows line up.
  */
 @Composable
 private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     val v = scoreLine(w)
-    val byRating = !byDate
-    // Rounded like the poster on top, barely at the foot, with room under the last line so nothing is clipped.
+    val day = whenOf(w, byDate)
     // Never focusable (0.86): a focused tile kept a grey state layer behind its caption ("stuck pressed").
-    // Just the poster and its score (0.88: no captions, a tight wall); a poster without artwork shows its title inside.
-    Box(modifier.clip(RoundedCornerShape(12.dp)).focusProperties { canFocus = false }.clickable(onClick = onClick)) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).focusProperties { canFocus = false }.clickable(onClick = onClick)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             Poster(t, maxWidth, corner = 12.dp, showName = true, shared = "d:" + w.id)
-            if (v.isNotBlank()) ScorePill(v, Modifier.align(Alignment.TopEnd).padding(6.dp), onPoster = true)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp, start = 2.dp).height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(day.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (v.isNotBlank()) ScorePill(v)
         }
     }
 }

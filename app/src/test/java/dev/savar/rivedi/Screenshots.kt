@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SnackbarHostState
@@ -516,6 +517,52 @@ class Screenshots {
         Fixtures.seed()
         shot("log_quick_light", ThemeMode.LIGHT) { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
     }
+
+    /**
+     * The hero (0.89), every kind in its one fixed-height shell: a memory (on this day, and this week with a long name
+     * and a memo), a line you kept, a score to give, Still with you?, and Rewind's on-this-day.
+     */
+    private fun heroes(name: String, mode: ThemeMode) {
+        Fixtures.seed(); SpotPrefs.reset()
+        Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }
+        val today = java.time.LocalDate.now()
+        val a = Fixtures.interstellar.copy(poster = "hero-a")
+        val b = Fixtures.sinners.copy(poster = "hero-b", name = "Spider-Man: Across the Spider-Verse")
+        val c = Fixtures.arcane.copy(poster = "hero-c")
+        val d = Fixtures.dunkirk.copy(poster = "hero-d")
+        val two = Watch(id = "h1", titleId = a.id, day = today.minusYears(2).toEpochDay(), scores = mapOf("overall" to 94))
+        val week = Watch(id = "h2", titleId = b.id, day = today.minusYears(1).minusDays(2).toEpochDay(), scores = mapOf("overall" to 100), memos = listOf(Memo("h.ogg", 42_000, 0)))
+        val line = Line(text = "Do not go gentle into that good night. Old age should burn and rave at close of day; rage, rage against the dying of the light.", who = "Professor Brand")
+        val spots = listOf(
+            Spot.Memory(two, true, today.toEpochDay()) to a,
+            Spot.Memory(week, false, today.toEpochDay()) to b,
+            Spot.KeptLine(c, line, today.toEpochDay()) to c,
+            Spot.Unrated(Watch(id = "h3", titleId = d.id, day = today.minusDays(2).toEpochDay()), 2) to d,
+            Spot.StillWithYou(Watch(id = "h4", titleId = a.id, day = today.minusDays(5).toEpochDay()), 5) to a,
+        )
+        shot(name, mode) {
+            WithNav {
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        spots.forEach { (s, t) -> SpotCard(s, t) }
+                        MemoryHero(d, two.copy(id = "h5", titleId = d.id, scores = mapOf("overall" to 81)), "3 years ago")
+                    }
+                }
+            }
+        }
+        Images.fake = null
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1100dp-xxhdpi") fun heroCardsDark() = heroes("hero_cards_dark", ThemeMode.DARK)
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1100dp-xxhdpi") fun heroCardsLight() = heroes("hero_cards_light", ThemeMode.LIGHT)
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigDiaryListLight() { big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); shot("big_diary_list_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigDiaryPostersLight() { big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.POSTERS); shot("big_diary_posters_date_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
 
     /** The Diary's card slot with something pending (a recent watch without a score), and the year subtitle. */
     @Test fun diarySpotlightAction() {

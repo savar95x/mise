@@ -63,6 +63,15 @@ object Glow {
         return Color(ColorUtils.HSLToColor(hsl))
     }
 
+    /** A glow colour softened for paper (0.89, the hero): light and gentle, so a wash of it stays as light as the page. */
+    fun pastel(c: Color): Color {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(android.graphics.Color.argb(255, (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()), hsl)
+        hsl[1] = hsl[1].coerceAtMost(0.6f)
+        hsl[2] = hsl[2].coerceAtLeast(0.8f)
+        return Color(ColorUtils.HSLToColor(hsl))
+    }
+
     /** The stored colours if they belong to the current poster. */
     fun stored(t: Title?): List<Int> = t?.takeIf { it.poster.isNotBlank() && it.glowOf == it.poster }?.glow.orEmpty()
 
