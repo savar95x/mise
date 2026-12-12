@@ -123,7 +123,8 @@ fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> U
         r.onSuccess { hits = it; error = null }.onFailure { error = describeLookup(it) }
         answered = q
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // The keyboard comes up once the page is in (0.81.1), not ahead of it over the screen fading out.
+    LaunchedEffect(Unit) { delay(Through.SETTLE); runCatching { focus.requestFocus() } }
 
     /** Adds in this sheet (past watches, watchlist); the log hands the title back instead. */
     fun take(t: Title) {

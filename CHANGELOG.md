@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.81.1] - 2026-12-12
+- "What did you watch?", "Add to watchlist", the story card and Share with friends no longer open as a narrow strip
+  that widens across the screen (and shrink the same way when closing): they fade in at full size.
+- The keyboard comes up once the search page is in, not ahead of it.
+
 ## [0.81.0] - 2026-12-12
 **Bugs**
 - Screens no longer draw over each other when you open a page, switch tabs or open Going in and the like: the old

@@ -116,7 +116,8 @@ DESIGN.md. `FastScroller` on long lists.
 `SearchPage`, the story card `StoryPage`, Share with friends `InvitePage` (all full-screen layers in `RivediRoot`,
 `Nav.storyFor` / `Nav.inviteFor`), "When did you watch it?" `WhenPage` over the log; the sort/view menu is an
 anchored `DropdownMenu`. **Transitions fade through (0.81, `Through` in Components.kt):** the old screen out in 90 ms,
-then the new one in over 120 ms from 97 %, for pages, tabs, the log's subpages and the layers (what's under a layer
+then the new one in over 120 ms from 97 %, with no size animation (0.81.1: AnimatedContent's default grew the layers
+out of a zero-size box, clipped), for pages, tabs, the log's subpages and the layers (what's under a layer
 is hidden with `Modifier.hiddenWhile`); two screens' content is never visible at once. Poster-to-page keeps its
 shared poster. **Scroll positions (0.81, `rememberKeptListState(name)` in Browse.kt):** every list keeps its index
 and offset per page (`LocalRouteKey`, `ListMemory`; popped pages forget) and re-applies it once enough items have

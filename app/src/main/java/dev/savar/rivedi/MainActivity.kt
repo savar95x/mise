@@ -383,7 +383,7 @@ fun RivediRoot(
         } }
         }
 
-        AnimatedContent(layer, transitionSpec = { Through.transform }, label = "layer") { k ->
+        AnimatedContent(layer, transitionSpec = { Through.transform }, label = "layer", modifier = Modifier.fillMaxSize()) { k ->
             when (k) {
                 is SearchFor -> SearchPage(k, onDismiss = { search = null }) { title ->
                     search = null

@@ -748,11 +748,18 @@ internal object Through {
     const val OUT = 90
     const val IN = 120
 
+    /** When to raise the keyboard on a page that opens with it: once it has finished coming in. */
+    const val SETTLE = 220L
+
+    // No size animation (0.81.1): AnimatedContent's default one grew a layer out of nothing from the top left,
+    // clipped, so "What did you watch?" opened as a sliver widening across the screen.
     val transform: androidx.compose.animation.ContentTransform
-        get() = (
+        get() = androidx.compose.animation.ContentTransform(
             androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(IN, delayMillis = OUT, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
-                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(IN, delayMillis = OUT, easing = androidx.compose.animation.core.LinearOutSlowInEasing), initialScale = 0.97f)
-            ) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(OUT, easing = androidx.compose.animation.core.FastOutLinearInEasing))
+                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(IN, delayMillis = OUT, easing = androidx.compose.animation.core.LinearOutSlowInEasing), initialScale = 0.97f),
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(OUT, easing = androidx.compose.animation.core.FastOutLinearInEasing)),
+            sizeTransform = null,
+        )
 }
 
 /** Fades this content out (90 ms) while something covers it, and back in (120 ms, after 90) when it's gone: [Through]. */
