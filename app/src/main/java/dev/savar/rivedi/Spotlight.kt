@@ -193,7 +193,7 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
                     }
                     is Spot.Memory -> {
                         val ago = Rewind.yearsAgo(spot.w, LocalDate.now())
-                        Text(if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, style = MaterialTheme.typography.labelLarge, color = Accent.text)
+                        Text(if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, style = MaterialTheme.typography.labelLarge, color = quiet) // muted, not coral (0.81)
                         Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val memo = spot.w.memos.firstOrNull()
                         if (memo != null) {
@@ -203,7 +203,7 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
                         }
                     }
                     is Spot.KeptLine -> {
-                        Text("A line you kept", style = MaterialTheme.typography.labelLarge, color = Accent.text)
+                        Text("A line you kept", style = MaterialTheme.typography.labelLarge, color = quiet)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "“" + spot.l.text + "”",
@@ -290,6 +290,7 @@ fun YearPage(start: Int) {
     }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
+            state = rememberKeptListState("year"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
@@ -302,14 +303,14 @@ fun YearPage(start: Int) {
             }
             item("card") {
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
-                    // Films and shows counted apart (0.76): films and their hours, then seasons and theirs.
+                    // Films and shows counted apart (0.76): films and their hours, then shows (0.81, not seasons) and theirs.
                     Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Row {
                             YearStat(n.films, if (n.films == 1) "film" else "films", Modifier.weight(1f))
                             YearStat(n.filmHours, if (n.filmHours == 1) "hour of film" else "hours of film", Modifier.weight(1f))
                         }
-                        if (n.seasons > 0) Row {
-                            YearStat(n.seasons, if (n.seasons == 1) "season" else "seasons", Modifier.weight(1f))
+                        if (n.shows > 0) Row {
+                            YearStat(n.shows, if (n.shows == 1) "show" else "shows", Modifier.weight(1f))
                             if (n.showHours > 0) YearStat(n.showHours, if (n.showHours == 1) "hour of shows" else "hours of shows", Modifier.weight(1f))
                             else Spacer(Modifier.weight(1f))
                         }
@@ -365,12 +366,12 @@ private fun YearStat(n: Int, label: String, modifier: Modifier) {
     }
 }
 
-/** "14 films in 2026", "12 films · 2 seasons in 2026" (0.76: shows count by season), or null with nothing finished. */
-internal fun yearLine(films: Int, seasons: Int, year: Int): String? {
-    if (films == 0 && seasons == 0) return null
+/** "14 films in 2026", "14 films · 1 show in 2026" (0.81: shows count as shows), or null with nothing finished. */
+internal fun yearLine(films: Int, shows: Int, year: Int): String? {
+    if (films == 0 && shows == 0) return null
     val parts = listOfNotNull(
         films.takeIf { it > 0 }?.let { "$it " + if (it == 1) "film" else "films" },
-        seasons.takeIf { it > 0 }?.let { "$it " + if (it == 1) "season" else "seasons" },
+        shows.takeIf { it > 0 }?.let { "$it " + if (it == 1) "show" else "shows" },
     )
     return parts.joinToString(" · ") + " in $year"
 }

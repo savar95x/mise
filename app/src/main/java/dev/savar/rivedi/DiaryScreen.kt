@@ -224,11 +224,16 @@ private fun DiaryBody(
     // The year in one line at the top of the list (0.41: the big card never changed what the owner did; 0.42: out
     // of the title bar so it scrolls away); it opens the year.
     val films = Store.countThisYear(Kind.MOVIE, year)
-    val shows = Store.seasonsThisYear(year)
+    val shows = Store.countThisYear(Kind.TV, year) // shows as shows (0.81), as the year line says
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page("Diary", serif = true, actions = { TabMenu(onPast) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
-                val list = rememberLazyListState()
+                val list = rememberKeptListState("diary")
+                // Posters a screen ahead (0.81), at the grid's size: three across, 12 dp apart, 16 dp margins.
+                if (view == DiaryView.POSTERS) {
+                    val ahead = remember(groups) { groups.flatMap { it.second }.mapNotNull { Store.title(it.titleId) } }
+                    PrefetchPosters(list, ahead, ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 56) / 3f).dp)
+                }
                 val marks = remember { MarksRef() }
                 ListManners(list, "${sort.name}/${view.name}", DiaryPrefs.query) { DiaryPrefs.query = "" }
                 LazyColumn(
@@ -558,9 +563,9 @@ internal fun groupByRating(list: List<Watch>, headline: String?): List<Pair<Stri
 }
 
 @Composable
-fun DiaryRow(t: Title, w: Watch, byDate: Boolean = true, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp), onClick: () -> Unit) {
+fun DiaryRow(t: Title, w: Watch, byDate: Boolean = true, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp), glow: Boolean = false, onClick: () -> Unit) {
     val rewatch = (w.id in Store.rewatchIds())
-    Pill(onClick = onClick, shape = shape) {
+    Pill(onClick = onClick, shape = shape, glow = t.takeIf { glow }) {
         // Opened with `Route.TitlePage(t.id, from = "r:" + w.id)`, the poster grows into the page (0.50).
         Poster(t, 52.dp, corner = 12.dp, showName = false, shared = "r:" + w.id)
         Spacer(Modifier.width(16.dp))

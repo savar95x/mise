@@ -363,14 +363,23 @@ internal fun Pill(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp),
     onLongClick: (() -> Unit)? = null,
     padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+    /** A film whose poster glows faintly behind the row, as in the Diary's card slot (0.81, Rewind's memories). */
+    glow: Title? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = shape, modifier = modifier.fillMaxWidth()) {
-        Row(
-            Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(padding),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
+    val container = MaterialTheme.colorScheme.surfaceContainer
+    Surface(color = container, shape = shape, modifier = modifier.fillMaxWidth()) {
+        Box {
+            if (glow != null && glow.poster.isNotBlank()) {
+                PosterBackdrop(glow, Modifier.matchParentSize(), blur = 24.dp, placeholder = false)
+                Box(Modifier.matchParentSize().background(container.copy(alpha = 0.84f)))
+            }
+            Row(
+                Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(padding),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+        }
     }
 }
 
@@ -701,7 +710,13 @@ internal fun <T> ViewChoice(options: List<T>, selected: T, label: (T) -> String,
  * first visible item. Lay it over the list with fillMaxSize: only the thin strip on the right takes touches.
  */
 @Composable
-internal fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifier = Modifier) {
+internal fun FastScroller(
+    state: LazyListState,
+    label: (Int) -> String?,
+    modifier: Modifier = Modifier,
+    /** Room the bubble keeps clear of at the bottom: the screen's floating button (0.81). */
+    clearBottom: androidx.compose.ui.unit.Dp = FAB_CLEARANCE,
+) {
     // 0.51, smoother: the thumb follows the list continuously (item and offset, not whole items), fades in and out
     // gently, picks up where it is when you grab it (no jump to the finger), and the list follows the drag through one
     // conflated scroll, so it never queues up behind the finger. The bubble fades, keeps a steady width, and rides with
@@ -752,14 +767,23 @@ internal fun FastScroller(state: LazyListState, label: (Int) -> String?, modifie
         val fraction = if (dragging) held else at
         val y = (fraction * range).toInt()
         val bubble by animateFloatAsState(if (dragging) 1f else 0f, tween(if (dragging) 120 else 260), label = "bubble")
-        val text = latestLabel.value(state.firstVisibleItemIndex)
+        // The group under the thumb (0.81), not the one at the top of the screen: the row whose span holds the
+        // thumb's middle, in the list's own coordinates.
+        val text = run {
+            val i = state.layoutInfo
+            val mid = y + thumbPx / 2 - i.beforeContentPadding
+            val under = i.visibleItemsInfo.lastOrNull { it.offset <= mid } ?: i.visibleItemsInfo.firstOrNull()
+            latestLabel.value(under?.index ?: state.firstVisibleItemIndex)
+        }
+        // Never over the floating button (0.81): the bubble stops above it while the thumb goes on to the bottom.
+        val bubbleMax = constraints.maxHeight - with(density) { (clearBottom + 52.dp).toPx() }
         if (bubble > 0f && text != null) {
             Surface(
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 24.dp, bottomEnd = 6.dp),
                 modifier = Modifier.align(Alignment.TopEnd)
-                    .offset { IntOffset(0, (y - with(density) { 8.dp.toPx() }).toInt().coerceAtLeast(0)) }
+                    .offset { IntOffset(0, (y - with(density) { 8.dp.toPx() }).coerceAtMost(bubbleMax).toInt().coerceAtLeast(0)) }
                     .padding(end = 32.dp)
                     .graphicsLayer { this.alpha = bubble; translationX = (1f - bubble) * 16.dp.toPx() }
                     .widthIn(min = 96.dp),
@@ -971,3 +995,49 @@ internal fun ListManners(list: androidx.compose.foundation.lazy.LazyListState, o
         clear()
     }
 }
+
+/** Bottom room a fast-scroll bubble keeps for a floating button: 16 dp margin + 56 dp button + 8 dp. */
+internal val FAB_CLEARANCE = 80.dp
+
+/** Which page a list lives on: "tabs" for the tabs, the route otherwise (0.81, [rememberKeptListState]). */
+val LocalRouteKey = androidx.compose.runtime.staticCompositionLocalOf { "tabs" }
+
+/** Where each list was when its page went under another (0.81). Popped pages forget theirs ([forget]). */
+internal object ListMemory {
+    private val spots = HashMap<String, Pair<Int, Int>>()
+    fun get(k: String): Pair<Int, Int>? = spots[k]
+    fun put(k: String, v: Pair<Int, Int>) { spots[k] = v }
+    fun forget(route: String) { spots.keys.removeAll { it.startsWith("$route|") } }
+    fun clear() = spots.clear()
+}
+
+/**
+ * A list that comes back exactly where it was (0.81, the owner's bug: Rewind → Lines → Back landed at Insights).
+ * The index and offset are kept per page and list, and applied again once the list has laid out enough items:
+ * a list whose later rows arrive a moment late (Rewind's insights) used to be clamped to its end on the first layout.
+ */
+@Composable
+internal fun rememberKeptListState(name: String): androidx.compose.foundation.lazy.LazyListState {
+    val key = LocalRouteKey.current + "|" + name
+    val spot = remember(key) { ListMemory.get(key) }
+    val state = androidx.compose.runtime.saveable.rememberSaveable(key, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
+        androidx.compose.foundation.lazy.LazyListState(spot?.first ?: 0, spot?.second ?: 0)
+    }
+    val target = remember(key) { spot ?: (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
+    LaunchedEffect(state) {
+        if (target.first == 0 && target.second == 0) return@LaunchedEffect
+        val ready = kotlinx.coroutines.withTimeoutOrNull(1500) {
+            androidx.compose.runtime.snapshotFlow { state.layoutInfo.totalItemsCount }.first { it > target.first }
+        } ?: return@LaunchedEffect
+        // On the next frame, not from inside the layout that reported the items.
+        androidx.compose.runtime.withFrameNanos { }
+        if (!state.isScrollInProgress && (state.firstVisibleItemIndex != target.first || state.firstVisibleItemScrollOffset != target.second)) {
+            state.scrollToItem(target.first, target.second)
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(state) {
+        onDispose { ListMemory.put(key, state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
+    }
+    return state
+}
+

@@ -87,6 +87,12 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   it moves; the other label muted; each count after its label at 60 % (`SlidePill`); a segment tick on change; the
   list below crossfades (150 ms) to the other segment while the pill and the search bar stay solid (0.80: drawn once,
   over both lists). No swiping between segments.
+- **Labels on cards are muted (0.81):** "This week, 2 years ago", "A line you kept" in `onSurfaceVariant`, never
+  coral; coral stays for the score. Rewind's on-this-day rows carry the same poster glow as the Diary's card slot
+  (`Pill(glow = …)`: blurred poster under the surface at 84 %), with no "2 years ago" caption under them.
+- **Title page actions (0.81):** Log again (or Log a watch) is the one full-width button; under it one row of small
+  icon-and-label buttons (44 dp circles, labelMedium): Story, Start / "S2 · E5" (shows; hidden once finished unless
+  you're watching it again), Watchlist, Trailer, Streaming.
 - **Card slot text (0.79):** the title alone on line 1 (two lines before an ellipsis), then when and what on line 2:
   "2 days ago · Still with you?", "Yesterday · No score yet". The meaning is never what gets cut off.
 - **Progress page:** a page with the small serif bar; the poster and "Season 2" in the serif, a big filled

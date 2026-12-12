@@ -348,7 +348,12 @@ private fun BoxScope.WatchlistList(
         if (q.blank) watchingAll else watchingAll.filter { (_, t) -> q.hits(haystack(titleText(t))) }
     }
     val groups = remember(shown, sort) { sections(shown, sort) }
-    val list = rememberLazyListState()
+    val list = rememberKeptListState("watchlist-" + seg.name)
+    // Posters a screen ahead (0.81), at the grid's size: two across, 12 dp apart, 16 dp margins.
+    if (view == ListView.LARGE) {
+        val ahead = remember(watching, groups) { watching.map { it.second } + groups.flatMap { it.second } }
+        PrefetchPosters(list, ahead, ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 44) / 2f).dp)
+    }
     androidx.compose.runtime.DisposableEffect(list) {
         lists[seg] = list
         onDispose { if (lists[seg] === list) lists.remove(seg) }

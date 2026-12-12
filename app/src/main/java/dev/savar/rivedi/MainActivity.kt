@@ -206,6 +206,9 @@ class Nav(
      */
     var storyFor by mutableStateOf<String?>(null)
 
+    /** A title whose "Share with friends" page is open (0.81: a page over any screen, like the story card). */
+    var inviteFor by mutableStateOf<String?>(null)
+
     fun toast(msg: String) { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
 
     private var undoJob: kotlinx.coroutines.Job? = null
@@ -286,8 +289,19 @@ fun RivediRoot(
         val kept = remember { mutableSetOf<String>() }
         LaunchedEffect(stack.toList()) {
             val live = stack.map { it.toString() }.toSet()
-            (kept - live).forEach { saved.removeState(it); kept.remove(it) }
+            (kept - live).forEach { saved.removeState(it); ListMemory.forget(it); kept.remove(it) }
         }
+        // Pages over everything (0.81, replacing bottom sheets): search, the story card, sharing with friends. They fade
+        // through like any page: what's under them fades out first and is hidden while they're open.
+        var storyReady by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(nav.storyFor) {
+            val s = nav.storyFor
+            // Once a page change under it has settled (Share story goes back first, then opens).
+            if (s != null) kotlinx.coroutines.delay(Through.OUT + Through.IN.toLong())
+            storyReady = s
+        }
+        val layer: Any? = search ?: storyReady?.let { StoryLayer(it) } ?: nav.inviteFor?.let { InviteLayer(it) }
+        Box(Modifier.fillMaxSize().hiddenWhile(layer != null)) {
         // Poster-to-page (0.50, Shared.kt): the stack sits in a SharedTransitionLayout, each page gets its scope.
         androidx.compose.animation.SharedTransitionLayout { CompositionLocalProvider(LocalShared provides this) {
         AnimatedContent(
@@ -295,18 +309,17 @@ fun RivediRoot(
             transitionSpec = {
                 // Opening a title from its poster (or going back to it): the pages cross-fade in place while the
                 // poster grows or shrinks between them; sliding them as well would pull the poster sideways.
+                // Everything else fades through (0.81): the old page is gone before the new one comes in, never both.
                 val hero = (targetState as? Route.TitlePage)?.from != null || (initialState as? Route.TitlePage)?.from != null
                 if (hero) {
-                    fadeIn(tween(300, delayMillis = 40)).togetherWith(fadeOut(tween(200)))
+                    fadeIn(tween(Through.IN + 40, delayMillis = Through.OUT)).togetherWith(fadeOut(tween(Through.OUT)))
                 } else {
-                    val dir = if (nav.forward) 1 else -1
-                    (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> dir * w / 6 } + fadeIn(tween(220, delayMillis = 60)))
-                        .togetherWith(slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> -dir * w / 6 } + fadeOut(tween(120)))
+                    Through.transform
                 }
             },
             label = "page",
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-        ) { r -> CompositionLocalProvider(LocalPageScope provides this) {
+        ) { r -> CompositionLocalProvider(LocalPageScope provides this, LocalRouteKey provides (r?.toString() ?: "tabs")) {
             if (r == null) {
                 saved.SaveableStateProvider("tabs") {
                     Scaffold(
@@ -320,7 +333,7 @@ fun RivediRoot(
                         Box(Modifier.fillMaxSize().padding(padding)) {
                             // Each tab keeps its own saved state (0.51), so switching tabs and back lands where you were.
                             val tabSaved = rememberSaveableStateHolder()
-                            AnimatedContent(tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
+                            AnimatedContent(tab, transitionSpec = { Through.transform }, label = "tab") { t ->
                                 tabSaved.SaveableStateProvider(t.name) {
                                     when (t) {
                                         Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })
@@ -368,26 +381,34 @@ fun RivediRoot(
             }
         } }
         } }
-
-        // The story card, over whichever screen you're on (0.78), once the page change has settled.
-        nav.storyFor?.let { sid ->
-            var ready by remember(sid) { mutableStateOf(false) }
-            LaunchedEffect(sid) { kotlinx.coroutines.delay(380); ready = true }
-            val w = Store.watch(sid)
-            val t = w?.let { Store.title(it.titleId) }
-            if (w == null || t == null) LaunchedEffect(sid) { nav.storyFor = null }
-            else if (ready) StorySheet(t, w) { nav.storyFor = null }
         }
 
-        search?.let { purpose ->
-            SearchSheet(purpose, onDismiss = { search = null }) { title ->
-                search = null
-                when (purpose) {
-                    SearchFor.LOG -> nav.open(Route.Log(title.id))
-                    // These add inside the sheet and stay open for the next one.
-                    SearchFor.WATCHLIST, SearchFor.PAST -> Unit
+        AnimatedContent(layer, transitionSpec = { Through.transform }, label = "layer") { k ->
+            when (k) {
+                is SearchFor -> SearchPage(k, onDismiss = { search = null }) { title ->
+                    search = null
+                    when (k) {
+                        SearchFor.LOG -> nav.open(Route.Log(title.id))
+                        // These add inside the page and stay open for the next one.
+                        SearchFor.WATCHLIST, SearchFor.PAST -> Unit
+                    }
+                }
+                is StoryLayer -> {
+                    val w = Store.watch(k.watchId)
+                    val t = w?.let { Store.title(it.titleId) }
+                    if (w == null || t == null) LaunchedEffect(k) { nav.storyFor = null }
+                    else StoryPage(t, w) { nav.storyFor = null }
+                }
+                is InviteLayer -> {
+                    val t = Store.title(k.titleId)
+                    if (t == null) LaunchedEffect(k) { nav.inviteFor = null } else InvitePage(t) { nav.inviteFor = null }
                 }
             }
         }
     }
 }
+
+/** The layers over every screen (0.81). */
+private data class StoryLayer(val watchId: String)
+private data class InviteLayer(val titleId: String)
+

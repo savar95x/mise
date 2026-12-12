@@ -38,6 +38,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -45,9 +47,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Title page ⋮ → Share with friends: the invite card, then the share sheet (WhatsApp and the rest). */
+/**
+ * Title page ⋮ → Share with friends: the invite card, then Android's share sheet (WhatsApp and the rest). A full page
+ * since 0.81, not a bottom sheet.
+ */
 @Composable
-fun InviteSheet(t: Title, onDismiss: () -> Unit) {
+fun InvitePage(t: Title, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
@@ -56,10 +61,9 @@ fun InviteSheet(t: Title, onDismiss: () -> Unit) {
     val activity = ctx as? Activity
     val text = t.name + (t.year?.let { " ($it)" } ?: "")
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-            Text("Share with friends", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(16.dp))
+    androidx.activity.compose.BackHandler { onDismiss() }
+    Page("Share with friends", onBack = onDismiss, small = true) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 24.dp)) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,

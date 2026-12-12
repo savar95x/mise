@@ -22,7 +22,9 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
 5. **The headline score is the rating; verdict tiers were deleted (0.40, the owner's call; hidden since 0.22).** The
    *first* score in Settings → Scores is the **headline** (Overall since 0.15, rated by hand). It's what the Diary
    sorts and filters by, in `Band`s (8.5+, 7.5–8.4, 6.5–7.4, below 6.5, unrated). Scores are 0.0–10.0, shown
-   with one decimal ("8.0"), except a perfect score, which reads "10" (0.79, the owner's ask; `Scores.text`, `Insights.f1`); the slider snaps to halves, − / + move a tenth. Keep it small beside the title: the owner
+   with one decimal ("7.0", "8.5"), except a perfect score, which reads "10": **the owner's choice (0.79), not a bug,
+   don't "fix" it to "10.0"**. Every score on screen and on the cards goes through `Scores.text` (Int tenths, or a
+   Double for averages; `Insights.f1` delegates to it), never a format string of its own; the slider snaps to halves, − / + move a tenth. Keep it small beside the title: the owner
    rejected a big standalone number; there is no computed average (Rewind shows counts, never an averaged score).
    `Tier`/`Watch.tier` no longer exist; an old file's `"tier"` is ignored on read. Don't bring verdicts back.
    **Advanced logging (0.40, `Settings.advanced`, off by default):** off, the log asks for the headline only
@@ -75,7 +77,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.80)
+## Screens today (0.81)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -110,7 +112,18 @@ starts at `CONTENT_INSET` (20 dp from the card/grid edge, 0.77); in poster grids
 poster column (`GRID_INSET`, 2 dp optical nudge, 0.78)**: Diary (both views), year line, shelf, Watchlist
 groups and its row posters, Tonight's Mood, Rewind, Lines, year page, Group titles, the title page's sections; see
 DESIGN.md. `FastScroller` on long lists.
-**No bottom sheets for browsing** (the owner finds them jittery even at 120 Hz): pickers are pages or small menus.
+**No bottom sheets at all (0.81)** (the owner finds them jittery even at 120 Hz): "What did you watch?" is
+`SearchPage`, the story card `StoryPage`, Share with friends `InvitePage` (all full-screen layers in `RivediRoot`,
+`Nav.storyFor` / `Nav.inviteFor`), "When did you watch it?" `WhenPage` over the log; the sort/view menu is an
+anchored `DropdownMenu`. **Transitions fade through (0.81, `Through` in Components.kt):** the old screen out in 90 ms,
+then the new one in over 120 ms from 97 %, for pages, tabs, the log's subpages and the layers (what's under a layer
+is hidden with `Modifier.hiddenWhile`); two screens' content is never visible at once. Poster-to-page keeps its
+shared poster. **Scroll positions (0.81, `rememberKeptListState(name)` in Browse.kt):** every list keeps its index
+and offset per page (`LocalRouteKey`, `ListMemory`; popped pages forget) and re-applies it once enough items have
+laid out, so late rows (Rewind's insights) no longer leave it clamped lower. **Fast-scroll bubble:** labelled by the
+row under the thumb, and stops `FAB_CLEARANCE` above the bottom so it never covers the floating button.
+**Posters (0.81):** an eighth of memory for decoded posters, `PrefetchPosters` loads a screen ahead in poster grids,
+and a loading tile is plain (the title's name only when there's no poster to wait for).
 **List manners (0.51, `ListManners` in Browse.kt)** for the Diary and Watchlist: a new sort/direction/view scrolls to
 the top; starting a search saves the position, clearing it restores it; Back with a search clears it first. Each tab
 has its own saved state (`tabSaved` in MainActivity), Rewind's insights are cached (`InsightsCache`) so the list is
@@ -158,8 +171,8 @@ else the season after the last finished, E1). `Spot.StillWatching` is gone from 
 
 **Diary** (`DiaryScreen.kt`) = the watches you finished, and nothing else (0.80: no Watching group; its headings are
 only dates or rating bands). Show rows read "Arcane" + TV mark, or "Arcane · S2" for part of a show. Top of the list, in order: the
-update card, the year line (`yearLine`: "12 films · 2 seasons in 2026 ›" → `Route.YearPage`; shows count by season
-since 0.76; it replaced the "2026 so far" card in 0.41
+update card, the year line (`yearLine`: "14 films · 1 show in 2026 ›" → `Route.YearPage`; shows count as shows
+since 0.81, as on the year page, the year card and the ending page; it replaced the "2026 so far" card in 0.41
 and left the title bar in 0.42 so it scrolls away), then **one card slot** (`SpotlightCard`, hidden while
 searching): an action first (`StillWithYou` = Memorable 2–14 days on, only with Advanced; `Unrated` = finished in the
 last 14 days without a headline score; `StillWatching` → "Finished it" opens `Route.Log(finish = true)`), else a

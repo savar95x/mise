@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.81.0] - 2026-12-12
+**Bugs**
+- Screens no longer draw over each other when you open a page, switch tabs or open Going in and the like: the old
+  one fades out before the new one comes in.
+- Back lands exactly where you were (Rewind → Lines → Back no longer jumps to Insights), on every list.
+- The fast-scroll bubble stays clear of the Log / Add button and names the group under the thumb.
+- Poster grids load a screen ahead and keep more posters in memory; a poster that's still loading is a plain tile
+  that fades into the picture, without the title flashing up first.
+- Scores read the same everywhere: one decimal, and a perfect score is "10".
+- No empty gap under Thoughts on the title page.
+- The Diary card's "This week, 2 years ago" is muted, not coral. Rewind drops the repeated "2 years ago" line.
+- The year line counts shows as shows: "14 films · 1 show in 2026" (also on the year page, the year card and the
+  ending page).
+
+**Changes**
+- No more bottom sheets: "What did you watch?", "When did you watch it?", the story card and Share with friends are
+  full pages. The sort and view menu stays a small menu by its button.
+- Title page: Log again is the one big button, with Story, Start watching (shows), Watchlist, Trailer and Streaming
+  as a row of small buttons under it.
+- Rewind's "On this day" rows glow with their poster, like the Diary's card.
+
 ## [0.80.0] - 2026-12-12
 **Shows, take 2.**
 - Watching moved to Watchlist → Shows: what you're in the middle of sits at the top, newest first, with where you

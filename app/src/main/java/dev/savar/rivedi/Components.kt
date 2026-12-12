@@ -19,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
@@ -737,3 +738,31 @@ internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: Q
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) { content() }
 }
+
+/**
+ * Fade-through (0.81, the owner's bug: two screens drawn over each other mid-transition): the old screen is fully
+ * gone (90 ms) before the new one comes in (120 ms, from 97 % scale). Used for pages, tabs and the log's subpages, so
+ * two screens' content is never visible at once.
+ */
+internal object Through {
+    const val OUT = 90
+    const val IN = 120
+
+    val transform: androidx.compose.animation.ContentTransform
+        get() = (
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(IN, delayMillis = OUT, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
+                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(IN, delayMillis = OUT, easing = androidx.compose.animation.core.LinearOutSlowInEasing), initialScale = 0.97f)
+            ) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(OUT, easing = androidx.compose.animation.core.FastOutLinearInEasing))
+}
+
+/** Fades this content out (90 ms) while something covers it, and back in (120 ms, after 90) when it's gone: [Through]. */
+@Composable
+internal fun Modifier.hiddenWhile(hidden: Boolean): Modifier {
+    val a by androidx.compose.animation.core.animateFloatAsState(
+        if (hidden) 0f else 1f,
+        if (hidden) androidx.compose.animation.core.tween(Through.OUT) else androidx.compose.animation.core.tween(Through.IN, delayMillis = Through.OUT),
+        label = "hidden",
+    )
+    return this.graphicsLayer { alpha = a }
+}
+

@@ -147,14 +147,12 @@ fun TitleScreen(id: String, from: String? = null) {
         return
     }
     val watches = Store.watchesOf(id)
-    var story by remember { mutableStateOf<Watch?>(null) }
     var deleteWatch by remember { mutableStateOf<Watch?>(null) }
     var deleteTitle by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf(false) }
     val linkScope = rememberCoroutineScope()
 
-    // The story card that opens by itself (a backfill, Share story on the ending page) is app-wide since 0.78
-    // (MainActivity, `Nav.storyFor`); the Story button here opens it directly.
+    // The story card is one app-wide page (0.78; a page, not a sheet, since 0.81): `Nav.storyFor` opens it.
 
     // Scores and trailer are saved with the title, so the page is complete the moment it opens. Titles
     // fetched by an older version (detailsV) are refreshed once, and any title once its details are a month old.
@@ -166,7 +164,7 @@ fun TitleScreen(id: String, from: String? = null) {
 
     // Scroll only when there's something to scroll to. The page often ends just past the screen (bottom padding),
     // and a few pixels of travel plus Android's stretch effect makes it feel loose for nothing.
-    val list = rememberLazyListState()
+    val list = rememberKeptListState("title")
     val slack = with(LocalDensity.current) { 72.dp.roundToPx() }
     val scrollable by remember {
         derivedStateOf {
@@ -198,7 +196,7 @@ fun TitleScreen(id: String, from: String? = null) {
         item { Hero(t, from, onDelete = { deleteTitle = true }, onLink = { link = true }) }
 
         // Log (and Story, once you've watched it) as one pair; the quieter extras as three round buttons below.
-        item { TitleActions(t, watches) { story = it } }
+        item { TitleActions(t, watches) { nav.storyFor = it.id } }
 
         // Your watches. Shows: grouped by what they cover ("Season 2", "Whole show"), anything in progress first.
         if (watches.isNotEmpty()) {
@@ -227,7 +225,7 @@ fun TitleScreen(id: String, from: String? = null) {
                         open = w.id == first,
                         onEdit = { nav.open(Route.Log(t.id, w.id)) },
                         onFinish = { nav.open(Route.Log(t.id, w.id, finish = true)) },
-                        onStory = { story = w },
+                        onStory = { nav.storyFor = w.id },
                         onDelete = { deleteWatch = w },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
@@ -273,7 +271,6 @@ fun TitleScreen(id: String, from: String? = null) {
     }
     }
 
-    story?.let { w -> StorySheet(t, w) { story = null } }
     deleteWatch?.let { w ->
         AlertDialog(
             onDismissRequest = { deleteWatch = null },
@@ -323,34 +320,27 @@ private fun TitleActions(t: Title, watches: List<Watch>, modifier: Modifier = Mo
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val latest = watches.maxWithOrNull(compareBy<Watch>({ it.day }, { it.createdAt }))
+    // Log again is the one big button; everything else is one row of small icon-and-label buttons under it (0.81: no
+    // more stacked full-width buttons).
     Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { nav.open(Route.Log(t.id)) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (watches.isEmpty()) "Log a watch" else "Log again", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (latest != null) {
-                FilledTonalButton(onClick = { onStory(latest) }, modifier = Modifier.heightIn(min = 52.dp)) {
-                    Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Story")
+        Button(onClick = { nav.open(Route.Log(t.id)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (watches.isEmpty()) "Log a watch" else "Log again", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Row(Modifier.fillMaxWidth().offset(y = -(gap / 3))) {
+            if (latest != null) Action(Icons.Rounded.AutoAwesome, "Story") { onStory(latest) }
+            // Shows (0.76): start watching (it goes to Watchlist → Shows); while watching, where you are, opening the
+            // progress page. Hidden once you've finished it, unless you're watching it again.
+            if (t.kind == Kind.TV) {
+                val on = watches.firstOrNull { Shows.onShelf(it) }
+                val finished = watches.any { !it.watching }
+                if (on != null || !finished) {
+                    Action(Icons.Rounded.Tv, if (on != null) Shows.progress(on).label else "Start", selected = on != null) {
+                        nav.open(Route.Progress((on ?: Shows.start(t)).id))
+                    }
                 }
             }
-        }
-        // Shows (0.76): start watching puts it on the Diary's Watching shelf; once it's there, this opens its progress.
-        if (t.kind == Kind.TV) {
-            val on = watches.firstOrNull { Shows.onShelf(it) }
-            FilledTonalButton(
-                onClick = { nav.open(Route.Progress((on ?: Shows.start(t)).id)) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).offset(y = -(gap / 2)),
-            ) {
-                Icon(Icons.Rounded.Tv, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (on != null) "Watching · " + Shows.progress(on).label else "Start watching")
-            }
-        }
-        Row(Modifier.fillMaxWidth()) {
             Action(
                 if (t.onWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                 "Watchlist",
@@ -387,8 +377,6 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var invite by remember { mutableStateOf(false) }
-    if (invite) InviteSheet(t) { invite = false }
     var addLine by remember { mutableStateOf(false) }
     if (addLine) LineDialog(t, null, onDismiss = { addLine = false }) { Store.saveLine(t.id, it); addLine = false }
     var menu by remember { mutableStateOf(false) }
@@ -415,7 +403,7 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
                 DropdownMenuItem(
                     text = { Text("Share with friends") },
                     leadingIcon = { Icon(Icons.Rounded.Share, null) },
-                    onClick = { menu = false; invite = true },
+                    onClick = { menu = false; nav.inviteFor = t.id },
                 )
                 if (t.qid.isNotBlank()) {
                     DropdownMenuItem(
@@ -655,14 +643,14 @@ private fun RowScope.Action(icon: androidx.compose.ui.graphics.vector.ImageVecto
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(52.dp).clip(CircleShape)
+            Modifier.size(44.dp).clip(CircleShape)
                 .background(if (selected) Accent.selected else MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = if (selected) Accent.onSelected else MaterialTheme.colorScheme.onSurface)
+            Icon(icon, null, Modifier.size(20.dp), tint = if (selected) Accent.onSelected else MaterialTheme.colorScheme.onSurface)
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1007,7 +995,10 @@ fun MemoScrubber(modifier: Modifier = Modifier) {
  * text, not a button).
  */
 @Composable
-fun ExpandableText(text: String, lines: Int, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium) {
+fun ExpandableText(raw: String, lines: Int, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium) {
+    // Blank lines at the ends drew as an empty gap under Thoughts (0.81, seen on Source Code: a transcript appended
+    // with line breaks); runs of blank lines inside fold to one. Display only: the note itself is untouched.
+    val text = remember(raw) { raw.trim().replace(Regex("\\n\\s*\\n(\\s*\\n)+"), "\n\n") }
     var open by remember(text) { mutableStateOf(false) }
     var cut by remember(text) { mutableStateOf(false) }
     val toggle = Modifier.clickable(interactionSource = null, indication = null, enabled = cut || open) { open = !open }

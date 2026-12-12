@@ -248,10 +248,6 @@ object Store {
         changed()
     }
 
-    /** Seasons of shows finished in [year] (0.76: shows count by season; a whole show counts its seasons). */
-    fun seasonsThisYear(year: Int = LocalDate.now().year): Int =
-        diary().filter { !it.watching && it.year == year }.sumOf { w -> titles[w.titleId]?.takeIf { it.kind == Kind.TV }?.let { Shows.seasonCount(w, it) } ?: 0 }
-
     fun setWatchlist(id: String, on: Boolean) {
         val t = titles[id] ?: return
         if (t.onWatchlist == on) return

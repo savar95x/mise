@@ -341,7 +341,7 @@ fun ExploreScreen() {
 
     // A page of its own since 0.42, opened from the Watchlist's Tonight button (a mode of the tab in 0.38–0.41).
     var stagePager by remember { mutableStateOf<androidx.compose.foundation.pager.PagerState?>(null) }
-    val list = rememberLazyListState()
+    val list = rememberKeptListState("tonight")
     Page("Tonight", onBack = { nav.back() }, serif = true, backdrop = { TonightGlow(stagePager, shown, list) }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),

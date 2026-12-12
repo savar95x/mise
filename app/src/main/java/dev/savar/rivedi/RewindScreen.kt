@@ -60,8 +60,8 @@ object Rewind {
 
     data class Numbers(
         val films: Int,
-        /** Seasons of shows finished (0.76: shows count by season; a whole show counts its seasons). */
-        val seasons: Int,
+        /** Shows finished (0.81: shows count as shows, not seasons). */
+        val shows: Int,
         /** Hours of film (runtime × film watches). */
         val filmHours: Int,
         /** Hours of shows (0.76): only seasons whose episodes TVmaze counted and whose runtime is known. */
@@ -81,7 +81,7 @@ object Rewind {
         val films = done.filter { kindOf(it) == Kind.MOVIE }
         return Numbers(
             films = films.map { it.titleId }.distinct().size,
-            seasons = done.filter { kindOf(it) == Kind.TV }.sumOf { Shows.seasonCount(it, titles.getValue(it.titleId)) },
+            shows = done.filter { kindOf(it) == Kind.TV }.map { it.titleId }.distinct().size,
             filmHours = films.sumOf { titles.getValue(it.titleId).runtime ?: 0 } / 60,
             showHours = done.filter { kindOf(it) == Kind.TV }.sumOf { Shows.minutes(it, titles.getValue(it.titleId)) ?: 0 } / 60,
             rewatches = done.count { it.id in rewatchIds },
@@ -116,7 +116,7 @@ fun RewindScreen(onPast: () -> Unit) {
     Page("Rewind", serif = true, actions = { TabMenu(onPast) }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
-            state = rememberLazyListState(),
+            state = rememberKeptListState("rewind"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
         ) {
             if (diary.isEmpty() && lines.isEmpty()) {
@@ -137,20 +137,12 @@ fun RewindScreen(onPast: () -> Unit) {
                     val t = Store.titles[w.titleId] ?: return@forEachIndexed
                     item(key = "otd:" + w.id) {
                         Column(Modifier.padding(bottom = if (i == day.watches.lastIndex) 0.dp else ListGap)) {
-                            DiaryRow(t, w, shape = groupShape(i, day.watches.size)) { nav.open(Route.TitlePage(t.id, from = "r:" + w.id)) }
+                            // The film's poster glowing behind, as in the Diary's card slot (0.81).
+                            DiaryRow(t, w, shape = groupShape(i, day.watches.size), glow = true) { nav.open(Route.TitlePage(t.id, from = "r:" + w.id)) }
                         }
                     }
                 }
-                item("day:years") {
-                    // How long ago, once, under the group: the rows already carry their dates.
-                    val agos = day.watches.map { Rewind.yearsAgo(it, today) }.distinct()
-                    Text(
-                        agos.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = CONTENT_INSET, top = 8.dp),
-                    )
-                }
+                // No "2 years ago" caption under the group (0.81): the heading and the rows' dates already say it.
             }
 
             if (lines.isNotEmpty()) {

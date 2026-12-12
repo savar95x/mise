@@ -97,7 +97,7 @@ fun LinesScreen() {
         Page("Lines", onBack = { nav.back() }, serif = true) { pad ->
             LazyColumn(
                 Modifier.fillMaxSize().padding(pad),
-                state = rememberLazyListState(),
+                state = rememberKeptListState("lines"),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
             ) {
                 if (all.isEmpty()) {
@@ -317,7 +317,7 @@ fun FilmLinesPage(titleId: String) {
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page(t.name, onBack = { nav.back() }, subtitle = if (lines.size == 1) "1 line" else "${lines.size} lines") { pad ->
-            LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp)) {
+            LazyColumn(Modifier.fillMaxSize().padding(pad), state = rememberKeptListState("film-lines"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp)) {
                 item("film") {
                     Pill(onClick = { nav.open(Route.TitlePage(t.id)) }, shape = RoundedCornerShape(24.dp)) {
                         Poster(t, 44.dp, corner = 6.dp, showName = false)
@@ -411,7 +411,7 @@ fun PickForLinePage() {
     var chosen by remember { mutableStateOf<Title?>(null) }
     chosen?.let { t -> LineDialog(t, null, onDismiss = { chosen = null }) { Store.saveLine(t.id, it); chosen = null; nav.back() } }
     Page("Which film?", onBack = { nav.back() }) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(pad), state = rememberKeptListState("lines-2"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             item("search") { SearchField(query, { query = it }, "Search your titles", Modifier.padding(top = 4.dp, bottom = 12.dp)) }
             shown.forEachIndexed { i, t ->
                 item(key = t.id) {

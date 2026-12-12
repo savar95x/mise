@@ -68,8 +68,14 @@ object Scores {
     fun clamp(t: Int): Int = t.coerceIn(0, 100)
     /** 7.7 (or 7.700001) → 77. Pre-0.16 data stored floats. */
     fun fromDecimal(v: Double): Int = clamp(Math.round(v * 10).toInt())
-    /** One decimal: 80 → "8.0", 77 → "7.7" (no locale commas); a perfect score is just "10" (0.79, the owner's ask). */
+    /**
+     * THE score formatter (0.81: every score on screen and on the cards goes through here). One decimal, "7.0",
+     * "8.5" (no locale commas), except a perfect score, which reads "10": the owner's choice, not a bug to fix.
+     */
     fun text(t: Int): String = if (t >= 100) "10" else "${t / 10}.${t % 10}"
+
+    /** The same rule for a worked-out figure (an average, a gap): one decimal, "10" for a perfect ten. */
+    fun text(d: Double): String = String.format(java.util.Locale.US, "%.1f", d).let { if (it == "10.0") "10" else it }
 }
 
 /**

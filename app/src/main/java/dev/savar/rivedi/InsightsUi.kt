@@ -290,7 +290,7 @@ fun InsightPage(id: String, span: Span) {
     val insight = list?.firstOrNull { it.id == id }
     Page(insight?.topic ?: "Insight", onBack = { nav.back() }) { pad ->
         if (insight == null) return@Page
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(pad), state = rememberKeptListState("insight"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             item("head") {
                 Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 24.dp)) {
                     Text(span.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

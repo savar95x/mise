@@ -74,7 +74,7 @@ object Insights {
 
     // ---------- shared ----------
 
-    fun f1(d: Double): String = String.format(Locale.US, "%.1f", d).let { if (it == "10.0") "10" else it }
+    fun f1(d: Double): String = Scores.text(d)
     private fun signed(d: Double) = (if (d >= 0) "+" else "−") + f1(abs(d))
     private fun mean(xs: Collection<Double>) = xs.sum() / xs.size
     private fun sd(xs: Collection<Double>): Double { val m = mean(xs); return sqrt(xs.sumOf { (it - m) * (it - m) } / xs.size) }
@@ -569,8 +569,8 @@ object Insights {
     data class YearRecap(
         val year: Int,
         val films: Int,
-        /** Seasons finished (0.76). */
-        val seasons: Int,
+        /** Shows finished (0.81: shows, not seasons). */
+        val shows: Int,
         val hours: Int,
         val top: Pair<Title, Double>?,
         val hotTake: VsRow?,
@@ -589,8 +589,8 @@ object Insights {
         val hot = (hotTakes(input)?.chart as? Chart.Versus)?.rows?.maxByOrNull { abs(it.me - it.crowd) }
         val grew = (grewOnYou(input)?.chart as? Chart.Change)?.rows?.filter { it.to > it.from }?.maxByOrNull { it.to - it.from }
         val word = (words(input)?.chart as? Chart.Words)?.words?.firstOrNull()?.first
-        val seasons = i.done.filter { titles[it.titleId]?.kind == Kind.TV }.sumOf { Shows.seasonCount(it, titles.getValue(it.titleId)) }
-        return YearRecap(year, films.size, seasons, hours, top, hot, grew, word)
+        val shows = ids.count { it.kind == Kind.TV }
+        return YearRecap(year, films.size, shows, hours, top, hot, grew, word)
     }
 }
 

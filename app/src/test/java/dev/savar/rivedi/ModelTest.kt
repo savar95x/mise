@@ -819,7 +819,7 @@ class ModelTest {
             Watch(id = "5", titleId = "s", day = day, watching = true),
         )
         val n = Rewind.numbers(ws, listOf(f, g, s).associateBy { it.id }, setOf("2"))
-        assertEquals(2, n.films); assertEquals(1, n.seasons) // a show counts by season (0.76)
+        assertEquals(2, n.films); assertEquals(1, n.shows) // a show counts as a show (0.81)
         assertEquals((150 * 2 + 90) / 60, n.filmHours)
         assertEquals(0, n.showHours) // no episode counts known
         assertEquals(1, n.rewatches)
@@ -893,8 +893,8 @@ class ModelTest {
 
     @Test fun diaryYearLine() {
         assertEquals("14 films in 2026", yearLine(14, 0, 2026))
-        assertEquals("1 film · 3 seasons in 2026", yearLine(1, 3, 2026))
-        assertEquals("1 season in 2026", yearLine(0, 1, 2026))
+        assertEquals("1 film · 3 shows in 2026", yearLine(1, 3, 2026))
+        assertEquals("1 show in 2026", yearLine(0, 1, 2026))
         assertEquals(null, yearLine(0, 0, 2026))
     }
 
@@ -1026,7 +1026,7 @@ class ModelTest {
         val all = ts + film("old")
         val imdb = mapOf("r1" to 7.0, "r2" to 7.1, "r3" to 7.2, "r4" to 7.3, "r5" to 8.4, "r6" to 7.9)
         val r = Insights.recap(ws.sortedByDescending { it.day }, all.associateBy { it.id }, "overall", { imdb[it.id] }, 2026)
-        assertEquals(6, r.films); assertEquals(0, r.seasons); assertEquals(12, r.hours)
+        assertEquals(6, r.films); assertEquals(0, r.shows); assertEquals(12, r.hours)
         assertEquals("r6", r.top?.first?.id); assertEquals(9.2, r.top!!.second, 0.001) // last year's 9.9 isn't this year's
         assertEquals("R5", r.hotTake?.label)
         assertEquals("haunting", r.word)

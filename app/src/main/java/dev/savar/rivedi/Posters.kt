@@ -43,11 +43,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collectLatest
 import java.io.File
 
 /** Poster cache: downloaded once to disk, decoded at the size shown, kept in memory. */
 object Images {
-    private val mem = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+    // An eighth of the app's memory (0.81; 24 MB before), so a screen or two of grid posters stay decoded.
+    private val mem = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).coerceIn(24L shl 20, 128L shl 20).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val gate = Semaphore(4)
@@ -61,6 +63,10 @@ object Images {
 
     /** Screenshot tests: a stand-in poster for the story card. */
     @Volatile var fake: ((String) -> Bitmap?)? = null
+
+    /** No poster to wait for: none given, or it failed lately. The tile may show the title's name then. */
+    fun missing(url: String): Boolean = url.isBlank() || offline && fake == null ||
+        synchronized(failed) { failed[url]?.let { System.currentTimeMillis() - it < RETRY_MS } == true }
 
     fun cached(url: String, px: Int): Bitmap? = fake?.let { f -> if (url.isBlank()) null else f(url) } ?: mem.get("$url@$px")
 
@@ -193,7 +199,10 @@ private fun rememberImage(url: String, px: Int): ImageBitmap? {
     return image
 }
 
-/** 2:3 poster with rounded corners; a tonal tile with the title while loading or if there's none. */
+/**
+ * 2:3 poster with rounded corners. While it loads, a plain tonal tile (0.81: no name flashing up first), and the
+ * picture fades in; a tile with the title's name only when there's no poster to wait for.
+ */
 @Composable
 /** [shared]: a key for the poster-to-page transition (see Shared.kt); null when this poster doesn't open a page. */
 fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp = 10.dp, showName: Boolean = true, shared: String? = null) {
@@ -212,7 +221,9 @@ fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp =
                     Image(b, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        if (showName && width >= 72.dp && title != null) {
+                        if (!Images.missing(url)) {
+                            // Loading: nothing but the tile.
+                        } else if (showName && width >= 72.dp && title != null) {
                             Text(
                                 title.name,
                                 style = MaterialTheme.typography.labelLarge,
@@ -297,3 +308,29 @@ fun PosterViewer(title: Title, onDismiss: () -> Unit) {
         }
     }
 }
+
+/**
+ * Loads the posters a screen or so ahead of a poster grid (0.81, the owner saw blank tiles while scrolling): from about
+ * where the list is, the next [ahead] titles, at the size the grid draws them, into the memory and disk caches.
+ * [titles] are in the grid's order; the list's position is mapped onto them by proportion, which is near enough.
+ */
+@Composable
+internal fun PrefetchPosters(state: androidx.compose.foundation.lazy.LazyListState, titles: List<Title>, cellWidth: Dp, ahead: Int = 30) {
+    val ctx = LocalContext.current
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { cellWidth.roundToPx() }
+    if (LocalInspectionMode.current || titles.isEmpty() || px <= 0) return
+    androidx.compose.runtime.LaunchedEffect(state, titles, px) {
+        androidx.compose.runtime.snapshotFlow {
+            val i = state.layoutInfo
+            val last = i.visibleItemsInfo.lastOrNull()?.index ?: 0
+            if (i.totalItemsCount == 0) 0 else (last.toLong() * titles.size / i.totalItemsCount).toInt()
+        }.collectLatest { at ->
+            kotlinx.coroutines.delay(120)
+            titles.subList(at.coerceIn(0, titles.size), (at + ahead).coerceAtMost(titles.size)).forEach { t ->
+                val url = t.poster.orEmpty()
+                if (url.isNotBlank() && Images.cached(url, px) == null) Images.load(ctx, url, px)
+            }
+        }
+    }
+}
+

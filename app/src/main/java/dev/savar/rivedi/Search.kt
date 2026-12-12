@@ -56,6 +56,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -82,8 +83,7 @@ private fun addPast(t: Title): String {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> Unit) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> Unit) {
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<Wiki.Hit>>(emptyList()) }
@@ -158,26 +158,26 @@ fun SearchSheet(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> 
         }
     }
 
-    ModalBottomSheet(onDismissRequest = { close() }, sheetState = state) {
-        Column(Modifier.fillMaxHeight(0.94f).imePadding()) {
-            Row(Modifier.padding(start = 24.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        when (purpose) {
-                            SearchFor.LOG -> "What did you watch?"
-                            SearchFor.WATCHLIST -> "Add to watchlist"
-                            SearchFor.PAST -> "Add past watches"
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                }
-                if (many) {
-                    androidx.compose.material3.Button(onClick = { close() }) {
-                        val n = added.size + opening.size
-                        Text(if (n == 0) "Done" else "Done · $n")
-                    }
+    // A full page since 0.81 (the owner found sheets jittery): a small bar with Back, and Done when adding several.
+    androidx.activity.compose.BackHandler { close() }
+    Page(
+        when (purpose) {
+            SearchFor.LOG -> "What did you watch?"
+            SearchFor.WATCHLIST -> "Add to watchlist"
+            SearchFor.PAST -> "Add past watches"
+        },
+        onBack = { close() },
+        small = true,
+        actions = {
+            if (many) {
+                androidx.compose.material3.Button(onClick = { close() }, modifier = Modifier.padding(end = 8.dp)) {
+                    val n = added.size + opening.size
+                    Text(if (n == 0) "Done" else "Done · $n")
                 }
             }
+        },
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).imePadding().padding(top = 4.dp)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },

@@ -47,6 +47,9 @@ class Screenshots {
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
     private val out = File(System.getProperty("shots.dir") ?: "build/shots").apply { mkdirs() }
 
+    /** Each shot starts at the top: list positions kept between pages (0.81) aren't kept between tests. */
+    @org.junit.Before fun freshLists() = ListMemory.clear()
+
     private fun shot(name: String, mode: ThemeMode, black: Boolean = false, content: @Composable () -> Unit) {
         ThemePrefs.force(mode, black)
         compose.mainClock.autoAdvance = false
@@ -153,6 +156,17 @@ class Screenshots {
         val nav = remember { Nav(mutableStateListOf(), SnackbarHostState(), scope) }
         CompositionLocalProvider(LocalNav provides nav) { content() }
     }
+
+    /** The sheets that became pages (0.81). */
+    @Test fun searchPage() { Fixtures.seed(); shot("page_search_dark", ThemeMode.DARK) { WithNav { SearchPage(SearchFor.LOG, {}, {}) } } }
+
+    @Test fun storyPage() {
+        Fixtures.seed(); Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }
+        shot("page_story_dark", ThemeMode.DARK) { WithNav { StoryPage(Fixtures.interstellar.copy(poster = "https://example/i"), Fixtures.watchInterstellar, {}) } }
+        Images.fake = null
+    }
+
+    @Test fun whenPage() { Fixtures.seed(); shot("page_when_dark", ThemeMode.DARK) { WithNav { WhenPage(Fixtures.watchInterstellar, {}, { _, _ -> }) } } }
 
     @Test fun diaryLight() { Fixtures.seed(); DiaryPrefs.reset(); shot("diary_light", ThemeMode.LIGHT) { RivediRoot(preview = true) } }
 

@@ -337,6 +337,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
+    // The log fades out before a subpage or the recording view comes in, and back after (0.81): never both at once.
+    Box(Modifier.fillMaxSize().hiddenWhile(section != null || recording || datePicker)) {
     // A task screen (0.64): a small bar, the plain page (no page glow), content right below. The film's colour lives
     // in the film card at the top, as in the Diary's card slot.
     Page(
@@ -657,24 +659,13 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             }
         }
     }
+    }
 
     // Going in / How you watched / What it asks of you, each as a page over the log (0.61). Not a route: the draft
-    // lives in this screen. Back and Done both keep what you picked.
+    // lives in this screen. Back and Done both keep what you picked. Fades through (0.81) with the log hidden under it.
     androidx.compose.animation.AnimatedContent(
         section,
-        transitionSpec = {
-            val inn = targetState != null
-            (if (inn) {
-                (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 6 } +
-                    fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60)))
-                    .togetherWith(fadeOut(androidx.compose.animation.core.tween(120)))
-            } else {
-                fadeIn(androidx.compose.animation.core.tween(1)).togetherWith(
-                    androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 6 } +
-                        fadeOut(androidx.compose.animation.core.tween(200)),
-                )
-            }) using null
-        },
+        transitionSpec = { Through.transform using null },
         label = "advanced",
     ) { sec ->
         if (sec != null) {
@@ -727,8 +718,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     // The recording view, over everything while the mic is open (0.44).
     androidx.compose.animation.AnimatedVisibility(
         recording,
-        enter = fadeIn(androidx.compose.animation.core.tween(260)) + scaleIn(androidx.compose.animation.core.tween(320), initialScale = 0.96f),
-        exit = fadeOut(androidx.compose.animation.core.tween(220)) + scaleOut(androidx.compose.animation.core.tween(260), targetScale = 0.97f),
+        enter = fadeIn(androidx.compose.animation.core.tween(Through.IN + 100, delayMillis = Through.OUT)) + scaleIn(androidx.compose.animation.core.tween(Through.IN + 160, delayMillis = Through.OUT), initialScale = 0.96f),
+        exit = fadeOut(androidx.compose.animation.core.tween(Through.OUT + 40)) + scaleOut(androidx.compose.animation.core.tween(Through.OUT + 40), targetScale = 0.97f),
     ) {
         RecordingView(
             t,
@@ -746,12 +737,15 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     // Back while recording stops (and keeps) the memo rather than leaving the log.
     BackHandler(enabled = recorder.recording) { stopRecording() }
 
-    if (datePicker) {
-        WhenSheet(draft, onDismiss = { datePicker = false }) { day, precision ->
-            draft = draft.copy(day = day, precision = precision).let {
-                if (backfillSet) it else it.copy(backfill = Watch.looksBackfilled(day, precision, System.currentTimeMillis()))
+    // "When did you watch it?" is a page over the log since 0.81 (it was a bottom sheet), fading through like the others.
+    androidx.compose.animation.AnimatedContent(datePicker, transitionSpec = { Through.transform using null }, label = "when") { open ->
+        if (open) {
+            WhenPage(draft, onDismiss = { datePicker = false }) { day, precision ->
+                draft = draft.copy(day = day, precision = precision).let {
+                    if (backfillSet) it else it.copy(backfill = Watch.looksBackfilled(day, precision, System.currentTimeMillis()))
+                }
+                datePicker = false
             }
-            datePicker = false
         }
     }
     if (savePreset) {
@@ -956,14 +950,14 @@ private fun Pick(label: String, options: List<String>, value: String, onAdd: (()
 
 /** When it was watched: an exact day, just the year, or not known. */
 @Composable
-private fun WhenSheet(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, precision: Precision) -> Unit) {
+internal fun WhenPage(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, precision: Precision) -> Unit) {
     val today = LocalDate.now()
     var mode by remember { mutableStateOf(w.precision) }
     var year by remember { mutableIntStateOf(w.year ?: today.year) }
     var picked by remember { mutableStateOf(if (w.dated) LocalDate.ofEpochDay(w.day) else today) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Text("When did you watch it?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
+    BackHandler { onDismiss() }
+    Page("When did you watch it?", onBack = onDismiss, small = true) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp)) {
             Segmented(
                 Precision.entries, mode,
                 {
@@ -1437,11 +1431,11 @@ fun ClosingScreen(watchId: String) {
         if (headline == null || score == null) null
         else placing(Ladder.of(headline.id, Store.watches, Store.titles, except = w.id), score)
     }
-    val kind = if (t.kind == Kind.TV) "season" else "film"
+    val kind = if (t.kind == Kind.TV) "show" else "film"
     val dayLine = remember(watchId) {
         val day = if (w.dated) java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale.getDefault()).format(w.date) else Fmt.watched(w)
         // The same count as the Diary's year line, this watch included.
-        val n = w.year?.let { if (t.kind == Kind.TV) Store.seasonsThisYear(it) else Store.countThisYear(t.kind, it) } ?: 0
+        val n = w.year?.let { Store.countThisYear(t.kind, it) } ?: 0
         listOfNotNull(day, if (n > 0) "your ${ordinal(n)} $kind of ${w.year}" else null).joinToString("  ·  ")
     }
     val quote = remember(watchId) {

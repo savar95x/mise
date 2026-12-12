@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -53,14 +54,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Preview of the story card, what's on it, and where it goes. */
+/**
+ * Preview of the story card, what's on it, and where it goes. A full page over whatever screen you're on since 0.81
+ * (it was a bottom sheet; the owner finds sheets jittery): Back closes it.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
+fun StoryPage(t: Title, w: Watch, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val prefs = remember { ctx.getSharedPreferences("story", android.content.Context.MODE_PRIVATE) }
     var opt by remember {
         mutableStateOf(
@@ -80,14 +83,13 @@ fun StorySheet(t: Title, w: Watch, onDismiss: () -> Unit) {
         bmp = Story.render(ctx, t, w, opt)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-            Text("Share to your story", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(16.dp))
+    androidx.activity.compose.BackHandler { onDismiss() }
+    Page("Share to your story", onBack = onDismiss, small = true) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 24.dp)) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                modifier = Modifier.align(Alignment.CenterHorizontally).height(420.dp).aspectRatio(9f / 16f),
+                modifier = Modifier.align(Alignment.CenterHorizontally).height(460.dp).aspectRatio(9f / 16f),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     val b = bmp
