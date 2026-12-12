@@ -777,30 +777,28 @@ internal fun Modifier.hiddenWhile(hidden: Boolean): Modifier {
 }
 
 /**
- * A score (0.85, after 0.84's serif-and-cream was turned down): one coral pill everywhere a score is shown, the
- * number in ink in the body sans, medium, tabular figures; one decimal, "10" for a perfect score (see [Scores.text]).
- * Every pill is at least as wide as "8.8", so pills line up down a list. No pill when unrated. [large] for the watch
- * card. [onPoster]: a thin ink outline and a soft shadow, so it holds on a light poster.
+ * A score (0.86: lighter than 0.85's filled pill). In lists and cards a tonal pill: coral at 18 % behind the number
+ * in coral (the deeper coral on light), the body sans, medium, tabular figures, at the second line's size; 24 dp
+ * tall, at least as wide as "8.8" so pills line up down a list. [large] for the watch card. [onPoster]: a small
+ * solid coral pill with the number in ink and a very soft shadow, nothing more (no ring). One decimal, "10" for a
+ * perfect score (see [Scores.text]); no pill when unrated.
  */
 @Composable
 internal fun ScorePill(text: String, modifier: Modifier = Modifier, large: Boolean = false, onPoster: Boolean = false) {
     val shape = CircleShape
-    val base = if (onPoster) modifier.shadow(3.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f)) else modifier
-    val outlined = base.background(Brand.Coral, shape).let { if (onPoster) it.border(1.5.dp, Brand.Ink.copy(alpha = 0.7f), shape) else it }
-    Box(
-        outlined
-            .heightIn(min = if (large) 34.dp else 24.dp)
-            .widthIn(min = if (large) 56.dp else 40.dp)
-            .padding(horizontal = if (large) 12.dp else 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text,
-            style = (if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
-                .copy(fontFeatureSettings = "tnum", fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
-            color = Brand.Ink,
-            maxLines = 1,
-            softWrap = false,
-        )
+    val type = MaterialTheme.typography
+    val style = (if (large) type.labelLarge else type.labelMedium)
+        .copy(fontFeatureSettings = "tnum", fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+    val box = if (onPoster) {
+        modifier.shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
+            .background(Brand.Coral, shape)
+            .heightIn(min = 21.dp).widthIn(min = 34.dp).padding(horizontal = 7.dp)
+    } else {
+        modifier.background(Brand.Coral.copy(alpha = 0.18f), shape)
+            .heightIn(min = if (large) 30.dp else 24.dp).widthIn(min = if (large) 48.dp else 40.dp)
+            .padding(horizontal = if (large) 10.dp else 8.dp)
+    }
+    Box(box, contentAlignment = Alignment.Center) {
+        Text(text, style = style, color = if (onPoster) Brand.Ink else Accent.text, maxLines = 1, softWrap = false)
     }
 }

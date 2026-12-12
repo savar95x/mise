@@ -58,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.IntOffset
@@ -458,7 +459,7 @@ private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compo
 @Composable
 private fun WatchingTile(t: Title, w: Watch, since: String, modifier: Modifier) {
     val nav = LocalNav.current
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.Progress(w.id)) }) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).focusProperties { canFocus = false }.clickable { nav.open(Route.Progress(w.id)) }) {
         CellPoster(t, corner = 12.dp, badge = { Badge(Shows.progress(w).label) })
         Spacer(Modifier.height(6.dp))
         Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -532,7 +533,7 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
 /** A poster tile with its title and the year line under it. The ripple stays inside the rounded shape. */
 @Composable
 private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).focusProperties { canFocus = false }.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         CellPoster(t, corner = 12.dp, shared = "w:" + t.id, badge = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true) }) else null)
         Spacer(Modifier.height(6.dp))
         Text(

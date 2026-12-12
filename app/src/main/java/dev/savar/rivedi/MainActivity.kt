@@ -301,6 +301,10 @@ fun RivediRoot(
             storyReady = s
         }
         val layer: Any? = search ?: storyReady?.let { StoryLayer(it) } ?: nav.inviteFor?.let { InviteLayer(it) }
+        // When a layer closes (the search field had focus), focus mustn't land on whatever is under it (0.86: a poster
+        // tile showed a stuck grey state behind its caption).
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        LaunchedEffect(layer == null) { if (layer == null) focus.clearFocus(force = true) }
         Box(Modifier.fillMaxSize().hiddenWhile(layer != null)) {
         // Poster-to-page (0.50, Shared.kt): the stack sits in a SharedTransitionLayout, each page gets its scope.
         androidx.compose.animation.SharedTransitionLayout { CompositionLocalProvider(LocalShared provides this) {

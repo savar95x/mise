@@ -77,7 +77,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.85)
+## Screens today (0.86)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -87,9 +87,10 @@ ones that matter.
 setting were removed in 0.50, don't bring them back.** No hue on any surface (light: paper #FAF9F6, white cards, plain
 greys; dark: `Brand.Ink`, neutral greys), primary ink on light / cream on dark, no secondary or tertiary hues, errors
 in coral. Coral only through `Accent` (pins, small highlights, the score slider while editing; `Accent.text` is CoralDeep on
-light) and `Brand` (signature moments). **Scores are the coral `ScorePill` (0.85, Components.kt):** one component
-everywhere (ink number in the body sans, tabular; outlined and shadowed on posters). 0.84 tried the serif in cream
-and the owner reverted it: don't bring it back. Selected chips/segments use `chipColors()`/`segmentColors()`, the FAB `Accent.action`. Don't seed
+light) and `Brand` (signature moments). **Scores are the coral `ScorePill` (Components.kt):** one component
+everywhere; tonal in lists and cards (coral at 18 %, coral number), small solid coral with an ink number and a soft
+shadow on posters (0.86). 0.84 tried the serif in cream (reverted), 0.85 a filled pill with a dark ring on posters
+(too heavy): don't bring either back. Poster tiles aren't focusable (0.86: a focused tile kept a grey state layer). Selected chips/segments use `chipColors()`/`segmentColors()`, the FAB `Accent.action`. Don't seed
 a tonal scheme from coral again (0.47 tinted every surface). **Poster glow** (`Glow.kt`, 0.50): Palette colours stored
 on the title (`Title.glow`/`glowOf`, never bumps updatedAt, `Glow.sweep` at start), on scrolling pages it scrolls with the
 content and is gone within about a screen (no floor): `scrollingGlow` on the title page (LazyList), the ending page

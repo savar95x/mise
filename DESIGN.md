@@ -13,11 +13,12 @@ fixed. Check every change against them. If a change needs to break one, ask the 
    insight card's hot bar, lead dot, top word or key figure; the rest neutral). Coral is for: scores, the mic and
    recording view, waveforms, Rewind insight highlights, the tab underline, pins, the score slider while editing, and
    error text. Never on surfaces, bars or large areas.
-   **Scores are the coral pill (0.85; 0.84's serif-and-cream was tried and reverted):** `ScorePill`, one component
-   everywhere a score is shown: `Brand.Coral` filled pill, the number in ink in the body sans, medium, tabular
-   figures; min 40 × 24 dp so pills line up down a list (the Diary's fixed 44 dp slot, right-aligned); `large`
-   (56 × 34 dp, titleMedium) on the watch card. On posters (the Diary's Posters view, Tonight's seen titles) the same
-   pill 8 dp in from the corner with a 1.5 dp ink outline at 70 % and a soft 3 dp shadow, for light posters. One
+   **Scores are a coral pill (`ScorePill`; 0.84's serif-and-cream was tried and reverted, 0.85's filled pill was
+   too heavy):** in lists and cards a **tonal** pill, `Brand.Coral` at 18 % behind the number in coral (`Accent.text`,
+   CoralDeep on light), the body sans, medium, tabular, labelMedium (the second line's size), 24 dp tall, 8 dp side
+   padding, min 40 dp wide so pills line up (the Diary's fixed 44 dp slot, right-aligned); `large` (30 dp, labelLarge)
+   on the watch card. On posters (the Diary's Posters view, Tonight's seen titles) a small **solid** coral pill,
+   21 dp tall, ink number, 6–8 dp in from the top-right corner, with only a very soft 2 dp shadow (no ring). One
    decimal, "10" for a perfect score; no pill when unrated. The log's score rows and the ending page keep the plain
    coral number (they're the act of rating, not a row).
 3. **Serif means "you said this" or "this is the film"**, plus the big page titles. The bundled Newsreader

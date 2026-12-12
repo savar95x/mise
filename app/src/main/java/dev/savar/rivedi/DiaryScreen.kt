@@ -62,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -426,10 +427,11 @@ private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, 
     val v = scoreLine(w)
     val byRating = !byDate
     // Rounded like the poster on top, barely at the foot, with room under the last line so nothing is clipped.
-    Column(modifier.clip(RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)).clickable(onClick = onClick).padding(bottom = 6.dp)) {
+    // Never focusable (0.86): a focused tile kept a grey state layer behind its caption ("stuck pressed").
+    Column(modifier.clip(RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)).focusProperties { canFocus = false }.clickable(onClick = onClick).padding(bottom = 6.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             Poster(t, maxWidth, corner = 14.dp, showName = true, shared = "d:" + w.id)
-            if (v.isNotBlank()) ScorePill(v, Modifier.align(Alignment.TopEnd).padding(8.dp), onPoster = true)
+            if (v.isNotBlank()) ScorePill(v, Modifier.align(Alignment.TopEnd).padding(6.dp), onPoster = true)
         }
         Text(
             t.name + (if (t.kind == Kind.TV) Shows.part(w, t).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty() else "") +

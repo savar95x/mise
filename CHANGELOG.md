@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.86.0] - 2026-12-12
+- Lighter scores: in lists and cards a soft coral pill with the number in coral, at the size of the line under the
+  title. On posters a small solid coral pill with a faint shadow, no dark ring.
+- Fixed: the first tile in the Diary's Posters view could show a grey box behind its title and date, as if stuck
+  pressed.
+
 ## [0.85.0] - 2026-12-12
 - Scores are coral again, now as a filled pill with the number in ink: the same pill on Diary rows, the card at the
   top, the title page, Rewind and the year page, lined up down a list. No pill when unrated.
