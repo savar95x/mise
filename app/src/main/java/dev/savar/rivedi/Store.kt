@@ -240,6 +240,18 @@ object Store {
         changed()
     }
 
+    /**
+     * Once (0.90): films whose poster is a scaled thumbnail of an English Wikipedia file move to the file itself
+     * ([Wiki.original]), so the posters already in the journal sharpen too. Not an edit: updatedAt stays, like the
+     * glow (which follows the new poster), so nothing re-uploads; every phone does the same.
+     */
+    fun sharpenPosters() {
+        val next = titles.mapValues { (_, t) -> Wiki.original(t.poster).let { if (it == t.poster) t else t.copy(poster = it) } }
+        if (next.values.zip(titles.values).none { (a, b) -> a !== b }) return
+        titles = next
+        changed()
+    }
+
     /** A show's episodes per season (0.76, from TVmaze). Not an edit: updatedAt stays, like the glow. */
     fun setEpisodes(id: String, counts: List<Int>) {
         val t = titles[id] ?: return

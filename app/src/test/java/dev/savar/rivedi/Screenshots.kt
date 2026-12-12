@@ -232,7 +232,22 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h3200dp-xxhdpi")
     fun bigDiaryListBusy() {
-        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST)
+        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); busy()
+        shot("big_diary_list_busy_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
+    }
+
+    /** Posters by year (0.90) through the same busy month, year-only watches and undated ones. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h4000dp-xxhdpi")
+    fun bigDiaryPostersBusy() {
+        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.POSTERS); busy()
+        val films = Store.titles.values.filter { it.kind == Kind.MOVIE && !it.deleted }.drop(9).take(2)
+        films.forEachIndexed { i, t -> Store.saveWatch(Watch(id = "yearOnly$i", titleId = t.id, day = java.time.LocalDate.of(2025, 1, 1).toEpochDay(), precision = Precision.YEAR)) }
+        shot("big_diary_posters_busy_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
+    }
+
+    /** A busy month: 9 films (some with your words, some unrated), a show in full, one season of another, two undated. */
+    private fun busy() {
         val today = java.time.LocalDate.now()
         val films = Store.titles.values.filter { it.kind == Kind.MOVIE && !it.deleted }.take(9)
         val shows = Store.titles.values.filter { it.kind == Kind.TV && !it.deleted }.take(2)
@@ -247,7 +262,6 @@ class Screenshots {
         shows.getOrNull(0)?.let { Store.saveWatch(Watch(id = "busyS0", titleId = it.id, day = today.toEpochDay(), whole = true, scores = mapOf(h to 100))) }
         shows.getOrNull(1)?.let { Store.saveWatch(Watch(id = "busyS1", titleId = it.id, day = today.toEpochDay(), seasons = listOf(1), scores = mapOf(h to 85))) }
         films.take(2).forEachIndexed { i, t -> Store.saveWatch(Watch(id = "undated$i", titleId = t.id, day = 0, precision = Precision.UNKNOWN)) }
-        shot("big_diary_list_busy_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
     }
 
     /** A film finished two days ago without a score, for the card slot. */

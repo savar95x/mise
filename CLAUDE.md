@@ -77,7 +77,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.89)
+## Screens today (0.90)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -127,7 +127,11 @@ and offset per page (`LocalRouteKey`, `ListMemory`; popped pages forget) and re-
 laid out, so late rows (Rewind's insights) no longer leave it clamped lower. **Fast-scroll bubble:** labelled by the
 row under the thumb, and stops `FAB_CLEARANCE` above the bottom so it never covers the floating button.
 **Posters (0.81):** an eighth of memory for decoded posters, `PrefetchPosters` loads a screen ahead in poster grids,
-and a loading tile is plain (the title's name only when there's no poster to wait for).
+and a loading tile is plain (the title's name only when there's no poster to wait for). **Sharpness (0.90):** films
+ask for the English Wikipedia file itself, not a scaled thumbnail (`Wiki.original`: non-free posters are ~220–300 px
+by policy; Commons files and SVG thumbnails stay thumbnails, asked at 1000 px); `Store.sharpenPosters` moves the
+journal's old thumbnail URLs once at start (no updatedAt bump; the glow follows). Shows keep TVmaze's `original`.
+`Images.decode` subsamples, then scales once (bilinear, no sharpening) to the tile's width.
 **List manners (0.51, `ListManners` in Browse.kt)** for the Diary and Watchlist: a new sort/direction/view scrolls to
 the top; starting a search saves the position, clearing it restores it; Back with a search clears it first. Each tab
 has its own saved state (`tabSaved` in MainActivity), Rewind's insights are cached (`InsightsCache`) so the list is
@@ -192,8 +196,13 @@ date + tonal pill (memory; a memo plays from the corner), the quote in serif ita
 day muted (`whenOf`: "Fri 11" by date, "11 Dec 2026" by rating; 0.87 dropped dates and 0.88 tried your verdict there,
 both reverted), a show's TV mark and "· S3" inline (`titleSuffix`), the coral `ScorePill` in a fixed 44 dp slot (no
 pill when unrated). Films carry no kind mark; the Watchlist shows none at all (its Films | Shows switch says it). A
-saved `COMPACT` reads as List. **Posters** (0.89): two across like the Watchlist's (16/12 dp), nothing on the artwork,
-a slim caption under each (day left, tonal pill right), no title. Sorts: **Date watched** (months) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
+saved `COMPACT` reads as List. **Posters** (0.90): three across (`POSTER_HGAP` 8 / `POSTER_VGAP` 16 dp, the Watchlist's too: two across
+stretched Wikipedia's ~250 px posters), nothing on the artwork, a caption under each: the title (" · S3" for part of
+a show), then the date muted on the left and the tonal `ScorePill` on the right. By date the Posters view groups
+**by year** (`groupDiaryByYear`: "2026", "Sometime in 2026" right after it, …, "Earlier"; caption "11 Dec",
+`posterDate`), since one poster a month made a staircase of empty rows; the List keeps month headings and "Fri 11".
+By rating the posters are **one grid, no band headings** (caption "11 Dec 2026"; the scrollbar bubble still names the
+band). Sorts: **Date watched** (months; years in Posters) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
 
 **Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (0.76: films and hours of film, then
 seasons and hours of shows, the latter only where TVmaze counted the episodes), facts
@@ -213,7 +222,7 @@ sort and view (prefs `sort`/`layout` for films, `sort_tv`/`layout_tv` for shows)
 (`rememberSaveableStateHolder`, inside the tab's saved state); the placeholder ("Search 9 shows") and the search
 follow the selected segment. Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Posters**
-(`ListView.LARGE`, two across). Sorts: **Recently added** (month headings; tapping it again flips to Oldest added, 0.51), **Top rated** (IMDb only;
+(`ListView.LARGE`, three across since 0.90, the Diary's gaps). Sorts: **Recently added** (month headings; tapping it again flips to Oldest added, 0.51), **Top rated** (IMDb only;
 Metascore and Tomatoes fill in late and sort badly), **Release year** (decade headings; tapping it again flips
 newest/oldest). Both flips via `nextListSort`, arrows on the pills. Removed enum names read as the defaults. A **Tonight** button in the top bar opens Tonight.
 

@@ -111,12 +111,13 @@ internal fun nextListSort(current: ListSort, i: Int): ListSort = when {
 
 /**
  * How the watchlist is laid out (0.41: two views): a row with a small poster (List, the default: you haven't seen
- * these, so the poster helps you recall them), or posters two across. Names are saved: never rename one; LARGE is
+ * these, so the poster helps you recall them), or posters three across (0.90: two across stretched Wikipedia's
+ * ~250 px posters to twice their size). Names are saved: never rename one; LARGE is
  * shown as Posters, and a saved COMPACT or GRID reads as List.
  */
 enum class ListView(val label: String, val columns: Int, val icon: ImageVector) {
     LIST("List", 1, Icons.AutoMirrored.Rounded.ViewList),
-    LARGE("Posters", 2, Icons.Rounded.GridView),
+    LARGE("Posters", 3, Icons.Rounded.GridView),
 }
 
 /**
@@ -350,10 +351,10 @@ private fun BoxScope.WatchlistList(
     }
     val groups = remember(shown, sort) { sections(shown, sort) }
     val list = rememberKeptListState("watchlist-" + seg.name)
-    // Posters a screen ahead (0.81), at the grid's size: two across, 12 dp apart, 16 dp margins.
+    // Posters a screen ahead (0.81), at the grid's size: three across, as the Diary's (0.90).
     if (view == ListView.LARGE) {
         val ahead = remember(watching, groups) { watching.map { it.second } + groups.flatMap { it.second } }
-        PrefetchPosters(list, ahead, ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 44) / 2f).dp)
+        PrefetchPosters(list, ahead, posterCellWidth())
     }
     androidx.compose.runtime.DisposableEffect(list) {
         lists[seg] = list
@@ -411,7 +412,7 @@ private fun BoxScope.WatchlistList(
                     }
                 }
             } else {
-                ix.grid(watching, view.columns, { "watching:" + it.first.id }, gap = 16.dp, hgap = 12.dp) { (w, t), m -> WatchingTile(t, w, since(w), m) }
+                ix.grid(watching, view.columns, { "watching:" + it.first.id }, gap = POSTER_VGAP, hgap = POSTER_HGAP) { (w, t), m -> WatchingTile(t, w, since(w), m) }
             }
         }
         groups.forEach { (label, titles) ->
@@ -428,7 +429,7 @@ private fun BoxScope.WatchlistList(
                     }
                 }
             } else {
-                ix.grid(titles, view.columns, { it.id }, gap = 16.dp, hgap = 12.dp) { t, m -> WatchlistItem(t, view, m) }
+                ix.grid(titles, view.columns, { it.id }, gap = POSTER_VGAP, hgap = POSTER_HGAP) { t, m -> WatchlistItem(t, view, m) }
             }
         }
     }

@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.util.LruCache
+import kotlin.math.roundToInt
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -129,7 +130,13 @@ object Images {
         if (o.outWidth <= 0) return null
         var sample = 1
         while (o.outWidth / (sample * 2) >= px) sample *= 2
-        return BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        val b = BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        // Then to the tile's own width (0.90), filtered once from under twice the size, so the tile draws it about
+        // 1:1 instead of the GPU squeezing a bigger copy each frame. No sharpening. Smaller ones stay as they are.
+        if (px <= 0 || b.width <= px * 1.05f) return b
+        val s = Bitmap.createScaledBitmap(b, px, (b.height * px.toFloat() / b.width).roundToInt().coerceAtLeast(1), true)
+        if (s !== b) b.recycle()
+        return s
     }
 }
 

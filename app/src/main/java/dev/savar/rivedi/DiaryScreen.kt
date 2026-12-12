@@ -162,9 +162,15 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val headline = Store.settings.headline
     // The Diary is what you finished (0.76): shows in progress live in Watchlist → Shows (0.80).
     val done = shown.filter { !it.watching }
-    val groups = remember(done, sort, headline) {
-        if (sort == DiarySort.DATE) groupDiary(done) else groupByRating(done, headline?.id)
+    // Posters by date group by year (0.90: one poster a month made a staircase of empty rows); the List keeps months.
+    val groups = remember(done, sort, headline, view) {
+        when {
+            sort != DiarySort.DATE -> groupByRating(done, headline?.id)
+            view == DiaryView.POSTERS -> groupDiaryByYear(done)
+            else -> groupDiary(done)
+        }
     }
+
     // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73).
     val fab = rememberQuickBarState()
     DiaryBody(onLog, onPast, diary, done, searching, sort, view, groups, fab)
@@ -231,10 +237,10 @@ private fun DiaryBody(
         Page("Diary", serif = true, actions = { TabMenu(onPast) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberKeptListState("diary")
-                // Posters a screen ahead (0.81), at the grid's size: two across, 12 dp apart (0.89), 16 dp margins.
+                // Posters a screen ahead (0.81), at the grid's size: three across (0.90), 16 dp margins.
                 if (view == DiaryView.POSTERS) {
                     val ahead = remember(groups) { groups.flatMap { it.second }.mapNotNull { Store.title(it.titleId) } }
-                    PrefetchPosters(list, ahead, ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 44) / 2f).dp)
+                    PrefetchPosters(list, ahead, posterCellWidth())
                 }
                 val marks = remember { MarksRef() }
                 ListManners(list, "${sort.name}/${view.name}", DiaryPrefs.query) { DiaryPrefs.query = "" }
@@ -288,9 +294,24 @@ private fun DiaryBody(
                         if (diaryGroup(ix, label, mark, ws, view, byDate, first)) first = false
                     }
                     // In-progress shows live in Watchlist → Shows (0.80): the Diary is only what you finished.
-                    if (sort == DiarySort.DATE) {
+                    if (sort == DiarySort.DATE && view == DiaryView.POSTERS) {
+                        // Year headings say it all: the scrollbar's bubble reads "2026" too.
+                        groups.forEach { (label, ws) -> group(label, label, ws) }
+                    } else if (sort == DiarySort.DATE) {
                         groups.forEach { (label, ws) -> group(label, shortMark(label, ws), ws) }
+                    } else if (view == DiaryView.POSTERS) {
+                        // By rating, the posters are one grid, best first (0.90): band headings would break it into
+                        // half-empty rows. The scrollbar's bubble still names the band.
+                        val rows = groups.flatMap { (label, ws) -> ws.mapNotNull { w -> Store.title(w.titleId)?.let { Triple(it, w, label) } } }
+                        if (rows.isNotEmpty()) {
+                            ix.item("gridTop") { Spacer(Modifier.height(if (first) 20.dp else 12.dp)) }
+                            ix.grid(rows, 3, { "rated:" + it.second.id }, gap = POSTER_VGAP, hgap = POSTER_HGAP, mark = { it.third }) { (t, w), m ->
+                                val nav = LocalNav.current
+                                PosterCell(t, w, byDate = false, m) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
+                            }
+                        }
                     } else {
+
                         groups.forEach { (label, ws) -> group(label, label, ws, byDate = false) }
                     }
                 }
@@ -343,8 +364,8 @@ private fun diaryGroup(
     val start = if (view == DiaryView.POSTERS) GRID_INSET else CONTENT_INSET
     ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp, start = start) }
     when (view) {
-        // Two across, spaced as the Watchlist's Posters (0.89).
-        DiaryView.POSTERS -> ix.grid(rows, 2, { "$label:" + it.second.id }, gap = 16.dp, hgap = 12.dp) { (t, w), m ->
+        // Three across, the Watchlist's grid too (0.90: two across stretched Wikipedia's ~250 px posters).
+        DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = POSTER_VGAP, hgap = POSTER_HGAP) { (t, w), m ->
             val nav = LocalNav.current
             PosterCell(t, w, byDate, m) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
         }
@@ -413,6 +434,15 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
 
 private val DAY_IN_MONTH = java.time.format.DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
 private val FULL_DATE = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+private val DAY_MONTH = java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+
+/**
+ * When a poster's caption says you watched it (0.90): under a year heading the day and month ("11 Dec", the heading
+ * no longer gives the month); in the rating grid the full date, as [whenOf]. Empty under "Sometime in 2026" or
+ * "Earlier": the heading says it.
+ */
+internal fun posterDate(w: Watch, byDate: Boolean): String =
+    if (byDate && w.dated) DAY_MONTH.format(w.date) else whenOf(w, byDate).orEmpty()
 
 /**
  * When, for a Diary row or poster caption (0.89): the day the month heading doesn't say ("Fri 11") when sorted by
@@ -433,26 +463,51 @@ internal fun monthOf(w: Watch): String? = when {
 }
 
 /**
- * A poster on the wall (0.89): nothing on the artwork; under it a slim caption, the day ("Fri 11", or the full date
- * when sorted by rating) muted on the left and the tonal score pill on the right, the same pill as the List. No
- * title: the poster says it (a poster without artwork shows its title inside the tile). The caption keeps its height
- * when empty so rows line up.
+ * A poster on the wall (0.90): the artwork untouched (no badge on it), and under it the title (" · S3" for part of a
+ * show) over a line with the date on the left, muted, and the score as the List's tonal pill on the right.
+ * Never focusable (0.86): a focused tile kept a grey state layer behind its caption ("stuck pressed").
  */
 @Composable
 private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     val v = scoreLine(w)
-    val day = whenOf(w, byDate)
-    // Never focusable (0.86): a focused tile kept a grey state layer behind its caption ("stuck pressed").
+    val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
+    val title = t.name + (if (w.id in Store.rewatchIds()) " ↺" else "") + (part?.let { " · $it" } ?: "")
     Column(modifier.clip(RoundedCornerShape(12.dp)).focusProperties { canFocus = false }.clickable(onClick = onClick)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             Poster(t, maxWidth, corner = 12.dp, showName = true, shared = "d:" + w.id)
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp, start = 2.dp).height(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(day.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        // A fixed height, so captions with and without a pill line up across the row.
+        Row(Modifier.fillMaxWidth().height(26.dp).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                posterDate(w, byDate),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+                softWrap = false,
+                modifier = Modifier.weight(1f),
+            )
             if (v.isNotBlank()) ScorePill(v)
         }
     }
 }
+
+/** Poster grids in the Diary and the Watchlist (0.90): three across, the same gaps in both tabs. */
+internal val POSTER_HGAP = 8.dp
+internal val POSTER_VGAP = 16.dp
+
+/** A poster cell's width: the screen less the 16 dp margins and two gaps, over three. For prefetching at the right size. */
+@Composable
+internal fun posterCellWidth(): Dp =
+    ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 32.dp - POSTER_HGAP * 2) / 3f)
 
 /**
  * The diary as a ranking by your headline score, in bands (8.5 and up, 7.5 – 8.4, 6.5 – 7.4, below 6.5, unrated),
@@ -532,6 +587,29 @@ fun Empty(
             TextButton(onClick = onSecondary) { Text(secondary) }
         }
     }
+}
+
+/**
+ * The Posters view's sections by date (0.90), newest first: one per year for dated watches ("2026"); "Sometime in
+ * 2026" for year-only ones, right after that year; "Earlier" for undated ones, last.
+ */
+internal fun groupDiaryByYear(list: List<Watch>): List<Pair<String, List<Watch>>> {
+    data class Key(val year: Int, val exact: Boolean) // year MIN = unknown
+    return list.groupBy { w ->
+        when (w.precision) {
+            Precision.DAY -> Key(w.date.year, true)
+            Precision.YEAR -> Key(w.date.year, false)
+            Precision.UNKNOWN -> Key(Int.MIN_VALUE, false)
+        }
+    }.toList()
+        .sortedWith(compareByDescending<Pair<Key, List<Watch>>> { it.first.year }.thenByDescending { it.first.exact })
+        .map { (k, ws) ->
+            when {
+                k.year == Int.MIN_VALUE -> "Earlier"
+                !k.exact -> "Sometime in ${k.year}"
+                else -> k.year.toString()
+            } to ws.sortedWith(compareByDescending<Watch> { it.date }.thenByDescending { it.createdAt })
+        }
 }
 
 /**
