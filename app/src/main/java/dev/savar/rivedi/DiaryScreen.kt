@@ -231,10 +231,10 @@ private fun DiaryBody(
         Page("Diary", serif = true, actions = { TabMenu(onPast) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberKeptListState("diary")
-                // Posters a screen ahead (0.81), at the grid's size: three across, 12 dp apart, 16 dp margins.
+                // Posters a screen ahead (0.81), at the grid's size: three across, 8 dp apart (0.88), 16 dp margins.
                 if (view == DiaryView.POSTERS) {
                     val ahead = remember(groups) { groups.flatMap { it.second }.mapNotNull { Store.title(it.titleId) } }
-                    PrefetchPosters(list, ahead, ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 56) / 3f).dp)
+                    PrefetchPosters(list, ahead, ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 48) / 3f).dp)
                 }
                 val marks = remember { MarksRef() }
                 ListManners(list, "${sort.name}/${view.name}", DiaryPrefs.query) { DiaryPrefs.query = "" }
@@ -343,7 +343,7 @@ private fun diaryGroup(
     val start = if (view == DiaryView.POSTERS) GRID_INSET else CONTENT_INSET
     ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp, start = start) }
     when (view) {
-        DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 12.dp) { (t, w), m ->
+        DiaryView.POSTERS -> ix.grid(rows, 3, { "$label:" + it.second.id }, gap = 8.dp) { (t, w), m ->
             val nav = LocalNav.current
             PosterCell(t, w, byDate, m) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
         }
@@ -387,12 +387,15 @@ private const val TNUM = "tnum"
 private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
     val v = scoreLine(w)
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
-    // Poster · title · score (0.87): no date line, the title centred on the poster; the date lives on the title page.
+    // Poster · title + your verdict · score (0.88): the second line is your own words (why this score, else the first
+    // line of Thoughts); with neither, the title sits centred on the poster. No dates: the title page has the day.
+    val verdict = remember(w.why, w.thoughts) { verdictOf(w) }
     PosterRow(
         t, shape, onClick,
         shared = "d:" + w.id,
         title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
         titleLines = 1,
+        line = verdict?.let { v2 -> { Text(v2, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         titleSuffix = if (t.kind == Kind.TV) ({
             // A show: the TV mark inline after the title, and "· S3" muted for part of it.
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -429,20 +432,12 @@ private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, 
     val byRating = !byDate
     // Rounded like the poster on top, barely at the foot, with room under the last line so nothing is clipped.
     // Never focusable (0.86): a focused tile kept a grey state layer behind its caption ("stuck pressed").
-    Column(modifier.clip(RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)).focusProperties { canFocus = false }.clickable(onClick = onClick).padding(bottom = 6.dp)) {
+    // Just the poster and its score (0.88: no captions, a tight wall); a poster without artwork shows its title inside.
+    Box(modifier.clip(RoundedCornerShape(12.dp)).focusProperties { canFocus = false }.clickable(onClick = onClick)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            Poster(t, maxWidth, corner = 14.dp, showName = true, shared = "d:" + w.id)
+            Poster(t, maxWidth, corner = 12.dp, showName = true, shared = "d:" + w.id)
             if (v.isNotBlank()) ScorePill(v, Modifier.align(Alignment.TopEnd).padding(6.dp), onPoster = true)
         }
-        Text(
-            t.name + (if (t.kind == Kind.TV) Shows.part(w, t).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty() else "") +
-                if (w.id in Store.rewatchIds()) " ↺" else "",
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        // No date caption (0.87): the month heading groups them, the title page has the day.
     }
 }
 

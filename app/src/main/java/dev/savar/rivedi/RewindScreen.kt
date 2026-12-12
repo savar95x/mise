@@ -141,8 +141,9 @@ fun RewindScreen(onPast: () -> Unit) {
                         Box(Modifier.padding(bottom = if (i == day.watches.lastIndex) 0.dp else 8.dp)) {
                             MemoryCard(t, onClick = { nav.open(Route.TitlePage(t.id)) }) {
                                 Text(Rewind.yearsAgo(w, today), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                MemoryTitle(t.name, lines = 1)
-                                Store.settings.headlineOf(w)?.let { ScorePill(Scores.text(it), Modifier.padding(top = 8.dp)) }
+                                MemoryTitle(t.name)
+                                memoryLine(t, w)?.let { MemoryVerdict(it) }
+                                Store.settings.headlineOf(w)?.let { ScorePill(Scores.text(it), Modifier.padding(top = 10.dp)) }
                             }
                         }
                     }
