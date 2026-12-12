@@ -59,15 +59,15 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   20/28 sp, Thoughts and transcripts at 17/26 sp.
 
 ## One inset (0.77), two rules for headings (0.78)
-- **Lists (Compact, List) → `CONTENT_INSET`; poster grids → flush with the first poster column (`GRID_INSET`, a 2 dp
+- **Lists (the Diary's and the Watchlist's List) → `CONTENT_INSET`; poster grids → flush with the first poster column (`GRID_INSET`, a 2 dp
   optical nudge for the label's side bearing).** A heading sits over what it heads: in a list, the text inside the
   cards; in a grid, the posters' edge. So the Diary's Posters view (headings and the Watching shelf) and the
   Watchlist's Posters view use `GRID_INSET`; everything below uses `CONTENT_INSET`.
 - **`CONTENT_INSET` = 20 dp** (Components.kt), measured from the card or grid's left edge: every section heading and
-  inline line in lists starts there. Diary month and rating headings (Compact), the year line, the Watching group
-  (Compact), Watchlist groups ("Pinned", "This month", decades; List), the Films | Shows pill (both views), Tonight's
+  inline line in lists starts there. Diary month and rating headings (List), the year line, the Watching group
+  (List), Watchlist groups ("Pinned", "This month", decades; List), the Films | Shows pill (both views), Tonight's
   "Mood", Rewind's headings, Lines, the year page, Group titles (Settings), the title page's "Your watches"
-  (16 dp page margin + the inset), result lines. Content lines up with it too: the Diary's Compact dates and the
+  (16 dp page margin + the inset), result lines. Content lines up with it too: the Diary's List dates and the
   Watchlist's row posters start at the inset; poster grids stay flush with the card edge. Switching tabs or views
   never moves a heading sideways.
 
@@ -93,11 +93,16 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Title page actions (0.81):** Log again (or Log a watch) is the one full-width button; under it one row of small
   icon-and-label buttons (44 dp circles, labelMedium): Story, Start / "S2 · E5" (shows; hidden once finished unless
   you're watching it again), Watchlist, Trailer, Streaming.
+- **Diary List row (0.82, the default view; Compact is gone):** date column at the optical inset (day over weekday,
+  "–" when unknown), 16 dp, the 52 dp poster with 12 dp corners (as the Watchlist row), 16 dp, the title (titleMedium,
+  one line) over a muted line (director · runtime; shows: the TV mark and "S3" for part of a show), the score in coral
+  in the fixed tabular slot, 20 dp from the right edge ("10" for a perfect score). Rows 12 dp top and bottom, grouped
+  with `groupShape`, 2 dp apart, headings at `CONTENT_INSET`. Views: List and Posters only.
 - **Card slot text (0.79):** the title alone on line 1 (two lines before an ellipsis), then when and what on line 2:
   "2 days ago · Still with you?", "Yesterday · No score yet". The meaning is never what gets cut off.
 - **Progress page:** a page with the small serif bar; the poster and "Season 2" in the serif, a big filled
   "+1 episode" (64 dp tall), the steppers as one Group, Finished season tonal, Stop watching a quiet text button.
-- Show rows in the Diary: "Arcane · Season 2" (the season muted) with the small TV mark, same Compact geometry.
+- Show rows in the Diary: "Arcane" with the small TV mark, "S2" muted after it only for part of a show (0.80, 0.82).
 
 ## Settings
 - Same rules as every page: serif title, grouped pills, grey-caps headers, no coral; switches on are cream (dark) or

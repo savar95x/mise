@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.82.0] - 2026-12-12
+- Diary: a new List view, now the default, replaces Compact. Each row keeps the date on the left and the score on
+  the right, and adds the poster and a second line: the director and length for a film, the TV mark (and "S3" for
+  part of a show) for a show. If you had Compact on, you're on List now.
+- Lengths on the hour read "3h", not "3h 0m".
+
 ## [0.81.1] - 2026-12-12
 - "What did you watch?", "Add to watchlist", the story card and Share with friends no longer open as a narrow strip
   that widens across the screen (and shrink the same way when closing): they fade in at full size.

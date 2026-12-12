@@ -37,7 +37,7 @@ object Fmt {
     fun month(d: LocalDate, today: LocalDate = LocalDate.now()): String =
         DateTimeFormatter.ofPattern(if (d.year == today.year) "MMMM" else "MMMM yyyy", Locale.getDefault()).format(d)
 
-    fun runtime(min: Int?): String? = min?.takeIf { it > 0 }?.let { if (it < 60) "${it}m" else "${it / 60}h ${it % 60}m" }
+    fun runtime(min: Int?): String? = min?.takeIf { it > 0 }?.let { if (it < 60) "${it}m" else if (it % 60 == 0) "${it / 60}h" else "${it / 60}h ${it % 60}m" }
 
     fun duration(ms: Long): String {
         val s = (ms / 1000).toInt()

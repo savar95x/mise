@@ -174,7 +174,7 @@ class Screenshots {
 
     @Test fun diaryCompact() {
         Fixtures.seed()
-        DiaryPrefs.reset(); DiaryPrefs.set(ctx, view = DiaryView.COMPACT)
+        DiaryPrefs.reset(); DiaryPrefs.set(ctx, view = DiaryView.LIST)
         shot("diary_compact_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
         DiaryPrefs.reset()
     }
@@ -207,14 +207,14 @@ class Screenshots {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryCompact() { big(); DiaryPrefs.set(ctx, view = DiaryView.COMPACT); shot("big_diary_compact_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryCompact() { big(); DiaryPrefs.set(ctx, view = DiaryView.LIST); shot("big_diary_list_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
     /** The top of the Diary with the card slot and Watching (0.79): even gaps from the search bar down. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
     fun bigDiaryCardCompact() {
-        big(); pending(); DiaryPrefs.set(ctx, view = DiaryView.COMPACT)
-        shot("big_diary_card_compact_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
+        big(); pending(); DiaryPrefs.set(ctx, view = DiaryView.LIST)
+        shot("big_diary_card_list_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
     }
 
     @Test
@@ -222,6 +222,28 @@ class Screenshots {
     fun bigDiaryCardPosters() {
         big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.POSTERS)
         shot("big_diary_card_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
+    }
+
+    /**
+     * The List view (0.82) through a busy month (10+ entries, some unrated, a show in full and one season of another),
+     * a sparse one, and watches with no date, beside the Watchlist's List.
+     */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h3200dp-xxhdpi")
+    fun bigDiaryListBusy() {
+        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST)
+        val today = java.time.LocalDate.now()
+        val films = Store.titles.values.filter { it.kind == Kind.MOVIE && !it.deleted }.take(9)
+        val shows = Store.titles.values.filter { it.kind == Kind.TV && !it.deleted }.take(2)
+        val h = Store.settings.headline?.id ?: "overall"
+        films.forEachIndexed { i, t ->
+            val day = today.withDayOfMonth(1).plusDays((i % 9).toLong()).coerceAtMost(today).toEpochDay()
+            Store.saveWatch(Watch(id = "busy$i", titleId = t.id, day = day, scores = if (i % 3 == 2) emptyMap() else mapOf(h to 60 + i * 4)))
+        }
+        shows.getOrNull(0)?.let { Store.saveWatch(Watch(id = "busyS0", titleId = it.id, day = today.toEpochDay(), whole = true, scores = mapOf(h to 100))) }
+        shows.getOrNull(1)?.let { Store.saveWatch(Watch(id = "busyS1", titleId = it.id, day = today.toEpochDay(), seasons = listOf(1), scores = mapOf(h to 85))) }
+        films.take(2).forEachIndexed { i, t -> Store.saveWatch(Watch(id = "undated$i", titleId = t.id, day = 0, precision = Precision.UNKNOWN)) }
+        shot("big_diary_list_busy_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
     }
 
     /** A film finished two days ago without a score, for the card slot. */
@@ -232,7 +254,7 @@ class Screenshots {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryCompactRating() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.COMPACT); shot("big_diary_compact_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryCompactRating() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST); shot("big_diary_list_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
@@ -483,7 +505,7 @@ class Screenshots {
     }
 
     @Test
-    fun bigDiaryCompactRatingLight() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.COMPACT); shot("big_diary_compact_rating_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryCompactRatingLight() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST); shot("big_diary_list_rating_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")

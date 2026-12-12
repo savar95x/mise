@@ -86,10 +86,11 @@ enum class DiarySort(val label: String, val short: String) { DATE("Date watched"
 /**
  * Diary layouts (two since 0.41, the owner's rule: at most two views per screen): a dense list like a paper diary,
  * or a wall of posters. You remember what you watched, so text is the default. Names are saved in prefs: never
- * rename one; a saved LIST (0.14–0.40) reads as Compact.
+ * rename one; a saved COMPACT (0.41–0.81) reads as List.
  */
 enum class DiaryView(val label: String, val icon: ImageVector) {
-    COMPACT("Compact", Icons.Rounded.ViewHeadline),
+    // 0.82: List replaced Compact (a wall of identical slabs once a month filled up). A saved "COMPACT" reads as List.
+    LIST("List", Icons.AutoMirrored.Rounded.ViewList),
     POSTERS("Posters", Icons.Rounded.Apps),
 }
 
@@ -99,7 +100,7 @@ object DiaryPrefs {
     var picks by mutableStateOf<Picks>(emptyMap())
     var sort by mutableStateOf(DiarySort.DATE)
         private set
-    var view by mutableStateOf(DiaryView.COMPACT)
+    var view by mutableStateOf(DiaryView.LIST)
         private set
     private var loaded = false
 
@@ -108,7 +109,7 @@ object DiaryPrefs {
         loaded = true
         val p = ctx.getSharedPreferences("diary", Context.MODE_PRIVATE)
         sort = DiarySort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: DiarySort.DATE
-        view = DiaryView.entries.firstOrNull { it.name == p.getString("view", null) } ?: DiaryView.COMPACT
+        view = DiaryView.entries.firstOrNull { it.name == p.getString("view", null) } ?: DiaryView.LIST
     }
 
     fun set(ctx: Context, sort: DiarySort = this.sort, view: DiaryView = this.view) {
@@ -119,7 +120,7 @@ object DiaryPrefs {
     }
 
     /** For screenshots and tests. */
-    internal fun reset() { query = ""; picks = emptyMap(); sort = DiarySort.DATE; view = DiaryView.COMPACT; loaded = true }
+    internal fun reset() { query = ""; picks = emptyMap(); sort = DiarySort.DATE; view = DiaryView.LIST; loaded = true }
 }
 
 /** What a watch can be filtered by, worked out once per change to the diary. */
@@ -336,7 +337,7 @@ private fun diaryGroup(
 ): Boolean {
     val rows = list.mapNotNull { w -> Store.title(w.titleId)?.let { it to w } }
     if (rows.isEmpty()) return false
-    // Compact headings start at CONTENT_INSET, in line with the dates (0.77); poster grids' are flush with the first
+    // List headings start at CONTENT_INSET, in line with the dates (0.77); poster grids' are flush with the first
     // poster column (0.78).
     val start = if (view == DiaryView.POSTERS) GRID_INSET else CONTENT_INSET
     ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp, start = start) }
@@ -345,14 +346,14 @@ private fun diaryGroup(
             val nav = LocalNav.current
             PosterCell(t, w, byDate, m) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
         }
-        DiaryView.COMPACT -> rows.forEachIndexed { i, (t, w) ->
+        DiaryView.LIST -> rows.forEachIndexed { i, (t, w) ->
             ix.item("$label:" + w.id) {
                 val nav = LocalNav.current
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = groupShape(i, rows.size),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = if (i == rows.lastIndex) 0.dp else 2.dp),
-                ) { CompactRow(t, w, byDate) { nav.open(Route.TitlePage(t.id)) } }
+                    modifier = Modifier.fillMaxWidth().padding(bottom = if (i == rows.lastIndex) 0.dp else ListGap),
+                ) { ListRow(t, w, byDate) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) } }
             }
         }
     }
@@ -418,13 +419,15 @@ private fun dateColumn(
 private const val TNUM = "tnum"
 
 /**
- * A paper-diary line: the day on the left, the title, the score on the right. Optically symmetric (0.70): the widest
- * date text starts 20 dp from the card's left edge and the score ends 20 dp from its right edge; the day and weekday
- * are centred in a column measured to fit them, 16 dp to the title, the score right-aligned in a fixed slot with
- * tabular figures. A row is 64 dp at the default font size.
+ * The Diary's List row (0.82, the default; it replaced Compact): the date column on the left (day over weekday, a
+ * muted dash when unknown; the score, by rating), then a small poster and two lines (the title; director · runtime
+ * for a film, the TV mark and "S3" for part of a show), and the score on the right in its fixed slot. The date and
+ * the score are what set it apart from the Watchlist's row, which it otherwise matches (poster, height, grouping).
+ * Optically symmetric as Compact was (0.70): the widest date text starts 20 dp from the card's left edge and the
+ * score ends 20 dp from its right edge, the score right-aligned in a fixed slot with tabular figures.
  */
-@Composable
-private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit) {
+@androidx.compose.runtime.Composable
+private fun ListRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit) {
     // Sorted by rating, the score leads (0.34: the owner found a full date in the block messy there): the score in
     // the block on the left, where the day is when sorted by date, and the month it was watched, quiet, on the right.
     val byRating = !byDate
@@ -436,7 +439,7 @@ private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit)
     val scoreStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM, fontWeight = FontWeight.SemiBold)
     val column = dateColumn(byRating, dayStyle, weekdayStyle, scoreStyle)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = ROW_INSET, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = ROW_INSET, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The date column: the day over its weekday (or the score, by rating), or a muted dash for an unknown or
@@ -468,22 +471,31 @@ private fun CompactRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit)
             }
         }
         Spacer(Modifier.width(16.dp))
-        // A show is the show (0.80): its title and the TV mark, plus "· S3" only when the entry covers part of it.
-        val season = if (t.kind == Kind.TV) Shows.part(w, t) else ""
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+        // The Watchlist row's poster: 52 dp, 12 dp corners, the same plain tile while it loads.
+        Poster(t, 52.dp, corner = 12.dp, showName = false, shared = "d:" + w.id)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
             Text(
                 t.name + if ((w.id in Store.rewatchIds())) " ↺" else "",
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
             )
+            Spacer(Modifier.height(4.dp))
+            // A film: who made it and how long. A show is the show (0.80): the TV mark, plus "S3" only for part of it.
+            val muted = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant)
             if (t.kind == Kind.TV) {
-                if (season.isNotBlank()) {
-                    Text(" · $season", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Tv, "Show", tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                    Shows.part(w, t).takeIf { it.isNotBlank() }?.let {
+                        Spacer(Modifier.width(6.dp))
+                        Text(it, style = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                Spacer(Modifier.width(6.dp))
-                Icon(Icons.Rounded.Tv, "Show", tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+            } else {
+                val line = listOfNotNull(t.credit.takeIf { it.isNotBlank() }, Fmt.runtime(t.runtime)).joinToString(" · ")
+                    .ifBlank { t.year?.toString().orEmpty() }
+                if (line.isNotBlank()) Text(line, style = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(12.dp))
