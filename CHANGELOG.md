@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.84.0] - 2026-12-12
+- Scores are in the serif and cream instead of coral, everywhere: Diary rows, the card at the top, the title page,
+  Rewind, the year page, the log and the ending page. On posters they sit on a small dark pill.
+- Coral is now only for the mic and recording, waveforms, insight highlights, the tab underline, pins and the score
+  slider while you set it.
+- No film icon on rows: the Diary shows the TV mark on shows only, and the Watchlist shows no kind icon at all.
+
 ## [0.83.0] - 2026-12-12
 - Diary List rows are now the Watchlist's row: poster, title, a short line and the score. The date column is gone;
   the short line says the day ("Fri 11", with " · S3" for part of a show), or the full date when sorted by rating.

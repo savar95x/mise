@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -199,7 +200,7 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
                         if (memo != null) {
                             MemoPill(memo)
                         } else {
-                            Store.settings.headlineOf(spot.w)?.let { Text(Scores.text(it), style = MaterialTheme.typography.labelLarge, color = Accent.text) }
+                            Store.settings.headlineOf(spot.w)?.let { Text(Scores.text(it), style = scoreStyle(15.sp)) }
                         }
                     }
                     is Spot.KeptLine -> {

@@ -541,7 +541,7 @@ private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClic
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        YearLine(t, Modifier.padding(top = 2.dp, bottom = 4.dp))
+        YearLine(t, Modifier.padding(top = 2.dp, bottom = 4.dp), mark = false)
     }
 }
 
@@ -555,7 +555,7 @@ private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClic
         t, shape, onClick, onLongClick = onLongClick,
         shared = "w:" + t.id,
         title = t.name,
-        line = { YearLine(t, extra = if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else null) },
+        line = { YearLine(t, extra = if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else null, mark = false) },
         trailing = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true) }) else null,
     )
 }

@@ -396,13 +396,14 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
         shared = "d:" + w.id,
         title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
         titleLines = 1,
-        line = { MarkLine(t.kind, listOfNotNull(day, part).joinToString(" · ")) },
+        // The TV mark on shows only (0.84): films are the default, the day says enough.
+        line = { MarkLine(t.kind, listOfNotNull(day, part).joinToString(" · "), filmMark = false) },
         trailing = {
             // A fixed slot, kept even when unrated, so every score ends in the same place.
+            // The serif in cream, a step under the title (0.84: coral looked cheap here).
             Text(
                 v,
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM),
-                color = Accent.text,
+                style = scoreStyle(15.sp),
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 softWrap = false,
@@ -436,7 +437,7 @@ private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, 
     Column(modifier.clip(RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)).clickable(onClick = onClick).padding(bottom = 6.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             Poster(t, maxWidth, corner = 14.dp, showName = true, shared = "d:" + w.id)
-            if (v.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { Badge(v, accent = true) }
+            if (v.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { ScoreBadge(v) }
         }
         Text(
             t.name + (if (t.kind == Kind.TV) Shows.part(w, t).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty() else "") +
@@ -494,9 +495,9 @@ fun DiaryRow(t: Title, w: Watch, byDate: Boolean = true, shape: androidx.compose
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // The headline score, in the accent: "7.1".
+            // The headline score, in the serif and cream (0.84): "7.1".
             val verdict = scoreLine(w)
-            if (verdict.isNotBlank()) Text(verdict, style = MaterialTheme.typography.labelLarge, color = Accent.text)
+            if (verdict.isNotBlank()) Text(verdict, style = scoreStyle(15.sp))
         }
         if (w.memos.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))

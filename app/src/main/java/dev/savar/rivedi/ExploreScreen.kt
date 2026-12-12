@@ -112,6 +112,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -542,12 +543,8 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                                 else nav.open(Route.TitlePage(f.title.id, from = "t:$page"))
                             },
                         )
-                        // Seen titles wear your score, in coral (0.47).
-                        if (f.seen && f.score != null) {
-                            Box(
-                                Modifier.align(Alignment.TopEnd).padding(10.dp).clip(CircleShape).background(Brand.Coral).padding(horizontal = 10.dp, vertical = 4.dp),
-                            ) { Text(Scores.text(f.score), style = MaterialTheme.typography.labelLarge, color = Brand.Ink) }
-                        }
+                        // Seen titles wear your score (0.47), on the dark see-through pill since 0.84, not coral.
+                        if (f.seen && f.score != null) ScoreBadge(Scores.text(f.score), Modifier.align(Alignment.TopEnd).padding(10.dp))
                     }
                 }
             }
@@ -571,8 +568,7 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                         Text(
                             listOfNotNull("Seen", f.score?.let(Scores::text), f.last?.takeIf { it.precision != Precision.UNKNOWN }?.let { "last watched " + lastWatched(it) }).joinToString(" · "),
                             style = MaterialTheme.typography.labelLarge,
-                            // Coral text needs the deeper coral on the light scheme's off-white to stay readable.
-                            color = if (isAppDark()) Brand.Coral else Brand.CoralDeep,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, // scores aren't coral (0.84)
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             modifier = Modifier.padding(top = 4.dp),

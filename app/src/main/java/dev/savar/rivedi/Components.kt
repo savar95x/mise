@@ -773,3 +773,28 @@ internal fun Modifier.hiddenWhile(hidden: Boolean): Modifier {
     return this.graphicsLayer { alpha = a }
 }
 
+/**
+ * How a score looks (0.84, "serif = you said this"): the bundled serif, upright, lining and tabular figures, in cream
+ * (`onSurface`), never coral. Every score on screen goes through this and [Scores.text].
+ */
+@Composable
+internal fun scoreStyle(size: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.text.TextStyle =
+    androidx.compose.ui.text.TextStyle(
+        fontFamily = QuoteFont,
+        fontSize = size,
+        lineHeight = size * 1.25f,
+        fontFeatureSettings = "lnum, tnum",
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+
+/** A score on a poster (0.84): a small dark see-through pill with the cream serif number. No coral circles. */
+@Composable
+internal fun ScoreBadge(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 8.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = scoreStyle(14.sp).copy(color = Brand.Cream), maxLines = 1, softWrap = false)
+    }
+}
+

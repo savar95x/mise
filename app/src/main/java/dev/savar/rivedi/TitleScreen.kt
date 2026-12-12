@@ -698,9 +698,8 @@ fun WatchCard(
                             }
                             Text(
                                 w.scores[head.id]?.let(Scores::text).orEmpty(),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Accent.text,
+                                // The serif in cream (0.84), the watch card's one big number.
+                                style = scoreStyle(32.sp),
                             )
                             if (rest.isNotEmpty()) {
                                 val turn by animateFloatAsState(if (all) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "chevron")
@@ -754,7 +753,7 @@ fun WatchCard(
                         Row {
                             row.forEach { id ->
                                 Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(w.scores[id]?.let(Scores::text).orEmpty(), style = MaterialTheme.typography.titleLarge)
+                                    Text(w.scores[id]?.let(Scores::text).orEmpty(), style = scoreStyle(22.sp))
                                     Text(st.axisLabel(id), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }

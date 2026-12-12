@@ -114,6 +114,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -873,7 +874,7 @@ private fun ScoreRow(
         ) {
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             if (value != null) {
-                Text(Scores.text(value), style = MaterialTheme.typography.titleMedium, color = Accent.text)
+                Text(Scores.text(value), style = scoreStyle(18.sp))
             } else {
                 Text("Tap to rate", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
@@ -1475,7 +1476,7 @@ fun ClosingScreen(watchId: String) {
                 }
                 if (score != null) FadeUp(step++) {
                     Column(Modifier.padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(Scores.text(score), style = MaterialTheme.typography.displayMedium, color = Accent.text)
+                        Text(Scores.text(score), style = scoreStyle(48.sp))
                         placed?.let {
                             Text(
                                 it,

@@ -549,11 +549,14 @@ internal fun <T> LazyListScope.gridRows(
 
 /** A small film or TV mark and the year (or a show's run): the same line for both kinds. */
 @Composable
-internal fun YearLine(t: Title, modifier: Modifier = Modifier, extra: String? = null) {
+internal fun YearLine(t: Title, modifier: Modifier = Modifier, extra: String? = null, mark: Boolean = true) {
     val c = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (t.kind == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.Movie, t.kind.label, tint = c, modifier = Modifier.size(12.dp))
-        Spacer(Modifier.width(4.dp))
+        // No mark in the Watchlist (0.84): its Films | Shows switch already says which.
+        if (mark) {
+            Icon(if (t.kind == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.Movie, t.kind.label, tint = c, modifier = Modifier.size(12.dp))
+            Spacer(Modifier.width(4.dp))
+        }
         Text(
             listOfNotNull(Fmt.years(t, short = true), extra).joinToString(" · ").ifBlank { t.kind.label },
             style = MaterialTheme.typography.bodySmall,
@@ -566,12 +569,13 @@ internal fun YearLine(t: Title, modifier: Modifier = Modifier, extra: String? = 
 
 /** A film/TV mark and a short muted text, as on [YearLine] (0.83: the Diary's List row). Just the mark when blank. */
 @Composable
-internal fun MarkLine(kind: Kind, text: String, modifier: Modifier = Modifier) {
+internal fun MarkLine(kind: Kind, text: String, modifier: Modifier = Modifier, filmMark: Boolean = true) {
     val c = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (kind == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.Movie, kind.label, tint = c, modifier = Modifier.size(12.dp))
+        val mark = kind == Kind.TV || filmMark
+        if (mark) Icon(if (kind == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.Movie, kind.label, tint = c, modifier = Modifier.size(12.dp))
         if (text.isNotBlank()) {
-            Spacer(Modifier.width(4.dp))
+            if (mark) Spacer(Modifier.width(4.dp))
             Text(text, style = MaterialTheme.typography.bodySmall, color = c, maxLines = 1, softWrap = false)
         }
     }
