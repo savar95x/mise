@@ -564,6 +564,51 @@ internal fun YearLine(t: Title, modifier: Modifier = Modifier, extra: String? = 
     }
 }
 
+/** A film/TV mark and a short muted text, as on [YearLine] (0.83: the Diary's List row). Just the mark when blank. */
+@Composable
+internal fun MarkLine(kind: Kind, text: String, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (kind == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.Movie, kind.label, tint = c, modifier = Modifier.size(12.dp))
+        if (text.isNotBlank()) {
+            Spacer(Modifier.width(4.dp))
+            Text(text, style = MaterialTheme.typography.bodySmall, color = c, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/**
+ * The one list row with a poster (0.83), for the Watchlist's List and the Diary's: the poster at [CONTENT_INSET]
+ * (52 dp, 12 dp corners), 16 dp, the title over a short muted line, and anything on the right ([trailing]: the pin,
+ * the score). One component so the two lists stay one family.
+ */
+@Composable
+internal fun PosterRow(
+    t: Title,
+    shape: androidx.compose.ui.graphics.Shape,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    shared: String? = null,
+    title: String = t.name,
+    titleLines: Int = 2,
+    line: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Pill(onClick = onClick, shape = shape, onLongClick = onLongClick, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
+        Poster(t, 52.dp, corner = 12.dp, showName = false, shared = shared)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            line()
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
+        }
+    }
+}
+
 /** A poster that fills its cell, with an optional badge in the corner. */
 @Composable
 internal fun CellPoster(t: Title, corner: androidx.compose.ui.unit.Dp = 12.dp, shared: String? = null, badge: (@Composable () -> Unit)? = null) {

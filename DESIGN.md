@@ -93,11 +93,12 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Title page actions (0.81):** Log again (or Log a watch) is the one full-width button; under it one row of small
   icon-and-label buttons (44 dp circles, labelMedium): Story, Start / "S2 · E5" (shows; hidden once finished unless
   you're watching it again), Watchlist, Trailer, Streaming.
-- **Diary List row (0.82, the default view; Compact is gone):** date column at the optical inset (day over weekday,
-  "–" when unknown), 16 dp, the 52 dp poster with 12 dp corners (as the Watchlist row), 16 dp, the title (titleMedium,
-  one line) over a muted line (director · runtime; shows: the TV mark and "S3" for part of a show), the score in coral
-  in the fixed tabular slot, 20 dp from the right edge ("10" for a perfect score). Rows 12 dp top and bottom, grouped
-  with `groupShape`, 2 dp apart, headings at `CONTENT_INSET`. Views: List and Posters only.
+- **Diary List row (0.83, the default view):** exactly the Watchlist's List row (`PosterRow`): 52 dp poster with 12 dp
+  corners at `CONTENT_INSET`, 16 dp, the title (titleMedium, one line) over a short muted bodySmall line with the
+  12 dp film/TV mark ("Fri 11", "Fri 11 · S3"; by rating "11 Dec 2026"; the mark alone for unknown dates), and the
+  score in coral in a fixed 36 dp tabular slot on the right ("10" for a perfect score; empty when unrated). Rows
+  12 dp top and bottom, grouped with `groupShape`, 2 dp apart, headings at `CONTENT_INSET`. No date column, no
+  director or runtime. Views: List and Posters only.
 - **Card slot text (0.79):** the title alone on line 1 (two lines before an ellipsis), then when and what on line 2:
   "2 days ago · Still with you?", "Yesterday · No score yet". The meaning is never what gets cut off.
 - **Progress page:** a page with the small serif bar; the poster and "Season 2" in the serif, a big filled

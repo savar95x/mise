@@ -349,11 +349,9 @@ private fun diaryGroup(
         DiaryView.LIST -> rows.forEachIndexed { i, (t, w) ->
             ix.item("$label:" + w.id) {
                 val nav = LocalNav.current
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = groupShape(i, rows.size),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = if (i == rows.lastIndex) 0.dp else ListGap),
-                ) { ListRow(t, w, byDate) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) } }
+                Box(Modifier.padding(bottom = if (i == rows.lastIndex) 0.dp else ListGap)) {
+                    ListRow(t, w, byDate, groupShape(i, rows.size)) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
+                }
             }
         }
     }
@@ -372,150 +370,50 @@ private fun GroupHeading(label: String, top: Dp = 20.dp, start: Dp = 16.dp) {
 @Composable
 private fun scoreLine(w: Watch): String = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
 
-/**
- * The Compact row's geometry (0.69, 0.70): the same *visible* inset on both sides, a date column exactly as wide as
- * its widest text (measured, see [dateColumn]), a fixed score slot.
- */
-private val ROW_INSET = CONTENT_INSET
+/** The score slot on the right of a Diary List row: fixed, so every score ends in the same place. */
 private val SCORE_SLOT = 36.dp
-
-/** Measured widths, per style, density, font scale and locale; worked out once, not per row. */
-private val columnCache = HashMap<List<Any>, Dp>()
-
-/**
- * The date column's width (0.70): the widest text it can hold at the current font and size, so that text's left
- * edge sits at [ROW_INSET], matching the score's right edge on the other side. By date: the widest weekday ("Wed")
- * or day number ("30"); by rating: a three-character score ("8.8") or the dash. 0.69's fixed 40 dp left ~10 dp of air
- * inside the column, so the dates looked ~30 dp in against the score's 20.
- */
-@Composable
-private fun dateColumn(
-    byRating: Boolean,
-    day: androidx.compose.ui.text.TextStyle,
-    weekday: androidx.compose.ui.text.TextStyle,
-    score: androidx.compose.ui.text.TextStyle,
-): Dp {
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 0)
-    val locale = Locale.getDefault()
-    val key = listOf(byRating, day, weekday, score, density.density, density.fontScale, locale)
-    columnCache[key]?.let { return it }
-    fun w(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
-    val px = if (byRating) {
-        // A three-character score ("8.8"; tabular, so all of them): most rows hold one, and a rare 10.0 reaches a
-        // digit into the inset rather than pushing every other score in.
-        maxOf(w("8.8", score), w("–", day))
-    } else {
-        maxOf(
-            java.time.DayOfWeek.entries.maxOf { w(it.getDisplayName(java.time.format.TextStyle.SHORT, locale), weekday) },
-            (1..31).maxOf { w(it.toString(), day) },
-            w("–", day),
-        )
-    }
-    return with(density) { px.toDp() }.also { columnCache[key] = it }
-}
 
 /** Tabular figures, so 6.5, 7.1 and 10.0 line up. */
 private const val TNUM = "tnum"
 
 /**
- * The Diary's List row (0.82, the default; it replaced Compact): the date column on the left (day over weekday, a
- * muted dash when unknown; the score, by rating), then a small poster and two lines (the title; director · runtime
- * for a film, the TV mark and "S3" for part of a show), and the score on the right in its fixed slot. The date and
- * the score are what set it apart from the Watchlist's row, which it otherwise matches (poster, height, grouping).
- * Optically symmetric as Compact was (0.70): the widest date text starts 20 dp from the card's left edge and the
- * score ends 20 dp from its right edge, the score right-aligned in a fixed slot with tabular figures.
+ * The Diary's List row (0.82; 0.83: as clean as the Watchlist's, the same [PosterRow]): poster, the title over a short
+ * muted line, the score on the right. The line is the film/TV mark and the day the month heading doesn't already say
+ * ("Fri 11"), " · S3" for part of a show; sorted by rating (no month headings) the full date, "11 Dec 2026". A year-
+ * only or unknown date leaves the mark alone. No director or runtime: they're on the title page.
  */
 @androidx.compose.runtime.Composable
-private fun ListRow(t: Title, w: Watch, byDate: Boolean, onClick: () -> Unit) {
-    // Sorted by rating, the score leads (0.34: the owner found a full date in the block messy there): the score in
-    // the block on the left, where the day is when sorted by date, and the month it was watched, quiet, on the right.
-    val byRating = !byDate
-    val scheme = MaterialTheme.colorScheme
+private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
     val v = scoreLine(w)
-    val dash = @Composable { Text("–", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant) }
-    val dayStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM, lineHeight = 22.sp)
-    val weekdayStyle = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp)
-    val scoreStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM, fontWeight = FontWeight.SemiBold)
-    val column = dateColumn(byRating, dayStyle, weekdayStyle, scoreStyle)
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = ROW_INSET, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The date column: the day over its weekday (or the score, by rating), or a muted dash for an unknown or
-        // year-only date, always centred in the same width so every title starts at the same place. The column is
-        // only as wide as its widest text, so that text starts right at the inset. Scores, by rating, sit right in
-        // it so their decimal points line up (a 10.0 reaches one digit further left).
-        Box(Modifier.width(column), contentAlignment = if (byRating && v.isNotBlank()) Alignment.CenterEnd else Alignment.Center) {
-            when {
-                byRating && v.isNotBlank() -> Text(
-                    v,
-                    style = scoreStyle,
-                    color = Accent.text,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.wrapContentWidth(Alignment.End, unbounded = true),
-                )
-                byRating -> dash()
-                w.dated -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(w.date.dayOfMonth.toString(), style = dayStyle, maxLines = 1, softWrap = false)
-                    Text(
-                        w.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
-                        style = weekdayStyle,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-                else -> dash()
-            }
-        }
-        Spacer(Modifier.width(16.dp))
-        // The Watchlist row's poster: 52 dp, 12 dp corners, the same plain tile while it loads.
-        Poster(t, 52.dp, corner = 12.dp, showName = false, shared = "d:" + w.id)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                t.name + if ((w.id in Store.rewatchIds())) " ↺" else "",
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            // A film: who made it and how long. A show is the show (0.80): the TV mark, plus "S3" only for part of it.
-            val muted = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant)
-            if (t.kind == Kind.TV) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Tv, "Show", tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                    Shows.part(w, t).takeIf { it.isNotBlank() }?.let {
-                        Spacer(Modifier.width(6.dp))
-                        Text(it, style = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            } else {
-                val line = listOfNotNull(t.credit.takeIf { it.isNotBlank() }, Fmt.runtime(t.runtime)).joinToString(" · ")
-                    .ifBlank { t.year?.toString().orEmpty() }
-                if (line.isNotBlank()) Text(line, style = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        if (byRating) {
-            // The month it was watched, quiet, right-aligned to the inset.
-            monthOf(w)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
-        } else {
-            // A fixed slot, kept even when unrated, so every score and every title end in the same place.
+    val day = when {
+        !w.dated -> null
+        byDate -> DAY_IN_MONTH.format(w.date)
+        else -> FULL_DATE.format(w.date)
+    }
+    val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
+    PosterRow(
+        t, shape, onClick,
+        shared = "d:" + w.id,
+        title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
+        titleLines = 1,
+        line = { MarkLine(t.kind, listOfNotNull(day, part).joinToString(" · ")) },
+        trailing = {
+            // A fixed slot, kept even when unrated, so every score ends in the same place.
             Text(
                 v,
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TNUM),
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TNUM),
                 color = Accent.text,
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier.width(SCORE_SLOT),
             )
-        }
-    }
+        },
+    )
 }
+
+private val DAY_IN_MONTH = java.time.format.DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
+private val FULL_DATE = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
 
 /** "Apr 2025" for a dated watch, "2025" when only the year is known, nothing otherwise. */
 internal fun monthOf(w: Watch): String? = when {

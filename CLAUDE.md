@@ -77,7 +77,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.82)
+## Screens today (0.83)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -180,18 +180,13 @@ last 14 days without a headline score; `StillWatching` → "Finished it" opens `
 memory (`Memory`: Rewind's on-this-day, one with a memo first, memo playable on the card; or `KeptLine`, the line of
 the day), else nothing (an empty diary never shows it). **Even spacing (0.67):** search bar → year line → card → first heading all 20 dp apart (0.68; 16 felt cramped; the first heading's top is 12 dp, later ones 20). Only action cards have × (`SpotPrefs.dismiss`, per watch);
 memories rotate daily. Views: **List** (0.82, the default; it replaced Compact, which read as a wall of identical
-slabs once a month filled up): `ListRow` = the date column, then the Watchlist row's 52 dp poster, then two lines
-(title; muted director · runtime for a film, the TV mark plus "S3" only for part of a show), score on the right in
-the fixed slot; grouped like the Watchlist's rows; a saved `COMPACT` reads as List. The date column and the score are
-what set it apart from the Watchlist row: keep both, and no year line or pin. Its date column and insets keep
-Compact's **geometry (0.69, 0.70):** 20 dp inset on both sides (`ROW_INSET`), balanced
-*optically*: the date column is measured (`dateColumn`, TextMeasurer, cached per style/density/font scale/locale) to
-its widest text (weekday or day number; by rating a three-character score, a 10.0 reaching one digit into the inset),
-so the widest date starts 20 dp from the card edge as the score ends 20 dp from the other (0.69's fixed 40 dp column
-left the dates ~30 dp in); day + weekday centred in it, 16 dp to the title, the score right-aligned in a 36 dp slot
-with tabular figures (`tnum`); List headings start at `ROW_INSET`, in line with the dates. Checked on
-the rendered screenshots: 20.3 / 20.0 dp by date, 20.7 / 21.0 by rating) and **Posters** (score `Badge`, title, day or month). Sorts: **Date watched** (months) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated; List rows lead with the
-score and put "Apr 2025" quietly right; same in List). Search covers your notes too (index built off the main thread).
+slabs once a month filled up; 0.83: as clean as the Watchlist's): `ListRow` is the Watchlist row itself
+(`PosterRow` in Browse.kt, shared: 52 dp poster at `CONTENT_INSET`, the title in one line over a short muted line,
+something on the right). The line is the film/TV mark (`MarkLine`) and the day the month heading doesn't already say
+("Fri 11"), " · S3" for part of a show; by rating (no month headings) the full date, "11 Dec 2026"; year-only or
+unknown dates leave the mark alone. The score sits on the right in a fixed tabular coral slot (nothing when unrated).
+**No date column (0.83: it fought the poster) and no director or runtime** (they truncated on every row; they're on
+the title page). A saved `COMPACT` reads as List. and **Posters** (score `Badge`, title, day or month). Sorts: **Date watched** (months) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
 
 **Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (0.76: films and hours of film, then
 seasons and hours of shows, the latter only where TVmaze counted the episodes), facts

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.83.0] - 2026-12-12
+- Diary List rows are now the Watchlist's row: poster, title, a short line and the score. The date column is gone;
+  the short line says the day ("Fri 11", with " · S3" for part of a show), or the full date when sorted by rating.
+  No more director and length cut off on every row.
+
 ## [0.82.0] - 2026-12-12
 - Diary: a new List view, now the default, replaces Compact. Each row keeps the date on the left and the score on
   the right, and adds the poster and a second line: the director and length for a film, the TV mark (and "S3" for

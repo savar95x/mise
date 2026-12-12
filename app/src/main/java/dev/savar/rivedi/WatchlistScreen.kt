@@ -551,19 +551,12 @@ private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClic
  */
 @Composable
 private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, onLongClick: () -> Unit) {
-    // The poster starts at CONTENT_INSET (0.77), under the heading, like the Diary's dates.
-    Pill(onClick = onClick, shape = shape, onLongClick = onLongClick, padding = PaddingValues(start = CONTENT_INSET, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
-        Poster(t, 52.dp, corner = 12.dp, showName = false, shared = "w:" + t.id)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
-            YearLine(t, extra = if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else null)
-        }
-        if (t.pinnedAt != null) {
-            Spacer(Modifier.width(8.dp))
-            Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true)
-        }
-    }
+    PosterRow(
+        t, shape, onClick, onLongClick = onLongClick,
+        shared = "w:" + t.id,
+        title = t.name,
+        line = { YearLine(t, extra = if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else null) },
+        trailing = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true) }) else null,
+    )
 }
 
