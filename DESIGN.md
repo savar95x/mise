@@ -18,14 +18,15 @@ fixed. Check every change against them. If a change needs to break one, ask the 
    CoralDeep on light), the body sans, medium, tabular, labelMedium (the second line's size), 24 dp tall, 8 dp side
    padding, min 40 dp wide so pills line up (the Diary's fixed 44 dp slot, right-aligned); `large` (30 dp, labelLarge)
    on the watch card. On posters (the Diary's Posters view, Tonight's seen titles) a small **solid** coral pill,
-   21 dp tall, ink number, 6–8 dp in from the top-right corner, with only a very soft 2 dp shadow (no ring). One
+   21 dp tall, ink number, 6–8 dp in from the top-right corner (Tonight's seen titles; the Diary's Posters view moved
+   its pill under the poster in 0.89), with only a very soft 2 dp shadow (no ring). One
    decimal, "10" for a perfect score; no pill when unrated. The log's score rows and the ending page keep the plain
    coral number (they're the act of rating, not a row).
 3. **Serif means "you said this" or "this is the film"**, plus the big page titles. The bundled Newsreader
    (`QuoteFont`): page titles, the film's name on its title page and in the recording view, lines and quotes, memo transcripts, Rewind insight sentences, "Talk
    about it". Everything else is the app's sans (system or the chosen Google font).
 4. **Blur only from posters.** Only where a poster is behind it: the title page header, the recording view, the
-   Diary's card slot, the log's film card. (Tonight's backdrop is the glow, not a blur, since 0.50.) No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
+   log's film card (the Diary's card slot is lit by the glow instead since 0.89). (Tonight's backdrop is the glow, not a blur, since 0.50.) No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
    (`PosterBackdrop(blur = …)`, `Images.blurred`), never a live `Modifier.blur`, so nothing costs frames at 120 Hz.
 5. **Ticket and paper details, sparingly.** Story cards (Poster, Ticket, Placard), the year card, the launcher
    icon's solid cream ticket (see **App icon**), the odd perforation. Not on everyday screens.
@@ -101,19 +102,23 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Title page actions (0.81):** Log again (or Log a watch) is the one full-width button; under it one row of small
   icon-and-label buttons (44 dp circles, labelMedium): Story, Start / "S2 · E5" (shows; hidden once finished unless
   you're watching it again), Watchlist, Trailer, Streaming.
-- **Diary List row (0.88, the default view):** poster · title + your verdict · score, the Watchlist's `PosterRow`:
+- **Diary List row (0.89, the default view):** poster · title + the day · score, the Watchlist's `PosterRow`:
   52 dp poster with 12 dp corners at `CONTENT_INSET`, 16 dp, the title (titleMedium, one line; a show's 14 dp TV mark
-  inline after it and "· S3" muted for part of a show) over your verdict in muted bodyMedium, one line with an
-  ellipsis (`verdictOf`: why this score, else the first line of Thoughts, tidied); with neither, the title is
-  centred on the poster. The score pill in the fixed 44 dp slot. No dates on rows (month headings group them).
-- **Diary Posters view (0.88):** a tight wall, three across, 8 dp gaps, posters with 12 dp corners and their score
-  pills, no captions; a poster without artwork shows its title inside the tile.
-- **Memory cards (0.88, `MemoryCard`, a hero):** the Diary's card slot and Rewind's "This week, years ago", about
-  twice a row's height: the film's poster, blurred (pre-blurred, cached) and darkened (black 55 %), fills the card
-  edge to edge, drawn in the dark scheme in both themes; a 104 dp poster (twice a row's) with a soft shadow; the label
-  muted; the name in the serif at 26 sp (`MemoryTitle`); your verdict in the serif italic, up to two lines
-  (`MemoryVerdict`, `memoryLine`: why, else Thoughts, else a line you kept); the tonal score pill. Action cards put
-  their line and button in place of the verdict. 24 dp corners, 20 dp padding.
+  inline after it and "· S3" muted for part of a show) over the day in muted bodyMedium (`whenOf`: "Fri 11" under
+  its month; "11 Dec 2026" when sorted by rating, "2019" for a year-only date; nothing for an unknown one, title
+  centred). The score pill in the fixed 44 dp slot. No review text on rows (0.88 tried your verdict; reverted).
+- **Diary Posters view (0.89):** two across like the Watchlist's (16 dp between rows, 12 dp between columns), 12 dp
+  corners, **nothing on the artwork**; under each poster a slim 24 dp caption, the day muted on the left and the tonal
+  score pill on the right (the List's pill), no title. A poster without artwork shows its title inside the tile.
+- **The hero (0.89, `HeroCard`):** the Diary's card slot (every kind) and Rewind's on-this-day, one shell of a fixed
+  152 dp (a row and a half) so the Diary never jumps between days. The card's own surface (`surfaceContainer`) with a
+  soft gradient in the poster's glow colour from behind the poster fading across the card (`heroGlow`; in the dark
+  the second colour from the top right too), **never darker than the page** (`heroAlpha` caps each tint, measured on
+  the colour drawn; on paper the tint is `Glow.pastel`). No blurred or darkened artwork (0.87–0.88's, reverted). A
+  120 dp poster with a soft shadow, then the label muted, the name in the serif at 22 sp (`HeroTitle`), and: for a
+  memory (`MemoryHero`) the date muted ("10 Dec 2024") beside the tonal score pill, a memo's play button in the corner;
+  for a line you kept the quote in serif italic (max 3 lines, the name on one line); for an action its button, × in
+  the corner. No review text. 24 dp corners, 16 dp padding.
 - **Card slot text (0.79):** the title alone on line 1 (two lines before an ellipsis), then when and what on line 2:
   "2 days ago · Still with you?", "Yesterday · No score yet". The meaning is never what gets cut off.
 - **Progress page:** a page with the small serif bar; the poster and "Season 2" in the serif, a big filled

@@ -136,15 +136,9 @@ fun RewindScreen(onPast: () -> Unit) {
                 day.watches.forEachIndexed { i, w ->
                     val t = Store.titles[w.titleId] ?: return@forEachIndexed
                     item(key = "otd:" + w.id) {
-                        // A memory card, as in the Diary's card slot (0.87): the poster blurred behind, how long ago,
-                        // the name in the serif, the score.
+                        // The same hero as the Diary's card slot (0.89): how long ago, the name, the day, the score.
                         Box(Modifier.padding(bottom = if (i == day.watches.lastIndex) 0.dp else 8.dp)) {
-                            MemoryCard(t, onClick = { nav.open(Route.TitlePage(t.id)) }) {
-                                Text(Rewind.yearsAgo(w, today), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                MemoryTitle(t.name)
-                                memoryLine(t, w)?.let { MemoryVerdict(it) }
-                                Store.settings.headlineOf(w)?.let { ScorePill(Scores.text(it), Modifier.padding(top = 10.dp)) }
-                            }
+                            MemoryHero(t, w, Rewind.yearsAgo(w, today))
                         }
                     }
                 }

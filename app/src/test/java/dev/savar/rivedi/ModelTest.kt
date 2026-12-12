@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.graphics.luminance
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -1195,5 +1196,33 @@ class ModelTest {
         assertFalse(soon.isOut(today)); assertTrue(soon.isOut(java.time.LocalDate.of(2027, 3, 1)))
         assertTrue(film.isOut(today))
     }
-}
 
+    /** The hero's glow (0.89): never darker than the page in light mode, full strength on ink. */
+    @Test fun heroGlowNeverDarkerThanPage() {
+        val card = androidx.compose.ui.graphics.Color.White
+        val page = Paper
+        listOf(0xFFC8664A, 0xFF2A6FDB, 0xFF1E8C5A, 0xFF9B59B6, 0xFFE8C547, 0xFF555555, 0xFF111111).forEach { argb ->
+            val tint = androidx.compose.ui.graphics.Color(argb)
+            val a = heroAlpha(tint, card, page, 0.4f)
+            assertTrue(a in 0f..0.4f)
+            val drawn = androidx.compose.ui.graphics.Color(
+                card.red + (tint.red - card.red) * a, card.green + (tint.green - card.green) * a, card.blue + (tint.blue - card.blue) * a,
+            )
+            assertTrue("$argb at $a", drawn.luminance() >= page.luminance() - 1e-4f)
+        }
+        val ink = Brand.Ink
+        assertEquals(0.3f, heroAlpha(androidx.compose.ui.graphics.Color(0xFF2A6FDB), androidx.compose.ui.graphics.Color(0xFF1B1B1E), ink, 0.3f), 0f)
+    }
+
+    /** Diary rows and poster captions (0.89): the day under its month, the full date by rating, the year when that's all. */
+    @Test fun diaryWhen() {
+        val d = java.time.LocalDate.of(2026, 12, 11)
+        val w = Watch(id = "x", titleId = "t", day = d.toEpochDay())
+        assertEquals("Fri 11", whenOf(w, byDate = true))
+        assertEquals("11 Dec 2026", whenOf(w, byDate = false))
+        val y = w.copy(precision = Precision.YEAR)
+        assertEquals(null, whenOf(y, byDate = true))
+        assertEquals("2026", whenOf(y, byDate = false))
+        assertEquals(null, whenOf(w.copy(precision = Precision.UNKNOWN), byDate = false))
+    }
+}

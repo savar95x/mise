@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.drawBehind
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -148,7 +150,6 @@ object SpotPrefs {
 @Composable
 fun SpotlightCard(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val nav = LocalNav.current
     remember { SpotPrefs.load(ctx) }
     val diary = Store.diary()
     val spot = remember(diary, Store.settings, SpotPrefs.dismissed, Store.titles) {
@@ -161,149 +162,217 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
         is Spot.KeptLine -> null
     }
     val t = (if (spot is Spot.KeptLine) spot.t else w?.let { Store.title(it.titleId) }) ?: return
-    val action = spot is Spot.StillWithYou || spot is Spot.Unrated
-    // A memory looks like one (0.87): the film's poster, blurred and darkened, fills the card; not a list row.
-    MemoryCard(
-        t,
-        onClick = { nav.open(if (spot is Spot.KeptLine) Route.FilmLines(t.id) else Route.TitlePage(t.id)) },
-        modifier = modifier,
-        // Only actions can be closed (0.42): memories aren't a task, they just change each day.
-        trailing = if (action) ({
-            IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key) }) { Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp)) }
-        }) else null,
-    ) {
-        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-        when (spot) {
-            is Spot.StillWithYou -> {
-                // The title alone, then when and the question (0.79): the meaning never gets cut off.
-                MemoryTitle(t.name)
-                Text(Spotlight.ago(spot.days).replaceFirstChar { it.uppercase() } + " · Still with you?", style = MaterialTheme.typography.bodyMedium, color = quiet)
-                ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
+    SpotCard(spot, t, modifier)
+}
+
+/** One card in the slot, by kind (split out so the screenshots can render each kind). */
+@Composable
+internal fun SpotCard(spot: Spot, t: Title, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    when (spot) {
+        is Spot.Memory -> {
+            val ago = Rewind.yearsAgo(spot.w, LocalDate.now())
+            MemoryHero(t, spot.w, if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, modifier)
+        }
+        is Spot.KeptLine -> HeroCard(t, onClick = { nav.open(Route.FilmLines(t.id)) }, modifier = modifier) {
+            HeroLabel("A line you kept")
+            HeroTitle(t.name, lines = 1)
+            Text(
+                "\u201c" + spot.l.text.trim() + "\u201d",
+                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic, fontSize = 16.sp, lineHeight = 21.sp),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        is Spot.StillWithYou, is Spot.Unrated -> {
+            val w: Watch
+            val days: Long
+            val ask: String
+            when (spot) {
+                is Spot.StillWithYou -> { w = spot.w; days = spot.days; ask = "Still with you?" }
+                is Spot.Unrated -> { w = spot.w; days = spot.days; ask = "No score yet" }
+                else -> return
             }
-            is Spot.Unrated -> {
-                MemoryTitle(t.name)
-                Text(Spotlight.ago(spot.days).replaceFirstChar { it.uppercase() } + " · No score yet", style = MaterialTheme.typography.bodyMedium, color = quiet)
-                ActionButton("Rate it") { nav.open(Route.Log(t.id, spot.w.id)) }
-            }
-            is Spot.Memory -> {
-                val ago = Rewind.yearsAgo(spot.w, LocalDate.now())
-                Text(if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, style = MaterialTheme.typography.labelLarge, color = quiet)
-                MemoryTitle(t.name)
-                // Your words in the serif italic (0.88): why this score, else Thoughts, else a line you kept.
-                memoryLine(t, spot.w)?.let { MemoryVerdict(it) }
-                Store.settings.headlineOf(spot.w)?.let { ScorePill(Scores.text(it), Modifier.padding(top = 10.dp)) }
-                spot.w.memos.firstOrNull()?.let { MemoPill(it) }
-            }
-            is Spot.KeptLine -> {
-                Text("A line you kept", style = MaterialTheme.typography.labelLarge, color = quiet)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "“" + spot.l.text + "”",
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    listOf(spot.l.who, t.name).filter { it.isNotBlank() }.joinToString(" · ", prefix = "— "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = quiet,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+            HeroCard(
+                t,
+                onClick = { nav.open(Route.TitlePage(t.id)) },
+                modifier = modifier,
+                // Only actions can be closed (0.42): memories aren't a task, they just change each day.
+                trailing = { IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key) }) { Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp), tint = quiet) } },
+            ) {
+                // When and the question as the label (0.79's rule: the meaning never gets cut off), the name, the button.
+                HeroLabel(Spotlight.ago(days).replaceFirstChar { it.uppercase() } + " \u00b7 " + ask)
+                HeroTitle(t.name)
+                ActionButton("Rate it") { nav.open(Route.Log(t.id, w.id)) }
             }
         }
     }
 }
 
 /**
- * A memory (0.87: the Diary's card slot and Rewind's "This week, years ago"): the film's poster, blurred and darkened,
- * fills the card edge to edge (pre-blurred and cached, `PosterBackdrop`), and everything on it is drawn in the dark
- * scheme so it reads the same in light mode. A 60 dp poster with a soft shadow on the left, the content beside it,
- * the rows' 24 dp corners, a little more air than a row.
+ * A memory of one watch (the Diary's card slot and Rewind's on-this-day, 0.89): the label, the name, the day you
+ * watched it and your score. No review text. A memo plays from the corner.
  */
 @Composable
-internal fun MemoryCard(
+internal fun MemoryHero(t: Title, w: Watch, label: String, modifier: Modifier = Modifier) {
+    val nav = LocalNav.current
+    val memo = w.memos.firstOrNull()
+    HeroCard(
+        t,
+        onClick = { nav.open(Route.TitlePage(t.id)) },
+        modifier = modifier,
+        trailing = memo?.let { m -> { MemoPlay(m) } },
+    ) {
+        HeroLabel(label)
+        HeroTitle(t.name)
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            heroDate(w)?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Spacer(Modifier.width(10.dp))
+            }
+            Store.settings.headlineOf(w)?.let { ScorePill(Scores.text(it)) }
+        }
+    }
+}
+
+private val HERO_DATE = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+
+/** "10 Dec 2024"; "2019" when only the year is known; null otherwise. */
+internal fun heroDate(w: Watch): String? = when {
+    w.dated -> HERO_DATE.format(w.date)
+    w.precision == Precision.YEAR -> w.date.year.toString()
+    else -> null
+}
+
+/** A row's height (52 dp poster at 2:3 + 12 dp above and below = 102 dp), times one and a half. */
+internal val HERO_HEIGHT = 152.dp
+
+/**
+ * The hero (0.89, the owner's spec): one shell for every card in the slot and Rewind's on-this-day, always
+ * [HERO_HEIGHT] tall so the Diary never jumps from one day to the next. The card's own surface, lit by a soft
+ * gradient in the poster's colour from behind the poster ([heroGlow]), never darker than the page. A large poster on
+ * the left, the content beside it, centred.
+ */
+@Composable
+internal fun HeroCard(
     t: Title,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    MaterialTheme(colorScheme = RivediDark, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        Surface(onClick = onClick, color = Brand.Ink, contentColor = RivediDark.onSurface, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
-            Box {
-                if (t.poster.isNotBlank()) {
-                    PosterBackdrop(t, Modifier.matchParentSize(), blur = 28.dp, placeholder = false)
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)))
-                }
-                // A hero (0.88): about twice a row's height, the poster twice a row's thumbnail.
-                Row(Modifier.padding(start = 20.dp, top = 20.dp, bottom = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Poster(t, 104.dp, Modifier.shadow(10.dp, RoundedCornerShape(12.dp)), corner = 12.dp, showName = false)
-                    Spacer(Modifier.width(20.dp))
-                    Column(Modifier.weight(1f), content = content)
-                    if (trailing != null) Box(Modifier.align(Alignment.Top)) { trailing() } else Spacer(Modifier.width(16.dp))
-                }
+    val scheme = MaterialTheme.colorScheme
+    Surface(onClick = onClick, color = scheme.surfaceContainer, contentColor = scheme.onSurface, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth().height(HERO_HEIGHT)) {
+        Box(Modifier.fillMaxSize().heroGlow(t, scheme.surfaceContainer, scheme.surface)) {
+            Row(Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                // As tall as the card allows: 120 dp, 80 across.
+                Poster(t, (HERO_HEIGHT - 32.dp) / 1.5f, Modifier.shadow(6.dp, RoundedCornerShape(12.dp)), corner = 12.dp, showName = false)
+                Spacer(Modifier.width(18.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center, content = content)
+                if (trailing != null) Box(Modifier.align(Alignment.Top)) { trailing() } else Spacer(Modifier.width(16.dp))
             }
         }
     }
 }
 
 /**
- * Your verdict on a watch, in your words (0.88): why this score; else the first line of Thoughts, tidied; else null.
- * The Diary's rows show it as their second line, the memory cards in the serif.
+ * The poster's colour behind the hero: from the left, behind the poster, fading out across the card; in the dark its
+ * second colour from the top right as well. Every tint is bounded by [heroAlpha] so the card is never darker than the
+ * page in light mode, and only lighter in the dark.
  */
-internal fun verdictOf(w: Watch): String? =
-    w.why.trim().lineSequence().firstOrNull { it.isNotBlank() }?.trim()
-        ?: w.thoughts.trim().lineSequence().firstOrNull { it.isNotBlank() }?.let { Tidy.tidy(it).trim() }?.takeIf { it.isNotBlank() }
-
-/** For a memory card: the verdict, else a line you kept from this watch (or the film). */
-internal fun memoryLine(t: Title, w: Watch): String? =
-    verdictOf(w) ?: (t.lines.firstOrNull { it.watchId == w.id && it.text.isNotBlank() } ?: t.lines.firstOrNull { it.text.isNotBlank() })?.let { "“" + it.text.trim() + "”" }
-
-/** The film's name on a memory: the serif, a step larger than a row's title. */
 @Composable
-internal fun MemoryTitle(name: String, lines: Int = 2) {
-    Text(name, style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontSize = 26.sp, lineHeight = 32.sp), maxLines = lines, overflow = TextOverflow.Ellipsis)
+internal fun Modifier.heroGlow(t: Title, card: Color, page: Color): Modifier {
+    val dark = isAppDark()
+    val colors = rememberGlow(t)
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (colors.isEmpty()) 0f else 1f, androidx.compose.animation.core.tween(450), label = "hero")
+    val tints = remember(colors, dark, card, page) {
+        colors.take(if (dark) 2 else 1).map { c ->
+            val tint = if (dark) c else Glow.pastel(c)
+            tint to heroAlpha(tint, card, page, if (dark) 0.30f else 0.40f)
+        }
+    }
+    return drawBehind {
+        if (shown <= 0f || tints.isEmpty()) return@drawBehind
+        val (main, a) = tints[0]
+        drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                0f to main.copy(alpha = a * shown),
+                0.4f to main.copy(alpha = a * shown * 0.55f),
+                0.9f to Color.Transparent,
+            ),
+        )
+        tints.getOrNull(1)?.let { (second, a2) ->
+            drawRect(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    0f to second.copy(alpha = a2 * shown * 0.5f),
+                    1f to Color.Transparent,
+                    center = androidx.compose.ui.geometry.Offset(size.width, 0f),
+                    radius = size.width * 0.7f,
+                ),
+            )
+        }
+    }
 }
 
-/** Your verdict on a memory card: the serif italic, up to two lines. */
+/**
+ * The strongest alpha (up to [max]) at which [tint] over [card] is still at least as light as [page]: what "never
+ * darker than the page" means, measured on the colour actually drawn (src-over in sRGB). On ink the card and any
+ * glow are lighter than the page already, so this is [max] there.
+ */
+internal fun heroAlpha(tint: Color, card: Color, page: Color, max: Float): Float {
+    fun over(a: Float) = Color(
+        card.red + (tint.red - card.red) * a,
+        card.green + (tint.green - card.green) * a,
+        card.blue + (tint.blue - card.blue) * a,
+    ).luminance()
+    val floor = page.luminance()
+    if (over(max) >= floor) return max
+    if (over(0f) < floor) return 0f
+    var lo = 0f
+    var hi = max
+    repeat(16) { val mid = (lo + hi) / 2; if (over(mid) >= floor) lo = mid else hi = mid }
+    return lo
+}
+
+/** The muted line above the name: "This week, 2 years ago", "A line you kept", "2 days ago · No score yet". */
 @Composable
-internal fun MemoryVerdict(text: String) {
+internal fun HeroLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** The film's name on the hero: the serif, a step larger than a row's title. */
+@Composable
+internal fun HeroTitle(name: String, lines: Int = 2) {
     Text(
-        text,
-        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic, fontSize = 17.sp, lineHeight = 23.sp),
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-        maxLines = 2,
+        name,
+        style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontSize = 22.sp, lineHeight = 27.sp),
+        maxLines = lines,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 6.dp),
+        modifier = Modifier.padding(top = 2.dp),
     )
 }
 
 @Composable
 private fun ActionButton(label: String, onClick: () -> Unit) {
-    androidx.compose.material3.Button(onClick = onClick, contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.padding(top = 10.dp).height(36.dp)) {
+    androidx.compose.material3.Button(onClick = onClick, contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.padding(top = 8.dp).height(36.dp)) {
         Text(label)
     }
 }
 
-/** "▶ 0:42 memo": plays right here, from the card. */
+/** A memo plays right here, from the hero's corner. */
 @Composable
-private fun MemoPill(m: Memo) {
+private fun MemoPlay(m: Memo) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     var here by remember(m.file) { mutableStateOf(Store.memoFile(ctx, m).exists()) }
     val playing = Player.playing == m.file && !Player.paused
-    FilledTonalButton(
-        onClick = { play(ctx, nav, scope, m, here) { here = true } },
-        enabled = here || Drive.on,
-        contentPadding = PaddingValues(start = 10.dp, end = 14.dp),
-        modifier = Modifier.padding(top = 10.dp).height(36.dp),
-    ) {
-        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(20.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(Fmt.duration(m.durationMs) + " memo")
+    IconButton(onClick = { play(ctx, nav, scope, m, here) { here = true } }, enabled = here || Drive.on) {
+        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause memo" else "Play memo", Modifier.size(22.dp))
     }
 }
 

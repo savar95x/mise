@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.89.0] - 2026-12-12
+- Diary rows show the day again, muted under the title: "Fri 11" (or "11 Dec 2026" when sorted by rating). No review
+  text on rows.
+- The card at the top is calmer: the normal card with a soft glow in the poster's colour instead of the blurred
+  artwork, never darker than the page. A big poster, a muted label, the name in the serif, the date and your score.
+  A line you kept shows the quote instead; "Rate it" cards their button. Every kind is the same height, so the Diary
+  doesn't jump from day to day. Rewind's "This week, years ago" uses the same card.
+- Posters view: two across, as in the Watchlist, with nothing on the artwork. Under each poster the day on the left
+  and your score on the right.
+
 ## [0.88.0] - 2026-12-12
 - Diary rows carry your words: under the title, your "why this score" (or the first line of your thoughts). Rows
   without either keep the title centred.
