@@ -200,7 +200,7 @@ fun SpotlightCard(modifier: Modifier = Modifier) {
                         if (memo != null) {
                             MemoPill(memo)
                         } else {
-                            Store.settings.headlineOf(spot.w)?.let { Text(Scores.text(it), style = scoreStyle(15.sp)) }
+                            Store.settings.headlineOf(spot.w)?.let { ScorePill(Scores.text(it), Modifier.padding(top = 4.dp)) }
                         }
                     }
                     is Spot.KeptLine -> {

@@ -32,6 +32,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -774,27 +777,30 @@ internal fun Modifier.hiddenWhile(hidden: Boolean): Modifier {
 }
 
 /**
- * How a score looks (0.84, "serif = you said this"): the bundled serif, upright, lining and tabular figures, in cream
- * (`onSurface`), never coral. Every score on screen goes through this and [Scores.text].
+ * A score (0.85, after 0.84's serif-and-cream was turned down): one coral pill everywhere a score is shown, the
+ * number in ink in the body sans, medium, tabular figures; one decimal, "10" for a perfect score (see [Scores.text]).
+ * Every pill is at least as wide as "8.8", so pills line up down a list. No pill when unrated. [large] for the watch
+ * card. [onPoster]: a thin ink outline and a soft shadow, so it holds on a light poster.
  */
 @Composable
-internal fun scoreStyle(size: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.text.TextStyle =
-    androidx.compose.ui.text.TextStyle(
-        fontFamily = QuoteFont,
-        fontSize = size,
-        lineHeight = size * 1.25f,
-        fontFeatureSettings = "lnum, tnum",
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-
-/** A score on a poster (0.84): a small dark see-through pill with the cream serif number. No coral circles. */
-@Composable
-internal fun ScoreBadge(text: String, modifier: Modifier = Modifier) {
+internal fun ScorePill(text: String, modifier: Modifier = Modifier, large: Boolean = false, onPoster: Boolean = false) {
+    val shape = CircleShape
+    val base = if (onPoster) modifier.shadow(3.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f)) else modifier
+    val outlined = base.background(Brand.Coral, shape).let { if (onPoster) it.border(1.5.dp, Brand.Ink.copy(alpha = 0.7f), shape) else it }
     Box(
-        modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 8.dp, vertical = 2.dp),
+        outlined
+            .heightIn(min = if (large) 34.dp else 24.dp)
+            .widthIn(min = if (large) 56.dp else 40.dp)
+            .padding(horizontal = if (large) 12.dp else 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = scoreStyle(14.sp).copy(color = Brand.Cream), maxLines = 1, softWrap = false)
+        Text(
+            text,
+            style = (if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
+                .copy(fontFeatureSettings = "tnum", fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+            color = Brand.Ink,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
-

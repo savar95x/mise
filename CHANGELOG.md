@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.85.0] - 2026-12-12
+- Scores are coral again, now as a filled pill with the number in ink: the same pill on Diary rows, the card at the
+  top, the title page, Rewind and the year page, lined up down a list. No pill when unrated.
+- On posters the pill gets a thin dark outline and a soft shadow so it stays readable on light posters. The dark
+  see-through badges are gone.
+- Kept from 0.84: no film icon on rows, the TV icon only on shows in the Diary, no kind icons in the Watchlist.
+
 ## [0.84.0] - 2026-12-12
 - Scores are in the serif and cream instead of coral, everywhere: Diary rows, the card at the top, the title page,
   Rewind, the year page, the log and the ending page. On posters they sit on a small dark pill.

@@ -77,7 +77,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.84)
+## Screens today (0.85)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -87,8 +87,9 @@ ones that matter.
 setting were removed in 0.50, don't bring them back.** No hue on any surface (light: paper #FAF9F6, white cards, plain
 greys; dark: `Brand.Ink`, neutral greys), primary ink on light / cream on dark, no secondary or tertiary hues, errors
 in coral. Coral only through `Accent` (pins, small highlights, the score slider while editing; `Accent.text` is CoralDeep on
-light) and `Brand` (signature moments). **Scores are never coral (0.84):** the serif in cream via `scoreStyle(size)`
-(Components.kt), `ScoreBadge` (dark see-through pill) on posters. Selected chips/segments use `chipColors()`/`segmentColors()`, the FAB `Accent.action`. Don't seed
+light) and `Brand` (signature moments). **Scores are the coral `ScorePill` (0.85, Components.kt):** one component
+everywhere (ink number in the body sans, tabular; outlined and shadowed on posters). 0.84 tried the serif in cream
+and the owner reverted it: don't bring it back. Selected chips/segments use `chipColors()`/`segmentColors()`, the FAB `Accent.action`. Don't seed
 a tonal scheme from coral again (0.47 tinted every surface). **Poster glow** (`Glow.kt`, 0.50): Palette colours stored
 on the title (`Title.glow`/`glowOf`, never bumps updatedAt, `Glow.sweep` at start), on scrolling pages it scrolls with the
 content and is gone within about a screen (no floor): `scrollingGlow` on the title page (LazyList), the ending page
@@ -185,7 +186,7 @@ slabs once a month filled up; 0.83: as clean as the Watchlist's): `ListRow` is t
 (`PosterRow` in Browse.kt, shared: 52 dp poster at `CONTENT_INSET`, the title in one line over a short muted line,
 something on the right). The line is the film/TV mark (`MarkLine`) and the day the month heading doesn't already say
 ("Fri 11"), " · S3" for part of a show; by rating (no month headings) the full date, "11 Dec 2026"; year-only or
-unknown dates leave the mark alone. The score sits on the right in a fixed tabular slot, serif and cream (0.84; nothing when unrated). Films carry no
+unknown dates leave the mark alone. The score sits on the right in a fixed 44 dp slot as the coral `ScorePill` (0.85; no pill when unrated). Films carry no
 kind mark (0.84), shows the TV mark; the Watchlist shows no kind mark at all (its Films | Shows switch says it).
 **No date column (0.83: it fought the poster) and no director or runtime** (they truncated on every row; they're on
 the title page). A saved `COMPACT` reads as List. and **Posters** (score `Badge`, title, day or month). Sorts: **Date watched** (months) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
@@ -216,7 +217,7 @@ newest/oldest). Both flips via `nextListSort`, arrows on the pills. Removed enum
 Seen · Both, `pooled()`, tested) reset to Unseen every time Tonight opens (by the Watchlist's Tonight button; never
 remembered: finding something new is the main job). Unseen: your order (pinned first). Seen/Both: by your score,
 highest first (Both then adds unseen in your order); seen = a finished watch, still-watching counts as unseen. Seen
-posters get a `ScoreBadge` (0.84; coral until then); the spotlight adds "Seen · 9.4 · last watched Dec 2026" (`Found.last`,
+posters get the outlined `ScorePill` (0.85); the spotlight adds "Seen · 9.4 · last watched Dec 2026" (`Found.last`,
 `lastWatched`) and a **Log a rewatch** button. Moods (tiles, counts, covers) follow the pool. On the **Stage**: a circular `HorizontalPager` like a
 revolver cylinder (neighbours rotated/scaled), the faintest tick per step (`Tick`: PRIMITIVE_LOW_TICK at 0.25, ≤ 1
 per 90 ms; stronger ticks were rejected), fast scrubbing by a sideways slide on the title (one title per 6 dp; no
@@ -257,7 +258,7 @@ sharp poster sized to the space, title, critics' scores, actions, "On your watch
 both side-by-side versions, keep it centred. Logged titles: scrolling page opening on `PosterBackdrop` (full-width
 blurred poster fading into the page, title on the fade, left-aligned; tap → `PosterViewer`) with the glow riding on
 the header (`scrollingGlow`), a fixed top bar (back, the name in the serif once scrolled, ⋮) that fills in behind
-(0.51), then the watches, then lines. **Watch card (0.51, reordered 0.74):** score large in the cream serif (0.84) + "· n more"
+(0.51), then the watches, then lines. **Watch card (0.51, reordered 0.74):** the score as a large `ScorePill` (0.85) + "· n more"
 expander, date small and muted ("Fri 11 Dec 2026"); then **Why this score** right under it (upright serif 20/28 sp, no
 label); Thoughts (upright serif 17/26 sp, four lines + More, opening in place); memos as one `MemoStack` row ("7 memos
 · 7:42", Play all via `Player.playAll`, tap for `MemoPlayers`) whose transcripts are **folded** behind "Transcript"

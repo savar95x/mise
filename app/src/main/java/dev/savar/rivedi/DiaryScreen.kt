@@ -371,7 +371,7 @@ private fun GroupHeading(label: String, top: Dp = 20.dp, start: Dp = 16.dp) {
 private fun scoreLine(w: Watch): String = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
 
 /** The score slot on the right of a Diary List row: fixed, so every score ends in the same place. */
-private val SCORE_SLOT = 36.dp
+private val SCORE_SLOT = 44.dp
 
 /** Tabular figures, so 6.5, 7.1 and 10.0 line up. */
 private const val TNUM = "tnum"
@@ -399,16 +399,8 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
         // The TV mark on shows only (0.84): films are the default, the day says enough.
         line = { MarkLine(t.kind, listOfNotNull(day, part).joinToString(" · "), filmMark = false) },
         trailing = {
-            // A fixed slot, kept even when unrated, so every score ends in the same place.
-            // The serif in cream, a step under the title (0.84: coral looked cheap here).
-            Text(
-                v,
-                style = scoreStyle(15.sp),
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.width(SCORE_SLOT),
-            )
+            // A fixed slot, kept even when unrated, so every pill ends in the same place (0.85: the coral pill).
+            Box(Modifier.width(SCORE_SLOT), contentAlignment = Alignment.CenterEnd) { if (v.isNotBlank()) ScorePill(v) }
         },
     )
 }
@@ -437,7 +429,7 @@ private fun PosterCell(t: Title, w: Watch, byDate: Boolean, modifier: Modifier, 
     Column(modifier.clip(RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)).clickable(onClick = onClick).padding(bottom = 6.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             Poster(t, maxWidth, corner = 14.dp, showName = true, shared = "d:" + w.id)
-            if (v.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { ScoreBadge(v) }
+            if (v.isNotBlank()) ScorePill(v, Modifier.align(Alignment.TopEnd).padding(8.dp), onPoster = true)
         }
         Text(
             t.name + (if (t.kind == Kind.TV) Shows.part(w, t).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty() else "") +
@@ -495,9 +487,9 @@ fun DiaryRow(t: Title, w: Watch, byDate: Boolean = true, shape: androidx.compose
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // The headline score, in the serif and cream (0.84): "7.1".
+            // The headline score, as the coral pill (0.85): "7.1".
             val verdict = scoreLine(w)
-            if (verdict.isNotBlank()) Text(verdict, style = scoreStyle(15.sp))
+            if (verdict.isNotBlank()) ScorePill(verdict, Modifier.padding(top = 4.dp))
         }
         if (w.memos.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))

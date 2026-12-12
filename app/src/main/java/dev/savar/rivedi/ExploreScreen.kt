@@ -543,8 +543,8 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                                 else nav.open(Route.TitlePage(f.title.id, from = "t:$page"))
                             },
                         )
-                        // Seen titles wear your score (0.47), on the dark see-through pill since 0.84, not coral.
-                        if (f.seen && f.score != null) ScoreBadge(Scores.text(f.score), Modifier.align(Alignment.TopEnd).padding(10.dp))
+                        // Seen titles wear your score (0.47), as the coral pill on posters (0.85).
+                        if (f.seen && f.score != null) ScorePill(Scores.text(f.score), Modifier.align(Alignment.TopEnd).padding(10.dp), onPoster = true)
                     }
                 }
             }

@@ -874,7 +874,7 @@ private fun ScoreRow(
         ) {
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             if (value != null) {
-                Text(Scores.text(value), style = scoreStyle(18.sp))
+                Text(Scores.text(value), style = MaterialTheme.typography.titleMedium, color = Accent.text)
             } else {
                 Text("Tap to rate", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
@@ -1476,7 +1476,7 @@ fun ClosingScreen(watchId: String) {
                 }
                 if (score != null) FadeUp(step++) {
                     Column(Modifier.padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(Scores.text(score), style = scoreStyle(48.sp))
+                        Text(Scores.text(score), style = MaterialTheme.typography.displayMedium, color = Accent.text)
                         placed?.let {
                             Text(
                                 it,

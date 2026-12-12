@@ -9,14 +9,17 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 1. **Neutral surfaces: ink, cream, greys. Posters bring the colour.** No surface, bar, sheet or container carries a
    hue. Anything that isn't ink, cream, grey or coral is a bug, except posters and colour taken from a poster
    (blurred backdrops, the glow). One look only: no dynamic colour, nothing takes the wallpaper's tones.
-2. **Coral is the one accent, for voice and insights, not scores (0.84).** At most one coral highlight per card (an
-   insight card's hot bar, lead dot, top word or key figure; the rest neutral). Coral is for: the mic and recording
-   view, waveforms, Rewind insight highlights, the tab underline, pins, the score slider's fill while editing, and
-   error text. Never on surfaces, bars or large areas, and never a score.
-   **Scores are serif and cream (0.84, "serif = you said this"):** `scoreStyle(size)` = the bundled serif, upright,
-   lining tabular figures, `onSurface`; a step under the row title in lists (15 sp), 32 sp on the watch card, 48 sp
-   on the ending page; one decimal, "10" for a perfect score; nothing when unrated. On posters (the Diary's Posters
-   view, Tonight's seen titles): `ScoreBadge`, a small black pill at 60 % with the cream serif number.
+2. **Coral is the one accent: scores (as the pill), voice and insights.** At most one coral highlight per card (an
+   insight card's hot bar, lead dot, top word or key figure; the rest neutral). Coral is for: scores, the mic and
+   recording view, waveforms, Rewind insight highlights, the tab underline, pins, the score slider while editing, and
+   error text. Never on surfaces, bars or large areas.
+   **Scores are the coral pill (0.85; 0.84's serif-and-cream was tried and reverted):** `ScorePill`, one component
+   everywhere a score is shown: `Brand.Coral` filled pill, the number in ink in the body sans, medium, tabular
+   figures; min 40 × 24 dp so pills line up down a list (the Diary's fixed 44 dp slot, right-aligned); `large`
+   (56 × 34 dp, titleMedium) on the watch card. On posters (the Diary's Posters view, Tonight's seen titles) the same
+   pill 8 dp in from the corner with a 1.5 dp ink outline at 70 % and a soft 3 dp shadow, for light posters. One
+   decimal, "10" for a perfect score; no pill when unrated. The log's score rows and the ending page keep the plain
+   coral number (they're the act of rating, not a row).
 3. **Serif means "you said this" or "this is the film"**, plus the big page titles. The bundled Newsreader
    (`QuoteFont`): page titles, the film's name on its title page and in the recording view, lines and quotes, memo transcripts, Rewind insight sentences, "Talk
    about it". Everything else is the app's sans (system or the chosen Google font).
@@ -100,7 +103,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Diary List row (0.83, the default view):** exactly the Watchlist's List row (`PosterRow`): 52 dp poster with 12 dp
   corners at `CONTENT_INSET`, 16 dp, the title (titleMedium, one line) over a short muted bodySmall line ("Fri 11";
   shows add the 12 dp TV mark before it and "· S3" for part of a show; films carry no mark (0.84); by rating
-  "11 Dec 2026"), and the score in the cream serif in a fixed 36 dp tabular slot on the right ("10" for a perfect score; empty when unrated). Rows
+  "11 Dec 2026"), and the score as the coral `ScorePill` in a fixed 44 dp slot on the right ("10" for a perfect score; empty when unrated). Rows
   12 dp top and bottom, grouped with `groupShape`, 2 dp apart, headings at `CONTENT_INSET`. No date column, no
   director or runtime. Views: List and Posters only.
 - **Card slot text (0.79):** the title alone on line 1 (two lines before an ellipsis), then when and what on line 2:
@@ -132,7 +135,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 |---|---|---|
 | Ink | `#0F0F11` | Dark mode's page, bars and tab bar. Light mode's primary: Log, Add, Save, selected chips/segments/tabs. Text on coral. |
 | Cream | `#EEE7DC` | Dark mode's primary: Log, Add, Save, selected chips/segments/tabs (never pure white). Story-card paper. Text in the recording view. |
-| Coral | `#E2957A` | The accent: fills (pins, the mic, the score slider while editing, insight bars, the tab bar's mark), icons, and any coral text on dark. Never a score (0.84). |
+| Coral | `#E2957A` | The accent: fills (the score pill, pins, the mic, the score slider while editing, insight bars, the tab bar's mark), icons, and any coral text on dark. |
 | CoralDeep | `#C8664A` | Small coral text on light backgrounds (insight highlights, errors), for contrast. |
 
 ### Light (`RivediLight` in Theme.kt)
